@@ -7,9 +7,8 @@ import FilterChip from './FilterChip';
 const GAP = 6;
 const MORE = 'more';
 
-// The add sheet's category pills (screen 2): one selected — a tap picks it instead, tapping it again clears it.
-// Past two lines the rest wait behind "More…" (the selected one always shows) until "Less". Which
-// ones fit is measured: every chip is laid out once, unseen, first. `categories` `[{ id, name }]`, `selectedId` (or null), `onChange(id)`; `defaultOpen`.
+// The add sheet's category pills (screen 2). Which fit before "More…" is measured: every chip is laid
+// out once, unseen, first.
 export default function CategoryChips({
   categories,
   selectedId,

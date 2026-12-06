@@ -4,9 +4,7 @@ import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { noMatchLine } from '../utils/format';
 
-// Screen 15, under the summary when the filters leave nothing: an icon, "Nothing matches", what was
-// asked ("No October entry in Eating out mentions “challah”."), and "Search all categories" while a
-// category is on (`onSearchAllCategories`). `filter`, `month` `{ year, month }`, `categories`.
+// Screen 15, under the summary when the filters leave nothing.
 export default function NoMatch({
   filter,
   month,

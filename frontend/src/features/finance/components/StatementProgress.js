@@ -7,9 +7,7 @@ import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { formatShekels } from '../utils/format';
 import { statementSteps } from '../utils/statement';
 
-// Screen 5 while the statement is read: a spinner and the steps, ticking one by one. `status` (the
-// API's: `received`, `parsing`, `matching`, `needs_review`), `source` (`file`/`text`), `lineCount` and
-// `totalAgorot` (known once the lines are read).
+// Screen 5 while the statement is read: a spinner and the steps ticking.
 export default function StatementProgress({
   status,
   source = 'file',

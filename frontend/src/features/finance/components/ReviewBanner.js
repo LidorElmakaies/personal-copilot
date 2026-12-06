@@ -4,9 +4,7 @@ import { count } from '../../../shared/i18n/format';
 import { useIsRTL, useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 
-// The amber banner over screen 1 while a statement has lines to answer: "October statement: 6 to
-// answer", "MAX ••4821 · 36 already reported" under it; pressing it opens the review (screen 6).
-// `month` `{ year, month }` the statement covers, `toAnswer`, `reported` (counts), `onPress`.
+// The amber banner over screen 1 while a statement has lines to answer; opens the review (screen 6).
 export default function ReviewBanner({
   month,
   toAnswer,

@@ -3,8 +3,7 @@ import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { chargeDetails, formatShekels } from '../utils/format';
 
-// The charge being answered, on top of its sheet (screen 7): the shop and the amount, "Oct 9 · from the
-// statement" under them. `line` (a statement line).
+// The charge being answered, on top of its sheet (screen 7).
 export default function ChargeSummary({ line }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();

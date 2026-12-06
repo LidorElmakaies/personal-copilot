@@ -11,10 +11,7 @@ import { READING_STEPS, STATEMENT, STATEMENT_LINES } from '../mocks';
 
 const toReview = () => router.replace('/finance-review');
 
-// Screen 5 — opened by screen 4's Check: the steps tick, then the review takes this screen's place, so
-// Back from it doesn't come here (Phase U: example timing, the real status is L6). `source`
-// (`file`/`text`); `error` shows what went wrong instead: back to screen 4, or Try again reads
-// it from the start.
+// Screen 5: the steps tick (example timing), then the review replaces this screen, so its Back skips it.
 export default function StatementReadingScreen({
   source = 'file',
   error: firstError = null,

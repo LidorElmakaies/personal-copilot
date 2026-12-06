@@ -17,7 +17,7 @@ export const HebrewUnreachable = {
   args: { reachable: false },
 };
 
-// Screen 9 — what the tab shows logged out, once login is live (B1).
+// Screen 9 — what the tab is to show logged out (not wired to the screen yet).
 export const LoggedOut = {
   render: () => (
     <RequireAuthNotice

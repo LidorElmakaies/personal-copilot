@@ -4,8 +4,7 @@ import { monthTitle } from '../../../shared/i18n/format';
 import { useIsRTL, useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 
-// ‹ October 2026 › — `month` `{ year, month }`, `onPrevious`, `onNext` (none — the month shown is the
-// latest — dims ›).
+// ‹ October 2026 › — no `onNext` (the month shown is the latest) dims ›.
 export default function MonthSwitcher({ month, onPrevious, onNext }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();

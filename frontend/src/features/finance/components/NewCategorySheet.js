@@ -13,10 +13,7 @@ import {
   typedCategoryName,
 } from '../utils/categories';
 
-// Screen 14: a new category — its name (English or Hebrew letters, not an active category's) and an
-// icon from a grid; "Add category" gives `onSave({ name, icon })`. Opened from the chips' "+ New" and
-// the filter sheet's and `CategoryEditor`'s "+ New category". With `category` it edits that one (screen 24):
-// filled in, Save, and Archive while `onArchive` is set. `visible`, `onClose`, `categories` (the ones its name mustn't repeat).
+// Screen 14, a new category; with `category` it edits that one (screen 24).
 export default function NewCategorySheet({
   visible,
   onClose,

@@ -23,12 +23,8 @@ import {
 import { paidWithName, parseShekels, shekelsText } from '../utils/format';
 import FilterChip from './FilterChip';
 
-// The all-filters sheet (screen 13): sort (one or none — tap it again to clear), categories (any number), amount from–to, paid with;
-// "Clear all"; "Show N entries" counts the month's `entries` live and applies — `onApply({ filter,
-// sort })` — while closing it any other way drops the changes. The toolbar's search is kept and
-// counted. `visible`, `onClose`, `filter`, `sort`, `categories` (in the chips' order),
-// `onNewCategory(select)` ("+ New category", when set: call `select(id)` with the category added, and
-// it's chosen in the sheet — the filter it was added from).
+// The all-filters sheet (screen 13): edits a draft that only "Show N entries" applies — closing it any
+// other way drops the changes.
 export default function FilterSheet({
   visible,
   onClose,

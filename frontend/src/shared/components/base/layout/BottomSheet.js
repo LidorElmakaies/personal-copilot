@@ -28,18 +28,10 @@ const CLOSE_VELOCITY = 800; // px/s
 // Room kept above the panel while the keyboard is up.
 const KEYBOARD_TOP_GAP = 48;
 
-// Panel that slides up from the bottom over a dimmed backdrop. Drag it down (from anywhere on it —
-// a tap still reaches its buttons, the drag starts only once the pointer moves down) or tap the
-// backdrop to close: it slides away, then onClose. While the keyboard is up, a backdrop tap only hides it, so
-// tapping away never loses what's typed. The backdrop fades (Modal) while the panel
-// slides, so the dim doesn't slide with it.
-// Gestures are gesture-handler's, not PanResponder: inside an Android Modal the JS responder never
-// saw the backdrop tap or the drag. A Modal is its own window, so it needs its own
-// GestureHandlerRootView. `dragFromHandle`: only the grab bar drags it, for a sheet whose content
-// scrolls (a pull down on the list must scroll it, not close the sheet).
-// The keyboard: an Android Modal's window isn't resized for it, so the panel lifts itself above it
-// and is capped to the room left — a sheet whose body can't fit gives that body `flexShrink: 1`
-// (a ScrollView), so it shrinks instead of the button under it being cut off.
+// Panel that slides up over a dimmed backdrop; drag it down or tap the backdrop to close.
+// Gestures are gesture-handler's, in the Modal's own GestureHandlerRootView: PanResponder never saw them in
+// an Android Modal. The Modal's window isn't resized for the keyboard, so the panel lifts itself — see
+// frontend.md's `BottomSheet`.
 export default function BottomSheet({
   visible,
   onClose,

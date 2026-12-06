@@ -51,7 +51,7 @@ export const PaidWithAndSearch = {
 export const NothingMatches = {
   args: { filter: { ...NO_FILTER, minAgorot: 1000000 } },
 };
-// Without "+ New category" (before U4b.6 wires it).
+// Without "+ New category".
 export const NoNewCategory = { args: { onNewCategory: undefined } };
 export const Hebrew = {
   parameters: { language: 'he' },

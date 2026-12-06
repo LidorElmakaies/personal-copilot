@@ -1,5 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 import { Provider } from 'react-redux';
 import languageReducer, {
   setLanguage,
@@ -122,6 +123,28 @@ describe('StatementReviewScreen', () => {
     expect(screen.getByText('6 answered now')).toBeTruthy();
     await fireEvent.press(screen.getByText('Back to Finance'));
     expect(router.dismissTo).toHaveBeenCalledWith('/finance');
+  });
+
+  it("Android's back goes to Finance once the month is closed, not before", async () => {
+    const handlers = [];
+    const spy = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation((_, handler) => {
+        handlers.push(handler);
+        return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
+      });
+    router.dismissTo.mockClear();
+    await renderScreen();
+    expect(handlers).toHaveLength(0);
+    await fireEvent.press(screen.getByTestId('match-yes'));
+    await fireEvent.press(screen.getAllByTestId(/^unreported-/)[0]);
+    for (let i = 0; i < 5; i += 1) {
+      await fireEvent.press(screen.getByTestId('answer-save'));
+    }
+    expect(handlers).toHaveLength(1);
+    expect(handlers[0]()).toBe(true);
+    expect(router.dismissTo).toHaveBeenCalledWith('/finance');
+    spy.mockRestore();
   });
 
   it('Neither moves it to the list', async () => {

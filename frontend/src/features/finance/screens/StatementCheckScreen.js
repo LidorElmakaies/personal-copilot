@@ -9,9 +9,7 @@ import CardChips from '../components/CardChips';
 import StatementSource from '../components/StatementSource';
 import { EXAMPLE_STATEMENT_FILE, STATEMENT_CARDS } from '../mocks';
 
-// Screen 4, the monthly check — opened from the header's pill: which card, then its statement (Phase U:
-// Choose file… picks an example one, the real picker is L6; Check opens
-// screen 5's reading). Android's back works too (the root Stack).
+// Screen 4, the monthly check: which card, then its statement. Choose file… picks an example one.
 export default function StatementCheckScreen() {
   const { colors } = useAppTheme();
   const translate = useTranslate();

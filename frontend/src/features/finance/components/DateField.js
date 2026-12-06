@@ -4,8 +4,7 @@ import { longDate } from '../../../shared/i18n/format';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { dayLabel } from '../utils/format';
 
-// The add sheet's day (screen 2): a "Today" pill — "Yesterday", "Oct 25" once another is picked — that
-// opens the `DayPicker`. `value`, `today` (YYYY-MM-DD), `onPress`.
+// The add sheet's day pill (screen 2); opens the DayPicker.
 export default function DateField({ value, today, onPress }) {
   const translate = useTranslate();
   return (

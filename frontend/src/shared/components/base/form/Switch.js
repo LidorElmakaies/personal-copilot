@@ -3,8 +3,7 @@ import { Animated, StyleSheet, TouchableOpacity } from 'react-native';
 import { useIsRTL } from '../../../i18n/translate';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
-// Reusable boolean toggle — track + sliding knob, knob picks up the accent color + glow when on.
-// See DESIGN.md's "Components" section.
+// Boolean toggle — see DESIGN.md's "Components".
 export default function Switch({
   value,
   onValueChange,
@@ -46,6 +45,7 @@ export default function Switch({
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: !!value, disabled: !!disabled }}
+      hitSlop={{ top: 9, bottom: 9 }} // 26 dp drawn, 44 dp to touch
       style={[
         styles.track,
         { backgroundColor: colors.panel },

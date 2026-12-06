@@ -783,18 +783,40 @@ showing while it's on; a card can be removed (artboard 10).
 
 ## Stage U14: the whole flow, polished — UI sign-off
 
-- [ ] **U14.1 Flow pass** — every screen reachable and back works everywhere (Android back too);
+- [x] **U14.1 Flow pass** — every screen reachable and back works everywhere (Android back too);
   sheets close the same way; nothing dead-ends.
-- [ ] **U14.2 Look pass** — both themes, a small phone (5.5"), font size at Android's largest,
+  *Done 2026-12-01:* walked in the dev build, Hebrew, dark — settings › categories and their sheets, the monthly check
+  (file, leaving the reading midway stops it), the review from both ways in, all 5 answered to closed, an entry's
+  photos / Edit / delete, +, filters with a new category on top (Back closes the top sheet only), a search with no
+  match, an empty month. Found: Android's back on "October is closed" went to screen 4 when reached through the check —
+  now to Finance like its button (tested). The add and filter sheets drag from their bar only (their bodies scroll),
+  the others from anywhere — every sheet shows the bar; Back and a backdrop tap close all of them. 633 tests.
+- [x] **U14.2 Look pass** — both themes, a small phone (5.5"), font size at Android's largest,
   Hebrew everywhere text can be Hebrew, the motion of sheets and cards.
-- [ ] **U14.3 Accessibility pass** — TalkBack reads every control; touch targets ≥ 44 dp.
-- [ ] **U14.4 The canvas matches the app** — any change made during Phase U is on the canvas too.
+  *Done 2026-12-01:* every screen and sheet in the dev build, light and dark, Hebrew and English — as drawn, nothing
+  cut but what's meant to be (a row with a badge ends its details with "…"). Motion: no glitch seen; the frame times
+  measured in the dev build (debug JS) aren't the app's — measured again in the stage's test APK. A 5.5" phone
+  (360×640 dp, `wm size`/`density` for the test, the phone's values put back): every Finance screen fits; the sheets
+  shrink their body above the keyboard and keep their button. Font 1.3: fine. Font 2.0 (Android's largest): usable —
+  sheets keep their button — but the title "Finance" and the month wrap, and list rows show little more than "Weekl…";
+  Home's clock wraps and the Shabbat dates overlap (outside Finance; feedback asked).
+- [x] **U14.3 Accessibility pass** — TalkBack reads every control; touch targets ≥ 44 dp.
+  *Done 2026-12-01, without TalkBack (the user: not needed for now — a later pass):* touch targets from the code — `PillButton` (~35 dp), `FilterChip` and the chips' ⌄ (36),
+  `Stepper`'s −/+ (34) and `Switch` (26 tall) now reach 44 dp with `hitSlop`, drawn as before; an entry row is a
+  button to TalkBack. Every icon-only control has a label.
+- [x] **U14.4 The canvas matches the app** — any change made during Phase U is on the canvas too.
+  *Done 2026-12-01:* every artboard read against the app. Brought up to date: 1 (the settings icon, U13.3; "matched"
+  badges, U2; "1 entry waiting for your PC", U4.2), 2 and 18 ("I spent / I received", U6.5; the date as a "Today"
+  pill with a calendar, U6.3). The rest match, but for example numbers and messages that only show on a mistake.
 
 **Try it:** a full pretend month — add 5 entries, open one, run the monthly check, answer, close —
 then the same with TalkBack and with the largest font.
 **Docs:** `docs` agent sweep for the end of Phase U.
-**Sign-off:** the UI is accepted (date here) — Phase L starts only after this.
-**Feedback:** —
+**Sign-off:** the UI is accepted 2026-12-01 ("I don't see any problems") — Phase L starts only after this.
+**Feedback:** 2026-12-01 — TalkBack not needed for now (U14.3 without it). The Settings theme switch got its spoken name
+("Theme"). At Android's largest font (2.0) Home's clock wraps and its Shabbat dates overlap, and Finance's title, month and
+rows crowd: the app's text now grows only to 1.5× (`plugins/withFontScaleCap.js`, chosen over a text component in
+61 files; asked the same day).
 
 ---
 

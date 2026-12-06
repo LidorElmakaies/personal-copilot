@@ -1,5 +1,4 @@
-// Example categories (Phase U and L): the defaults a new user gets, in the API's shape (README §5).
-// `icon` is an Ionicons name. Names are the user's, in either language — a mix, as a user's would be.
+// Example categories, the defaults a new user gets (README §5's shape); names in either language.
 const category = (id, name, icon, sortOrder) => ({
   id,
   name,

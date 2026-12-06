@@ -6,7 +6,9 @@ the Home screen and a Jewish-calendar month (both dates, holidays and fasts) on 
 all computed on the phone. With no login needed, you can set a weekly candle-lighting reminder and
 add your own reminders on the calendar (once, daily, monthly or yearly, by the Gregorian or Hebrew
 date), kept on the phone and fired as local notifications (exact alarms, no server). The app is in
-English or Hebrew (right to left), picked in Settings. A NestJS
+English or Hebrew (right to left), picked in Settings. A Finance tab (daily spending entries and a
+monthly check of the card statement) shows every screen on example data; nothing is saved yet
+([docs/plans/finance/](docs/plans/finance/)). A NestJS
 backend for optional login (Gateway + Users Service) stays in the repo, dormant.
 
 See [CLAUDE.md](CLAUDE.md) for architecture, setup, and how this repo is organized —

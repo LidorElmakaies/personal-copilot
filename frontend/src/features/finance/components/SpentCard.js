@@ -17,9 +17,7 @@ const layout = LinearTransition.duration(220);
 const fadeIn = FadeIn.duration(220);
 const fadeOut = FadeOut.duration(150);
 
-// "Spent this month" (screen 1): the month's total, its top 3 categories, "+ N more categories"
-// opening the rest (and "Show less"). `spent` from `spentAgorot`; `totals` from
-// `categoryTotals` — biggest first.
+// "Spent this month" (screen 1): the total, the top 3 categories, the rest behind "+ N more".
 export default function SpentCard({ spent, totals }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();

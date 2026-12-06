@@ -5,10 +5,7 @@ import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import CardDigitsField from './CardDigitsField';
 import FilterChip from './FilterChip';
 
-// Which card the statement is for (screen 4): the cards used, the last one first, one lit, and "+ Another
-// card" — it opens the digits field under them, and the 4th digit picks that card, a chip of its own, and
-// closes it. One row that scrolls sideways. `cards` `[{ last4, issuer }]` (`issuer` optional), `value`
-// (last 4 digits, or null), `onChange(last4)`.
+// Screen 4's card row; "+ Another card" opens the digits field, and its 4th digit picks that card.
 export default function CardChips({ cards, value, onChange }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();

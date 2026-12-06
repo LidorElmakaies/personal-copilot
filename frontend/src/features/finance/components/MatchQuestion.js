@@ -7,9 +7,7 @@ import { matchText } from '../utils/statement';
 import BoldText from './BoldText';
 import ChargeLine from './ChargeLine';
 
-// "Is this yours?" (screen 6): a charge that several entries match, the likeliest first. "The other one"
-// shows the next entry, and Yes is for the one shown. `line` (a statement line), `candidates` (entries),
-// `onYes(entryId)`, `onNeither`.
+// "Is this yours?" (screen 6): a charge several entries match, likeliest first; Yes is for the one shown.
 export default function MatchQuestion({ line, candidates, onYes, onNeither }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();

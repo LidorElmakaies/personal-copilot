@@ -5,9 +5,7 @@ import { useTranslate } from '../../../shared/i18n/translate';
 import { statementErrorText } from '../utils/statement';
 import BoldText from './BoldText';
 
-// Screen 5 when the statement `failed`: what went wrong, in plain words, and the way back to screen 4.
-// `error` (the API's: `{ code, … }`), `source` (`file`/`text`), `onStartOver`, `onRetry` (read the kept
-// statement again; its button only where that can help).
+// Screen 5 when the statement `failed`; Try again only where reading it again can help.
 export default function StatementError({
   error,
   source = 'file',

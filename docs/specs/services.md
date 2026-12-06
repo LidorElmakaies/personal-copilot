@@ -274,6 +274,22 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   shown. `customRemindersSlice` persists only `items` and isn't reset on sign-out
   or account deletion. Each change reschedules the
   notifications (see Reminder notifications below).
+- `(tabs)/finance` (`src/features/finance/`) — no session required. Every screen shows example
+  data (`finance/mocks/`, October 2026 as on the design canvas linked from
+  `docs/plans/finance/plan.md`); edits live in the screen's state only — nothing is saved, no
+  Redux slice, no API call. The tab: ‹ month › (none after the current one), the statement's
+  banner (on the month it covers, while it has charges to answer), the "can't reach your PC" /
+  "waiting for your PC" notice, "Spent this month" by category, and the month's entries with
+  search, category chips, a filter sheet and a sort (cleared on another month or leaving the
+  tab); the + opens the add sheet. Screens on the root `Stack`, each a route file rendering
+  finance's screen: `/finance-entry?id=` (an entry's details, photos, Edit in the same sheet,
+  Delete), `/finance-check` (the Monthly check pill: the card, upload a file or paste text) →
+  `/finance-reading?source=` (the steps, or an error with what to do) → replaced by
+  `/finance-review` (also the banner's: "Is this yours?" questions, then the charges not
+  reported, each answered in the sheet in turn; nothing left → the month closed, where its button
+  and Android's back both go to `/finance`), `/finance-settings` (the header's icon: billing day
+  per card, one reminders switch and time) → `/finance-categories` (rename, add, archive,
+  restore). Components, props and rules: `.claude/agents/frontend.md`.
 - `(tabs)/account` — hidden (direct link only, see above). A heading and five cards (`src/features/account/components/`): `NotificationsCard` (see Notifications below), `AccountCard` (email; edit email/password via `POST /auth/account` — the
   `updateAccount` thunk, see `apps/users` above), `ProfileCard` (name and phone; fetches
   `GET /users/me` on mount, saves via `PATCH /users/me`, an emptied field sent as `null`),

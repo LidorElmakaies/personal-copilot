@@ -3,8 +3,7 @@ import { PAID_WITH } from '../utils/filter';
 import { paidWithName } from '../utils/format';
 import SegmentRow from './SegmentRow';
 
-// The add sheet's "Paid with" (screen 2): Card, Bit, PayBox, Cash, Transfer in one row, one chosen.
-// `value` (one of PAID_WITH), `onChange(value)`; `options` limits them.
+// The add sheet's "Paid with" (screen 2); `options` limits them.
 export default function PaidWithPicker({
   value,
   onChange,

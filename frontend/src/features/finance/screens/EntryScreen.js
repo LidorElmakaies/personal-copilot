@@ -22,9 +22,8 @@ const ordered = categoriesBySpending(
 );
 const nameOf = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.name]));
 
-// Screen 3, an entry opened from the list (Phase U: example data; Edit and the photos change it here
-// only, and Delete just goes back — L3 saves and deletes). `id`, the entry's; unknown: only the back arrow. Android's back works
-// too (the root Stack).
+// Screen 3, an entry opened from the list (unknown `id`: only the back arrow). Edits stay in this screen;
+// Delete only goes back.
 export default function EntryScreen({ id }) {
   const [entry, setEntry] = useState(() =>
     OCTOBER_ENTRIES.find((e) => e.id === id),

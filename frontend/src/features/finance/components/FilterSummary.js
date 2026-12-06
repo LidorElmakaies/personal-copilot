@@ -3,9 +3,7 @@ import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { filterSummary } from '../utils/format';
 
-// The line over a filtered or re-sorted list (screen 12): what's shown, how many and their total
-// ("Eating out · 8 entries · ₪640"), the sort under it — not when nothing's left ("… · nothing",
-// screen 15) — and Clear (`onClear`: everything back to the default). `filter`, `sort`, `entries` (the ones shown), `categories`.
+// The line over a filtered or re-sorted list (screen 12), with Clear.
 export default function FilterSummary({
   filter,
   sort,

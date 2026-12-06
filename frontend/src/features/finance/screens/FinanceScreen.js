@@ -51,14 +51,8 @@ const card = FINANCE_SETTINGS.cards.find(
 );
 const waiting = OCTOBER_ENTRIES.filter((e) => e.notSent).length;
 
-// The Finance tab, screen 1 (Phase U: example data from mocks/): header, the statement's banner
-// (on the month it covers, while it has lines to answer), the PC notice, `SpentCard`, the entries,
-// the +. Not behind `requiresAuth`: logged out, the tab will show its own notice (B1). No months
-// after the current one. `reachable` stands in for the PC link until the outbox (L4). The list's
-// search, filters and sort (U4b) are for the month on screen: they clear on another month or leaving
-// the tab. The sort (none until one is chosen) is in the filter sheet, with every other option.
-// A new category (U4b.6) joins the list in memory (L2.5 saves it) and is chosen in the filter it was
-// added from: the chips' "+ New" filters to it, the sheet's "+ New category" picks it in the sheet.
+// The Finance tab, screen 1, on example data. The list's search, filters and sort are the shown month's:
+// they clear on another month or leaving the tab. `reachable` stands in for the PC link.
 export default function FinanceScreen({ reachable = true }) {
   const [index, setIndex] = useState(monthIndex(CURRENT_MONTH));
   const month = monthAt(index);

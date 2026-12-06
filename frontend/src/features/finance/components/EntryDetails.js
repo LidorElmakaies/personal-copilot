@@ -8,11 +8,7 @@ import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { dayLabel, formatShekels, paidWithLabel } from '../utils/format';
 import PhotosField from './PhotosField';
 
-// Screen 3, one entry: back, what it was for and Edit (off without `onEdit`); the amount ("+₪150" in
-// green for money received, "not sent" beside it); a card with the day, the category, how it was paid
-// and its statement line (only a card entry's, or a matched one's); its photos; Delete, which asks first. `entry`, `category`
-// (its category's name), `today` (YYYY-MM-DD), `statementMonth` (1–12, the matched line's), `photos`,
-// `onChangePhotos`, `pickPhotos` (PhotosField's), `onEdit`, `onDelete`, `onBack`.
+// Screen 3, one entry; its statement line only for a card entry or a matched one.
 export default function EntryDetails({
   entry,
   category,

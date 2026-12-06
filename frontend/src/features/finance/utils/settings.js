@@ -1,5 +1,4 @@
-// Screen 10's settings (kept on the phone, L7.1). Cards: `[{ cardLast4, issuer, billingDay }]`, the issuer
-// optional.
+// Screen 10's settings. Cards: `[{ cardLast4, issuer, billingDay }]`, the issuer optional.
 export const DEFAULT_BILLING_DAY = 10;
 
 // A card added by its digits; one already there changes nothing.

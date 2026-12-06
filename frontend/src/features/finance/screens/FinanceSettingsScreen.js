@@ -8,8 +8,7 @@ import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import FinanceSettings from '../components/FinanceSettings';
 import { CARDS, FINANCE_SETTINGS } from '../mocks';
 
-// Screen 10, Finance's settings — opened from the header's icon (Phase U: changed here only, L7 keeps them
-// on the phone). Android's back works too (the root Stack).
+// Screen 10, Finance's settings, opened from the header's icon; changes stay in this screen.
 export default function FinanceSettingsScreen() {
   const { colors } = useAppTheme();
   const translate = useTranslate();

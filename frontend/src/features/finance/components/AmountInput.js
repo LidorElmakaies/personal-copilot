@@ -4,10 +4,7 @@ import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { typedShekels } from '../utils/format';
 
-// The add sheet's big "₪ 150" (screen 2): opens the number keyboard by itself (`autoFocus`, on by
-// default) and keeps only what `typedShekels` allows — digits, one point, agorot. ₪ stays on the
-// left in Hebrew too, as `formatShekels` writes it. `value` is the text; `onChangeText(text)`;
-// `received` colors it as money received.
+// The add sheet's big "₪ 150" (screen 2).
 export default function AmountInput({
   value,
   onChangeText,

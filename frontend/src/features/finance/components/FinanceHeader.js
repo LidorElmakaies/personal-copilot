@@ -5,9 +5,7 @@ import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import MonthSwitcher from './MonthSwitcher';
 
-// The Finance tab's title row (screen 1): "Finance", ‹ month › under it (`MonthSwitcher`), the Monthly check pill and the
-// settings icon.
-// No `onNext` — the month shown is the latest — dims the › arrow.
+// The Finance tab's title row (screen 1).
 export default function FinanceHeader({
   month,
   onPrevious,

@@ -1,8 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 
-// One row of equal buttons, one chosen (screen 2). `options` `[{ value, label }]`, `value`,
-// `onChange(value)`; each button's testID is `<testID>-<value>`.
+// One row of equal buttons, one chosen; each button's testID is `<testID>-<value>`.
 export default function SegmentRow({ options, value, onChange, testID }) {
   const { colors } = useAppTheme();
   return (

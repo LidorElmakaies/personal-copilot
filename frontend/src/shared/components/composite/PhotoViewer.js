@@ -19,10 +19,7 @@ import { useAppTheme } from '../../theme/useAppTheme';
 import PhotoPager from '../base/layout/PhotoPager';
 import ConfirmModal from './ConfirmModal';
 
-// The gallery: a photo full screen, on black in both themes — `PhotoPager`'s swipe, zoom and drag down —
-// with "2 / 8", a row of thumbnails to jump by, and a delete that asks first (with `onRemove(id)`).
-// `photos` `[{ id, source }]`, `index` the one it opens on (null: closed), `onClose` (the ×, Back, dragged
-// down, or the last photo removed).
+// The gallery: a photo full screen, on black in both themes, with "2 / 8", thumbnails and delete.
 export default function PhotoViewer({ photos, index, onClose, onRemove }) {
   const open = index !== null && photos.length > 0;
   return (

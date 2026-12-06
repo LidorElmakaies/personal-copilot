@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -47,10 +47,8 @@ const { issuer } = FINANCE_SETTINGS.cards.find(
   (c) => c.cardLast4 === STATEMENT.cardLast4,
 );
 
-// Screen 6, the statement's review — opened from `ReviewBanner`, and by screen 5 when it's read: the
-// charges to confirm, then those not reported (Phase U: example lines, answered here only). A row opens its
-// answer (screen 7), then the rest of the list one after another, from it and around; closing stops. Yes counts the charge as reported; Neither moves it to the list. Nothing left: the month is
-// closed (screen 8), and its button goes back to the Finance tab. `initialLines` for the stories.
+// Screen 6, the statement's review. Nothing left: MonthClosed (screen 8), whose button and Android's back
+// go to the Finance tab, not screen 4.
 export default function StatementReviewScreen({
   initialLines = STATEMENT_LINES,
 }) {
@@ -80,7 +78,17 @@ export default function StatementReviewScreen({
     total: answering.queue.length,
   };
 
-  if (toAnswer === 0) {
+  const closed = toAnswer === 0;
+  useEffect(() => {
+    if (!closed) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      router.dismissTo('/finance');
+      return true;
+    });
+    return () => sub.remove();
+  }, [closed]);
+
+  if (closed) {
     return (
       <AmbientBackground>
         <Animated.View entering={fadeIn} style={styles.closed}>

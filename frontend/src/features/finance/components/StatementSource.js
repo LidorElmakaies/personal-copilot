@@ -11,12 +11,8 @@ import { parseShekels, typedShekels } from '../utils/format';
 import { statementProblem } from '../utils/statement';
 import SegmentRow from './SegmentRow';
 
-// The statement to check (screen 4): "Upload file" — a card saying where to get it, and Choose file… —
-// or "Paste text" — the text and the statement's total. Check statement stays under the scrolling body,
-// above the keyboard; it says what's missing (`statementProblem`), else calls
-// `onCheck({ source: 'file', file })` or `({ source: 'text', text, totalAgorot })`. Switching keeps both
-// sides. `header` scrolls with the body (the title, `CardChips`); `card` (last 4 digits, or null) and its `issuer`
-// (optional), `file` `{ name }` (null: none chosen), `onChooseFile`; `defaultSource`, `defaultText`. Has its own 20 dp gutter.
+// Screen 4's statement: upload or paste (switching keeps both), Check under the scrolling body. Has its
+// own 20 dp gutter.
 export default function StatementSource({
   header,
   card,

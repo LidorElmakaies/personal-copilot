@@ -2,8 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 
-// The canvas's filter chip (screens 11, 13): outlined, an accent tint while `on`; `dashed` for "+ New".
-// `label`, `icon` (an Ionicons name, optional), `accessibilityLabel`, `onPress`, `testID`.
+// The canvas's filter chip (screens 11, 13): outlined, tinted while `on` — not PillButton's solid `selected`.
 export default function FilterChip({
   label,
   icon,
@@ -21,6 +20,7 @@ export default function FilterChip({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected: !!on }}
+      hitSlop={{ top: 4, bottom: 4 }} // 36 dp drawn, 44 dp to touch
       testID={testID}
       style={({ pressed }) => [
         styles.chip,

@@ -8,8 +8,7 @@ import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import CategoryEditor from '../components/CategoryEditor';
 import { CATEGORIES } from '../mocks';
 
-// Screen 23, the categories — opened from Finance's settings (Phase U: changed here only, L1 shares them).
-// Android's back works too (the root Stack).
+// Screen 23, the categories, opened from Finance's settings; changes stay in this screen.
 export default function CategoriesScreen() {
   const { colors } = useAppTheme();
   const translate = useTranslate();

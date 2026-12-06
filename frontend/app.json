@@ -44,7 +44,8 @@
         }
       ],
       "expo-notifications",
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "./plugins/withFontScaleCap"
     ]
   }
 }

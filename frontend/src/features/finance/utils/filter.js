@@ -1,5 +1,4 @@
-// The list's search, filters and sort (U4b, screens 11–15). Pure: the screen keeps the choices, these
-// pick and order the month's entries.
+// The list's search, filters and sort (screens 11–15). Pure: the screen keeps the choices.
 
 // No filter on: everything, newest first.
 export const NO_FILTER = {

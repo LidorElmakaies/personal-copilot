@@ -4,8 +4,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 
-// The entries card's top row (screen 11): the search field ("what for" or the shop), and — when
-// `onFilters` is set — the all-filters button (lit while `filtersActive`). `query`, `onChangeQuery`.
+// The entries card's top row (screen 11): search, and the all-filters button when `onFilters` is set.
 export default function ListToolbar({
   query,
   onChangeQuery,

@@ -2,8 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { usePlainInHebrew, useTranslate } from '../../../i18n/translate';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
-// − value + control for a bounded number. Clamps to [min, max]; a value off the step grid moves to
-// the next grid point in the pressed direction.
+// − value + for a bounded number.
 export default function Stepper({
   value,
   onChange,
@@ -28,6 +27,7 @@ export default function Stepper({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={`${name} ${unit}`}
+      hitSlop={5} // 34 dp drawn, 44 dp to touch
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: colors.card },

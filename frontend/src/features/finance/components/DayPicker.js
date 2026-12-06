@@ -7,8 +7,7 @@ import { monthAt, monthIndex } from '../../../shared/utils/date';
 import { monthOf, monthWeeks } from '../utils/days';
 import MonthSwitcher from './MonthSwitcher';
 
-// A month of days to pick one from, none after `today`. `value`, `today` (YYYY-MM-DD),
-// `onChange(date)`. Opens on the picked day's month.
+// A month of days to pick one from, none after `today`; opens on the picked day's month.
 export default function DayPicker({ value, today, onChange }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();

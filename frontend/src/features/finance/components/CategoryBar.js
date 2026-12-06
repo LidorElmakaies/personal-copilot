@@ -5,8 +5,7 @@ import { barShare } from '../utils/spending';
 
 const BAR_HEIGHT = 7;
 
-// One category in `SpentCard` (screen 1): its name (the user's, in either language) and amount,
-// over a bar scaled to the biggest category's. Any spending shows at least a dot; mirrors in Hebrew.
+// One category's row in SpentCard (screen 1); any spending shows at least a dot.
 export default function CategoryBar({ name, amountAgorot, biggestAgorot }) {
   const { colors } = useAppTheme();
   const amount = formatShekels(amountAgorot);

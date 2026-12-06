@@ -12,11 +12,8 @@ import { cardName } from '../utils/format';
 import { addCard, removeCard, setBillingDay } from '../utils/settings';
 import CardDigitsField from './CardDigitsField';
 
-// Screen 10's settings: each card's billing day and "+ Another card", the reminders — one switch
-// and one time for all of them, billing days and evenings — and Categories. A card's pill opens its day and Remove card (asks
-// first) under its row, one at a time. `settings` `{ cards: [{ cardLast4,
-// issuer, billingDay }], reminders: { enabled, hour, minute } }`, `onChange(settings)`, `usedCards` (digits,
-// offered under "+ Another card"), `onCategories`.
+// Screen 10's settings: each card's billing day (one card open at a time), one reminder switch and time
+// for all of them, and Categories.
 export default function FinanceSettings({
   settings,
   onChange,

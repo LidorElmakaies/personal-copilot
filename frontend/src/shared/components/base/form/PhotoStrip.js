@@ -4,10 +4,7 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useIsRTL, useTranslate } from '../../../i18n/translate';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
-// Photos as thumbnails, each whole in its tile, in one row that scrolls sideways: a × on each with `onRemove(id)`, a dashed add
-// tile at the end with `onAdd`, a tap on one calls `onPressPhoto(index)`. A photo just added scrolls the row to its end. `photos`
-// `[{ id, source }]` (`source` as Image's); one still loading, or that won't load, shows an icon. `large`: screen 3's
-// size.
+// Photos as thumbnails in one sideways row, each whole in its tile; one loading or broken shows an icon.
 export default function PhotoStrip({
   photos,
   onAdd,

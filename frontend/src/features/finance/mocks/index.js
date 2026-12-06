@@ -3,9 +3,7 @@ import { monthOf } from '../utils/days';
 import { ENTRIES, TODAY } from './entries';
 import { STATEMENT, STATEMENT_LINES } from './statement';
 
-// The example data the Phase U screens read, and the Phase L fake API starts from. October 2026 as
-// on the canvas (docs/plans/finance/plan.md). Each entry also says which statement line matched it
-// (`statementLine: { statementId, lineNo }` or null), the way screen 3 shows it.
+// The Finance screens' example data — see frontend.md's "The finance example data".
 export { EXAMPLE_PHOTOS };
 export { CATEGORIES } from './categories';
 export { TODAY } from './entries';
@@ -22,7 +20,7 @@ export const FINANCE_SETTINGS = {
   reminders: { enabled: true, hour: 21, minute: 0 },
 };
 
-// The cards used, the last one first (L2.3 keeps them on the phone).
+// The cards used, the last one first.
 export const CARDS = ['4821', '5520', '1177', '9034', '2468', '7715'];
 
 // An entry's photos: its first attachment, the first example…
@@ -32,7 +30,7 @@ export const photosOf = (entry) =>
     id,
   }));
 
-// Stands in for the camera (one photo) and the gallery (two) until L5.
+// Stands in for the camera (one photo) and the gallery (two).
 let picked = 0;
 export const pickExamplePhotos = (source) =>
   Array.from({ length: source === 'camera' ? 1 : 2 }, () => {
@@ -47,7 +45,7 @@ export const STATEMENT_CARDS = CARDS.map((last4) => ({
   issuer: FINANCE_SETTINGS.cards.find((c) => c.cardLast4 === last4)?.issuer,
 }));
 
-// What Choose file… picks until L6.
+// What Choose file… picks.
 export const EXAMPLE_STATEMENT_FILE = { name: 'MAX-October-2026.xlsx' };
 
 const lineOf = new Map(

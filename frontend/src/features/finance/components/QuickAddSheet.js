@@ -32,16 +32,8 @@ import DirectionPicker from './DirectionPicker';
 import PaidWithPicker from './PaidWithPicker';
 import PhotosField from './PhotosField';
 
-// Screen 2, the add sheet the + opens: the title and the day (today to start), spent or received, the
-// amount, what it was for, its category, how it was paid (Card to start, with the card's digits), its photos and Save. Save says what's missing (`entryProblem`),
-// or calls `onSave(fields, photos)` — an entry's own fields — and closes. Money received has no card. Starts
-// empty each time it opens, or from `entry` and its `entryPhotos` to edit it ("Edit entry", the keyboard closed).
-// `charge` `{ line, cardLast4, n, total }` answers a statement's charge instead (screen 7): "1 of 5" and Skip for now
-// (`onSkip`) on top, the charge in place of the amount, the day and how it was paid, and Save · next, which
-// doesn't close: the next `charge` starts empty.
-// `categories` (in the chips' order), one picked, required; `cards` (those used, the last one first), `today`
-// (YYYY-MM-DD), `pickPhotos` (PhotosField's); `visible`, `onClose`. Nothing closes the keyboard but a tap on an empty spot (the title,
-// the body, the backdrop) or Back.
+// Screen 2, the add/edit sheet the + opens; with `charge`, the answer to a statement's charge (screen 7),
+// where Save · next stays open and the next charge starts empty.
 export default function QuickAddSheet({
   visible,
   onClose,

@@ -19,9 +19,8 @@ import {
 import { isolate } from '../utils/format';
 import NewCategorySheet from './NewCategorySheet';
 
-// Screens 23–24: the categories — pressing one edits or archives it, "+ New category" adds — and the archived
-// ones, each with Restore (not while an active one has its name). The last active one can't be archived: an
-// entry needs a category. `categories`, `onChange(categories)`.
+// Screens 23–24, the categories and the archived ones. The last active one can't be archived: an entry
+// needs a category.
 export default function CategoryEditor({ categories, onChange }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();

@@ -1,9 +1,6 @@
-// October 2026's example entries, in the API's shape (README §5; money in whole agorot). Screen 1 of
-// the canvas: today (TODAY) "Dinner with Dana" (Bit, not sent) and "Weekly groceries" (card, 2
-// photos), "Fuel" on Oct 25; per category Housing ₪3,200, Groceries ₪1,860, Eating out ₪640 and 4
-// more, ₪7,840 in all. `merchant` is set on the 36 entries the statement matched (statement.js
-// builds those lines from it). No entry falls on a Saturday. What for is in either language or both, as
-// a user would type it.
+// October 2026's example entries (README §5's shape) as on the canvas; mocks.spec.js pins the numbers.
+// `merchant` is set on the 36 the statement matched (statement.js builds those lines from it). No entry
+// falls on a Saturday.
 export const TODAY = '2026-10-27';
 
 const agorot = (shekels) => Math.round(shekels * 100);

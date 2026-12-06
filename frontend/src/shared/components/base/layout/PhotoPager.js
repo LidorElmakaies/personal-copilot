@@ -31,11 +31,8 @@ const STRETCH = 1 / 3; // past the first or last photo
 const CLOSE_PX = 120;
 const CLOSE_VELOCITY = 900; // px/s
 
-// The gallery's photos, one in view, following the fingers: drag sideways to the next one, pinch or
-// double tap to zoom, drag a zoomed one around (past its edge it moves on), drag down to close. `photos`
-// `[{ id, source }]`; `shown` — change it (a thumbnail) and it slides there; `onShow(i)` where a swipe
-// landed, `onZoom(scale)` in tenths, `onClose` dragged down, `drag` a shared value: how far down, in dp.
-// The row is always laid out left to right; in Hebrew the photos are reversed.
+// The gallery's photos, one in view, following the fingers. The row is always laid out left to right; in
+// Hebrew the photos are reversed.
 export default function PhotoPager({
   photos,
   shown,

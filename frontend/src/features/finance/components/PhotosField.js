@@ -13,11 +13,8 @@ const SOURCES = [
   { source: 'gallery', icon: 'images-outline' },
 ];
 
-// An entry's photos. In the add sheet (screen 2): the strip, its add tile asking "Camera / Gallery" under it (again
-// closes the question), a tap on a photo opening it full screen. `large` (screen 3): big photos, their
-// number, "+ Add photos" under them; removed only in the gallery. `photos` `[{ id, source }]`,
-// `onChange(photos)`, `pickPhotos(source)` (`camera` | `gallery`) → the photos to add, `onAsk` when the
-// question opens.
+// An entry's photos: the add sheet's strip (screen 2), or `large` (screen 3), where removing is only in
+// the gallery.
 export default function PhotosField({
   photos,
   onChange,

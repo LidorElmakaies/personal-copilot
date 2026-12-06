@@ -1,8 +1,7 @@
 import { Pressable, StyleSheet } from 'react-native';
 import ChargeLine from './ChargeLine';
 
-// A charge not reported yet (screen 6); pressing it answers what it was for. `line` (a statement line),
-// `onPress`.
+// A charge not reported yet (screen 6); pressing it answers what it was for.
 export default function UnreportedRow({ line, onPress }) {
   return (
     <Pressable

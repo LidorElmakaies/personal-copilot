@@ -1,9 +1,7 @@
 import { ENTRIES } from './entries';
 
-// October 2026's example MAX ••4821 statement, in the API's shape (README §5; money in whole
-// agorot): 42 lines, ₪7,840. 36 are the entries with a `merchant`, auto-matched; 6 are to answer —
-// screen 6 of the canvas: one "Is this yours?" (BIT ₪150 on Oct 12: Dinner with Dana, or Pizza with
-// the team) and 5 not reported. Lines are numbered by date.
+// October 2026's example MAX ••4821 statement (README §5's shape): 36 lines auto-matched to the entries
+// with a `merchant`, 6 to answer (screen 6). Lines are numbered by date.
 export const STATEMENT_ID = 'statement-2026-10-4821';
 
 const byDescription = (description, occurredOn) =>
@@ -67,8 +65,7 @@ export const STATEMENT = {
   createdAt: '2026-10-27T18:40:00.000Z',
 };
 
-// A statement's `error` when it's `failed` — screen 5's cards (U10). The words are the
-// component's; these are the facts each one shows.
+// A statement's `error` when it's `failed` (screen 5): the facts each card shows; the words are the component's.
 export const STATEMENT_ERRORS = {
   totalsMismatch: {
     code: 'totals_mismatch',
@@ -80,7 +77,7 @@ export const STATEMENT_ERRORS = {
   unknown: { code: 'unknown' },
 };
 
-// Screen 5's example timing: how long the statement stays in each status, until L6.
+// Screen 5's example timing: how long the statement stays in each status.
 export const READING_STEPS = [
   { status: 'parsing', ms: 2000 },
   { status: 'matching', ms: 2000 },

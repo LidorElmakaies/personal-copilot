@@ -24,10 +24,11 @@ background detail, not the headline.
 
 ## Navigation
 
-- **Top bar** — current page title + a small connection-status dot (real data: gateway/socket
-  state, not decorative).
-- **Bottom tab bar** — the primary nav, one destination per tab (Home, Calendar, Finance and Account; Admin
-  for admins). Icon + label per tab, Ionicons outline icons (not emoji) — see `(tabs)/_layout.js`'s
+- **Top bar** — each screen draws its own title row (e.g. `MonthHeader`, `FinanceHeader`); there's
+  no shared top bar. Not built yet: a small connection-status dot beside the title, showing real
+  state (whether the backend is reachable), not decoration.
+- **Bottom tab bar** — the primary nav, one destination per tab (Home, Calendar, Finance and Settings; Account
+  and Admin are hidden, reached by a direct link). Icon + label per tab, Ionicons outline icons (not emoji) — see `(tabs)/_layout.js`'s
   `TABS` for each tab's outline/active icon pair. Active tab: icon switches to its filled variant
   in the accent color and gets a soft outer glow; inactive tabs stay in `text-faint`.
 - **Content transitions** — switching tabs is a plain ~180ms fade + slight rise on the incoming

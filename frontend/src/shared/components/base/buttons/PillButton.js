@@ -1,9 +1,7 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
-// Small rounded button with an optional leading icon. Tones: 'accent' (outline, accent text),
-// 'muted' (outline, muted text), 'pending' (soft amber fill — something is set), 'selected'
-// (solid accent — the chosen option in a group).
+// Small rounded button with an optional leading icon; `tone` — see frontend.md's base components.
 export default function PillButton({
   label,
   icon,
@@ -42,6 +40,7 @@ export default function PillButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected: tone === 'selected' }}
+      hitSlop={{ top: 6, bottom: 6 }} // ~35 dp drawn, 44 dp to touch
       style={({ pressed }) => [
         styles.pill,
         { backgroundColor: look.bg, borderColor: look.border },

@@ -5,12 +5,7 @@ import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import FilterChip from './FilterChip';
 
-// The list's category chips (screens 11, 16): All, each category (in the order given), and "+ New"
-// when `onNewCategory` is set. One row that scrolls sideways, with a ⌄ pinned at its end that opens
-// it — every chip wrapped onto several rows, in place — until its ⌃ is pressed (picking a chip or
-// Clear leaves it open). A chip shows only its category; tapping it again, or All, clears it.
-// Several chosen in the filter sheet are all lit. `categories` `[{ id, name }]`, `selectedIds`,
-// `onChange(ids)`; `defaultOpen` starts it opened.
+// The list's category chips (screens 11, 16): one sideways row, or every chip wrapped while ⌄ is open.
 export default function CategoryFilterChips({
   categories,
   selectedIds,
@@ -59,6 +54,7 @@ export default function CategoryFilterChips({
         open ? 'finance.fewerCategories' : 'finance.allCategories',
       )}
       accessibilityState={{ expanded: open }}
+      hitSlop={{ top: 4, bottom: 4 }} // 36 dp drawn, 44 dp to touch
       testID="finance-chips-toggle"
       style={({ pressed }) => [
         styles.toggle,

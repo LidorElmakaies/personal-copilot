@@ -1,8 +1,7 @@
-// A new category (U4b.6, screen 14): its name's rules, the icons to pick from, and the category itself.
-// Pure — Phase U keeps the list in the screen's memory; L2.5 and B2 save it through the API.
+// A category's rules (screen 14): its name, the icons to pick from, adding, editing, archiving. Pure.
 import { sanitizeName } from '../../../shared/utils/validation';
 
-// Fits a chip; the Finance service (B2) checks the same.
+// Fits a chip.
 export const CATEGORY_NAME_MAX = 30;
 
 // The icon grid, in order (Ionicons names) — the first is picked to start.
@@ -21,8 +20,7 @@ export const CATEGORY_ICONS = [
   'ellipsis-horizontal',
 ];
 
-// The name field as typed: English and Hebrew letters and single spaces only (the app's name rule,
-// project_english_hebrew_only), at most CATEGORY_NAME_MAX.
+// The name field as typed: English and Hebrew letters and single spaces, at most CATEGORY_NAME_MAX.
 export const typedCategoryName = (text) =>
   sanitizeName(text).slice(0, CATEGORY_NAME_MAX);
 
@@ -54,8 +52,8 @@ export const iconsFor = (category) =>
     ? [category.icon, ...CATEGORY_ICONS]
     : CATEGORY_ICONS;
 
-// `categories` with a new expense category at the end: `{ categories, category }`. Its id is
-// local ("cat-new-1", …) until the API gives one (L2.5).
+// `categories` with a new expense category at the end: `{ categories, category }`; its id is local
+// ("cat-new-1", …).
 export function addCategory(categories, { name, icon }) {
   const used = new Set(categories.map((c) => c.id));
   let n = 1;

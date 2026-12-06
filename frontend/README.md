@@ -3,7 +3,8 @@
 Expo/React Native app, built as an Android APK — optional login/register (the app doesn't gate itself on a session), a Home
 tab (clock, dates, Shabbat times for the device's location, and a candle-lighting reminder bell),
 a Calendar tab (the Jewish-calendar month; the user's own reminders on it, added and
-edited in a bottom sheet — both kinds of reminder kept on the phone, no login needed), a Finance tab (being built — `docs/plans/finance/`) and a Settings
+edited in a bottom sheet — both kinds of reminder kept on the phone, no login needed), a Finance tab (daily entries and the monthly card-statement check, every screen on example
+data, nothing saved yet — `docs/plans/finance/`) and a Settings
 tab (language — Hebrew mirrors the app right to left after a restart — and theme). The
 bar holds only those four: an auth-gated Account tab (notifications, email/password, profile,
 logout, delete account) and an admins-only Admin tab of service status are hidden (`hidden: true`
@@ -45,8 +46,8 @@ src/features/<name>/      components/ screens/ store/ services/ utils/ hooks/ + 
   shabbat/                Home: clock, dates, Shabbat times, the candle-lighting reminder
   calendar/               the Calendar tab: month grid, day card
   reminders/              the user's own reminders
-  finance/                the Finance tab (being built — docs/plans/finance/plan.md); mocks/ is
-                          its example month (October 2026), until the fake API (Phase L)
+  finance/                the Finance tab and the screens it opens (docs/plans/finance/plan.md);
+                          mocks/ is the example month (October 2026) they all show
   settings/               the Settings tab: language and theme
   app-update/             the APK's update sheet and chip
   account/                auth, profile, admin — dormant
@@ -69,10 +70,10 @@ a folder, a route, a `TABS` entry, its reducer in `src/store/index.js`.
 
 `src/shared/components/` splits into `base/` (building blocks that use no other component —
 grouped into subfolders by purpose:
-`background/` — `Meteors`, `Stars`; `buttons/` — `FloatingButton`, `GradientButton`, `PillButton`; `feedback/` —
-`Alert`, `VersionInfo`; `form/` — `InputField`, `SelectField`, `Stepper`, `Switch`; `layout/` —
-`BottomSheet`, `CustomTabBar`, `GlowCard`, `Row`, `SwipePager`, `TabPager`) and `composite/` (built from one or more
-base/composite components — `AmbientBackground`, `ConfirmModal`, `FormActions`, `SwipeTabs`, `ThemeCard`).
+`background/` — `Meteors`, `Stars`; `buttons/` — `BackButton`, `FloatingButton`, `GradientButton`, `PillButton`; `feedback/` —
+`Alert`, `VersionInfo`; `form/` — `InputField`, `PhotoStrip`, `SelectField`, `Stepper`, `Switch`; `layout/` —
+`BottomSheet`, `CustomTabBar`, `GlowCard`, `PhotoPager`, `Row`, `SwipePager`, `TabPager`) and `composite/` (built from one or more
+base/composite components — `AmbientBackground`, `ConfirmModal`, `FormActions`, `PhotoViewer`, `SwipeTabs`, `ThemeCard`).
 A component only one feature uses sits in that feature's `components/` (not UI-only, e.g.
 account's `AuthLinks` navigates). See `.claude/agents/frontend.md` for the classification rule when
 adding one.
@@ -102,7 +103,9 @@ The build also bakes `EXPO_PUBLIC_APK_REGISTRY_URL` (`URLS.apkRegistry`), where 
 (on start and back in the foreground); a dev server has none and never checks. Update APKs download to the app's cache (`updates/<versionCode>.apk`,
 via a `.part` file) and are deleted once installed — see `docs/specs/services.md#frontend`. `plugins/withReleaseSigning.js` switches
 the generated `android/app/build.gradle` from debug to release signing, with the key taken from env
-vars only the build sets. `react-native-worklets` is a direct dependency so Reanimated 4's native
+vars only the build sets. `plugins/withFontScaleCap.js` caps Android's font size at 1.5× for the app (the
+Application's resources and the activity's context; at 2× Home's clock wrapped) — native, so it shows only in a
+rebuilt APK or dev build. `react-native-worklets` is a direct dependency so Reanimated 4's native
 part links. `android/` is generated and git-ignored.
 
 ## App icon

@@ -9,7 +9,7 @@ times and the Jewish calendar on the phone and keeps its reminders there as loca
 no login, no server — plus a dormant NestJS backend: Gateway and a Postgres-backed Users Service
 (login + profiles), with full OTel observability, called only by the app's hidden login/account
 screens and not started by default.
-**Current work: the Finance plan, from U3** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
+**Current work: the Finance plan** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
 design in [`docs/plans/finance/README.md`](docs/plans/finance/README.md), its screens in the Claude
 design canvas linked at the top of the plan; read them before working on the feature. The Hebrew plan
 ([`docs/plans/hebrew/plan.md`](docs/plans/hebrew/plan.md)) is done (signed off 2026-11-14), so every
@@ -123,8 +123,11 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
 - **frontend** (`frontend/`) — Expo Router app, built as an Android APK; login optional. Swipeable
   tabs: Home (clock, Hebrew date, Shabbat times for the GPS location, the candle-lighting reminder
   bell), Calendar (Jewish-calendar month; the user's own reminders, added and edited in a bottom
-  sheet), Finance (being built — `docs/plans/finance/`; screen 1 with example data: the statement banner,
-  the PC notice, "Spent this month", the entries, the + and its empty add sheet) and Settings
+  sheet), Finance (`docs/plans/finance/`; every screen on example data from `src/features/finance/mocks/`,
+  nothing saved, no backend yet: the month's entries with search, filters and sort, "Spent this
+  month", the add/edit sheet with photos, an entry's details, the monthly check of a card statement —
+  upload or paste, reading, the review, answering its charges, the month closed — and its settings
+  and categories) and Settings
   (language English/Hebrew — Hebrew mirrors the app right to left after a restart — and the theme,
   kept on the phone; every screen is in both — `src/shared/i18n/`'s `en.js`/`he.js`, `useTranslate()` and `format.js`, `docs/plans/hebrew/`). Shabbat times and months are computed on the phone (`src/lib/jewish-calendar/`, over
   `@hebcal/core`). Both kinds of reminder need no login, are kept on the phone (persisted) and fired

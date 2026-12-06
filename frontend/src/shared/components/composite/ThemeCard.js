@@ -29,7 +29,13 @@ export default function ThemeCard() {
               ? 'theme.dark'
               : 'theme.light',
         )}
-        right={<Switch value={isDark} onValueChange={toggleTheme} />}
+        right={
+          <Switch
+            value={isDark}
+            onValueChange={toggleTheme}
+            accessibilityLabel={translate('theme.title')}
+          />
+        }
         last
       />
     </GlowCard>

@@ -1,6 +1,6 @@
 ---
 name: frontend
-description: Frontend engineer for personal-copilot's Expo/React Native Android app. Use for implementing or modifying anything under frontend/ — Home and Calendar, the reminders and their local notifications, the in-app update, the theme system, the dormant auth screens, and whatever screens a future feature adds.
+description: Frontend engineer for personal-copilot's Expo/React Native Android app. Use for implementing or modifying anything under frontend/ — Home, Calendar and Finance, the reminders and their local notifications, the in-app update, the theme system, the dormant auth screens, and whatever screens a future feature adds.
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, WebFetch, WebSearch, Artifact, ArtifactComments
 ---
 
@@ -29,7 +29,9 @@ loaded months worked out by `selectDayReminders` (`customRemindersSlice`, over `
 (`ReminderScheduleManager` → `reconcileReminderNotifications`, planned by
 `reminders/utils/schedulePlan.js`, scheduled via `shared/device/localNotificationsService.android.js`; re-run ~daily in the
 background by the `reminder-notifications` task, `shared/device/backgroundTaskService.android.js`,
-defined in `src/store/backgroundTasks.js`) + a Settings tab (language, theme) + an auth-gated,
+defined in `src/store/backgroundTasks.js`) + a Finance tab and the screens it opens (every one on
+example data from `finance/mocks/`, state in the screens only — `docs/plans/finance/plan.md`) + a
+Settings tab (language, theme) + an auth-gated,
 hidden Account tab (notifications, email/password, profile, logout, delete account — one card
 component each — then `VersionInfo`) + Android's notification permission
 (`notificationsSlice` over `localNotificationsService`, kept current by `ReminderScheduleManager`;
@@ -104,7 +106,8 @@ feature's `components/` (listed under `composite/` below with its feature):
   `Alert`'s `variant` (`error` default, `warning`, `success`) and `title` (optional); `PhotoStrip`'s `photos` `[{ id, source }]`, `onAdd`, `onRemove(id)`, `onPressPhoto(index)` (64 dp thumbnails, each photo whole, in one sideways-scrolling row; no × or add tile without their handler; example photos: `assets/example-photos/`);
   `PhotoPager`'s `photos`, `shown`/`onShow(i)`, `onZoom(scale)`, `onClose`, `drag` (the gallery's photos: swipe, pinch or double tap to zoom, drag around, drag down to close; one gesture made once over all of them, arithmetic in `shared/utils/photoZoom.js`; its row is always left to right, the photos reversed in Hebrew);
   `Switch`'s `disabled` and
-  `accessibilityLabel` (rendered with role `switch`); `GlowCard` always draws an opaque panel
+  `accessibilityLabel` (rendered with role `switch`); every control takes at least 44 dp to touch — one drawn smaller
+  (`PillButton`, `Stepper`'s −/+, `Switch`, finance's `FilterChip` and `CategoryFilterChips`' ⌄) reaches it with `hitSlop`, so the look stays; `GlowCard` always draws an opaque panel
   (`colors.panel`) under its tint; `PillButton`'s `tone` (`accent`
   default, `muted`, `pending` — amber, something is set, `selected` — the chosen option in a group)
   and `icon` (a render function given the text color); `Stepper`'s `min`/`max`/`step`/`unit` (− value
@@ -121,8 +124,8 @@ feature's `components/` (listed under `composite/` below with its feature):
   `NotificationsPrompt`; app-update:
   `UpdateSheet`, `UpdateChip`; settings: `LanguageCard` (from `GlowCard` — English / עברית and
   the restart note; `value` `'en' | 'he'`, `onChange(code)`); finance: `FinanceHeader` (from `PillButton` — "Finance", ‹ month ›
-  and the Monthly check pill; `month` `{ year, month }`, `onPrevious`, `onNext` (none dims ›),
-  `onMonthlyCheck`), `FinanceEmpty` (from `GlowCard` — a month with no entries), `EntryRow` (one
+  the Monthly check pill and the settings icon; `month` `{ year, month }`, `onPrevious`, `onNext` (none dims ›),
+  `onMonthlyCheck`, `onSettings`), `FinanceEmpty` (from `GlowCard` — a month with no entries), `EntryRow` (one
   entry: what for, "category · paid with · N photos" — led by `day` when set — the "not sent"/"matched"
   badges, the amount; `entry`, `category` (name), `day`, `onPress`), `EntryList` (from `GlowCard`, `EntryRow` —
   in `sort`'s order: by day under day headings, by amount one flat list with the day on each row;
@@ -139,9 +142,8 @@ feature's `components/` (listed under `composite/` below with its feature):
   add" while `reachable` is false, else "N entries waiting for your PC" while `waiting` > 0, else
   nothing), `QuickAddSheet` (from `BottomSheet` with `dragFromHandle` — screen 2, the + opens it; its "New entry"
   title with `DateField` beside it (its `DayPicker` opens on top of the body), `DirectionPicker`, `AmountInput`, "What was it for?" (`InputField`, `typedDescription`), `CategoryChips`,
-  `PaidWithPicker` (Card to start), `CardDigitsField` (only for Card), `PhotosField` and Save (`GradientButton`, under the scrolling body; calls `onSave(fields, photos)` and closes — L2 adds the entry — or shows
-  `finance/utils/entry.js`'s `entryProblem` in an `Alert` over it; money received has no card, `RECEIVED_WITH`)
-  so far,
+  `PaidWithPicker` (Card to start), `CardDigitsField` (only for Card), `PhotosField` and Save (`GradientButton`, under the scrolling body; calls `onSave(fields, photos)` and closes, or shows
+  `finance/utils/entry.js`'s `entryProblem` in an `Alert` over it; money received has no card, `RECEIVED_WITH`);
   its body scrolling under the keyboard and past 60% of the screen, empty each time it opens; only a tap on an empty
   spot or Back closes the keyboard; one category, required; `visible`, `onClose`, `categories`, `cards`, `today`, `pickPhotos`; `entry`/`entryPhotos` to edit one: filled in through `entry.js`'s `entryDraft`, saved through `entryFields`; `editedEntry` removes the match when what it was matched by changes; `charge` `{ line, cardLast4, n, total }` and `onSkip` answer a statement's charge, from `statement.js`'s `chargeEntry`: `ChargeSummary`, what for (required here), category, photos, Save · next),
   `PhotosField` (from `PhotoStrip`, `PhotoViewer`, `PillButton` — the add tile asks "Camera / Gallery" under the strip;
@@ -161,14 +163,14 @@ feature's `components/` (listed under `composite/` below with its feature):
   the last one first, one row scrolling sideways; `value`, `onChange`, `cards`, `onFocus`, `onBlur`, `autoFocus`), `CardChips` (from `FilterChip`, `CardDigitsField` — screen 4's card row and
   "+ Another card"; `cards` `[{ last4, issuer }]`, `value`, `onChange(last4)`), `StatementSource` (from `SegmentRow`, `GlowCard`, `InputField`, `GradientButton`,
   `Alert` — screen 4's upload or paste, and Check under its scrolling body, above the keyboard; `header`, `card`, `issuer`, `file`,
-  `onChooseFile`, `onCheck`; what's missing from `statement.js`'s `statementProblem`; `StatementCheckScreen` is the root Stack's `app/finance-check.js`,
+  `onChooseFile`, `onCheck`, `defaultSource`/`defaultText` (the stories); what's missing from `statement.js`'s `statementProblem`; `StatementCheckScreen` is the root Stack's `app/finance-check.js`,
   opened from the header's Monthly check pill), `StatementProgress` (from `GlowCard` — screen 5's spinner and ticking steps, from
   `statement.js`'s `statementSteps`; `status`, `source`, `lineCount`, `totalAgorot`), `StatementError` (from `Alert`, `GradientButton` — screen 5 when it failed;
   words from `statement.js`'s `statementErrorText`; `error`, `source`, `onStartOver`, `onRetry` (LLM out of reach only); `StatementReadingScreen` is the root Stack's `app/finance-reading.js`,
   `?source=`, opened by Check — the example timing in `mocks/`, then the review replaces it; `error`, `onDone`), `ChargeLine` (a statement line: shop, `format.js`'s `chargeDetails`, amount; `line`),
   `ChargeSummary` (screen 7's charge on top of its sheet; `line`), `FinanceSettings` (from `GlowCard`, `PillButton`, `Stepper`, `Switch`, `CardDigitsField` —
   screen 10; `settings`, `onChange`, `usedCards`, `onCategories`; rules in `finance/utils/settings.js`; `FinanceSettingsScreen` is the root Stack's
-  `app/finance-settings.js`, opened by `FinanceHeader`'s icon, `onSettings`), `MonthClosed` (from `GradientButton` — screen 8; `month`, `statement.js`'s `closedSummary`, `onBack`),
+  `app/finance-settings.js`, opened by `FinanceHeader`'s icon, `onSettings`), `MonthClosed` (from `GradientButton` — screen 8; `month`, `onBack` and `statement.js`'s `closedSummary`: `charges`, `totalAgorot`, `reported`, `answered`),
   `UnreportedRow` (from `ChargeLine` — screen 6's charge not reported; `line`, `onPress`), `MatchQuestion` (from `GlowCard`, `ChargeLine`, `BoldText` — screen 6's
   "Is this yours?": Yes / The other one, which shows the next candidate / Neither; words from `statement.js`'s `matchText`; `line`,
   `candidates`, `onYes(entryId)`, `onNeither`), `BoldText` (a sentence's `parts` from `format.js`'s `boldParts`), `CategoryChips` (from `FilterChip` — the sheet's categories, one selected; past two lines
@@ -177,12 +179,12 @@ feature's `components/` (listed under `composite/` below with its feature):
   `defaultOpen`), `AmountInput` (the
   big centred "₪ 150": its own `TextInput`, decimal pad, focused 250 ms after mounting since a sliding
   Modal drops `autoFocus`; text kept through `typedShekels`; the row is `direction: 'ltr'` so ₪ stays
-  left in Hebrew; `value`, `onChangeText`, `autoFocus`), `ListToolbar` (the entries card's search field — its own
+  left in Hebrew; `value`, `onChangeText`, `received` (green), `autoFocus`), `ListToolbar` (the entries card's search field — its own
   `TextInput` with a search icon, `start`/`paddingStart` so it mirrors — plus the all-filters
   button shown only with `onFilters`, lit by `filtersActive`),
   `FilterChip` (the canvas's filter chip — outlined, an accent tint while `on`, not `PillButton`'s
   solid `selected`; `dashed` for "+ New"; `label`, `icon` (Ionicons), `on`, `accessibilityLabel`,
-  `onPress`),
+  `onPress`, `testID`),
   `CategoryFilterChips` (from `FilterChip` — All · each category · "+ New" with `onNewCategory`, one
   sideways-scrolling row with a ⌄ pinned at its end that wraps every chip onto several rows until its
   ⌃ is pressed (screen 16; picking a chip leaves it open); `categories`, `selectedIds`, `onChange(ids)`,
@@ -210,9 +212,9 @@ feature's `components/` (listed under `composite/` below with its feature):
   `SpentCard`, `EntryList`, the + — and the banner opens `StatementReviewScreen` (screen 6, the root
   Stack's `app/finance-review.js`, `router.push` — the imperative `router`, so Storybook renders the
   screen without a navigator: its lines in state, questions and not-reported rows animated with Reanimated layout transitions, a
-  row opens the answer sheet and goes on through the list; nothing left, `MonthClosed`); `finance/utils/statement.js`'s
+  row opens the answer sheet and goes on through the list; nothing left, `MonthClosed`, where Android's back goes to Finance like its button); `finance/utils/statement.js`'s
   `statementSummary(lines)` gives the banner's to answer / already reported / month, `confirmLine`/`rejectLine` answer a question, `answerLine` a charge; `finance/utils/filter.js`
-  holds the list's search, filters and sort (U4b): `filterEntries(entries, filter)` (`NO_FILTER`'s
+  holds the list's search, filters and sort: `filterEntries(entries, filter)` (`NO_FILTER`'s
   shape: `query` in "what for" or the shop, either language, `categoryIds`, `minAgorot`/`maxAgorot`,
   `paidWith`), `sortEntries(entries, sort)` (`newest` | `oldest` | `highest` | `lowest`; `NO_SORT`, null, is newest first), `isByAmount`,
   `isFiltering`, `sheetFiltering` (the all-filters button lit: a sort, more than one category, an amount, paid
@@ -286,7 +288,7 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 ```
 
 - A feature imports from `shared/` and `lib/`, and another feature only through its `index.js`
-  — no cycles: shabbat → calendar, reminders, app-update; calendar → reminders; finance → account (`RequireAuthNotice`). `shared/` and `lib/` never import a
+  — no cycles: shabbat → calendar, reminders, app-update; calendar → reminders; finance → account (`RequireAuthNotice`, in its logged-out story). `shared/` and `lib/` never import a
   feature; that's why the root store is `src/store/`, not `shared/`.
 - A new feature = a folder, a route, a `TABS` entry, its reducer in `src/store/index.js`.
 - A service that computes rather than fetches (calendar's `calendarService` over
@@ -298,7 +300,9 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 `finance/mocks/` (`index.js`): October 2026 as on the canvas, in the API's shape
 (the plan's design README §5 — money in whole agorot, dates `YYYY-MM-DD`) — `CATEGORIES`,
 `OCTOBER_ENTRIES` (each with its `statementLine`), `TODAY` (`2026-10-27`, the canvas's "today"),
-`STATEMENT` and its 42 `STATEMENT_LINES`, `STATEMENT_ERRORS`, `PASTE_SAMPLE`, `FINANCE_SETTINGS`.
+`CURRENT_MONTH`/`entriesOfMonth(month)`, `STATEMENT` and its 42 `STATEMENT_LINES`, `STATEMENT_ERRORS`,
+`READING_STEPS` (the reading's example timing), `PASTE_SAMPLE`, `EXAMPLE_STATEMENT_FILE`, `FINANCE_SETTINGS`,
+`CARDS`/`STATEMENT_CARDS`, `photosOf(entry)` and `pickExamplePhotos(source)` (stand-ins for the camera and gallery).
 `mocks.spec.js` pins every number the canvas shows; change the canvas and the spec together.
 
 ## Services layer — where all I/O lives
@@ -485,6 +489,9 @@ hit" below).
   language (the user's own text, as Finance's category in `entryDetails`; a server's error) is a
   first-strong isolate (`\u2068…\u2069`), laid out by its own first letter. Write them as
   escapes — the characters are invisible.
+- **Text grows with Android's font size only to 1.5×** (`plugins/withFontScaleCap.js`, native: in a rebuilt
+  APK or dev build). Check a new screen at 1.5, not 2. React 19 ignores `Text.defaultProps`, so a JS-wide
+  `maxFontSizeMultiplier` isn't possible.
 - **Android's `monospace` has no Hebrew letters**: the fallback spaced Hebrew words apart
   (`UpdateSheet`'s subtitle). Monospace for English and digits only.
 - **Toggle a style prop's value, not its presence, on Android.** A `borderWidth` added after mount

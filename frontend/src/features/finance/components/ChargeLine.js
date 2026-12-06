@@ -3,8 +3,7 @@ import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { chargeDetails, formatShekels } from '../utils/format';
 
-// A statement line as screen 6 shows it: the shop, "Oct 17 · payment 1 of 12" under it, and the amount —
-// "+₪50" in green for a refund (a negative line).
+// A statement line as screen 6 shows it; a negative line is a refund, "+₪50" in green.
 export default function ChargeLine({ line }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();

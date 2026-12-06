@@ -6,9 +6,7 @@ import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { formatShekels } from '../utils/format';
 
-// Screen 8, nothing left to answer: "October is closed", the statement's charges and total, how many were
-// reported during the month and how many answered now. `month` `{ year, month }`, `charges`,
-// `totalAgorot`, `reported`, `answered` (`statement.js`'s `closedSummary`), `onBack`.
+// Screen 8, nothing left to answer: "October is closed" and the month's counts.
 export default function MonthClosed({
   month,
   charges,
