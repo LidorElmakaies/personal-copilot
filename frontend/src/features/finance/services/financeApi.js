@@ -33,6 +33,13 @@ import { authorizedFetch } from '../../../shared/http/httpClient';
  * @typedef {Partial<Omit<NewEntry, 'clientId'>>} EntryChanges  a change to what a charge is matched
  *   by (amount, direction, paid with, card, day) unmatches it: the line is to answer again
  *
+ * @typedef {object} Card               one of your cards (README §5): an entry paid by card names one
+ * @property {string} id
+ * @property {string} cardLast4
+ * @property {string | null} issuer     MAX…, when known
+ * @property {number} billingDay        1–31: the monthly check's reminder day
+ * @property {string} createdAt         ISO
+ *
  * @typedef {object} Category
  * @property {string} id
  * @property {string} name
@@ -89,7 +96,7 @@ const call = async (token, path, options) =>
 export const listEntries = (token, month) =>
   call(token, `/entries?month=${month}`);
 
-/** @param {NewEntry} entry @returns {Promise<Entry>} the same entry again for a `clientId` already sent */
+/** @param {NewEntry} entry — a card must be one of yours (`400`) @returns {Promise<Entry>} the same entry again for a `clientId` already sent */
 export const createEntry = (token, entry) =>
   call(token, '/entries', json('POST', entry));
 
@@ -143,6 +150,24 @@ export const createCategory = (token, { name, icon }) =>
 /** @param {{ name?: string, icon?: string, archived?: boolean }} changes @returns {Promise<Category>} */
 export const updateCategory = (token, id, changes) =>
   call(token, `/categories/${id}`, json('PATCH', changes));
+
+// ---- cards ----
+
+/** Your cards, the most recently used first (never used: last, oldest first). @returns {Promise<Card[]>} */
+export const listCards = (token) => call(token, '/cards');
+
+/** Add one by its last 4 digits (billing day 10); `409` if you have it. @returns {Promise<Card>} */
+export const createCard = (token, { cardLast4 }) =>
+  call(token, '/cards', json('POST', { cardLast4 }));
+
+/** @param {{ billingDay: number }} changes @returns {Promise<Card>} */
+export const updateCard = (token, id, changes) =>
+  call(token, `/cards/${id}`, json('PATCH', changes));
+
+/** Remove it; its entries keep their digits. @returns {Promise<void>} */
+export const deleteCard = async (token, id) => {
+  await authorizedFetch(url(`/cards/${id}`), token, { method: 'DELETE' });
+};
 
 // ---- the monthly check ----
 

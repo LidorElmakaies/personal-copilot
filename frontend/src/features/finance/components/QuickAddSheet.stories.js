@@ -1,5 +1,5 @@
 import {
-  CARDS,
+  STATEMENT_CARDS,
   CATEGORIES,
   EXAMPLE_PHOTOS,
   OCTOBER_ENTRIES,
@@ -15,7 +15,7 @@ export default {
   args: {
     visible: true,
     categories: CATEGORIES,
-    cards: CARDS,
+    cards: STATEMENT_CARDS,
     today: TODAY,
     pickPhotos: pickExamplePhotos,
   },

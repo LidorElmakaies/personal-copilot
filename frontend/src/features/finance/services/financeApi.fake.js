@@ -1,8 +1,10 @@
 import { FAKE_API_MODE } from '../../../shared/config/fakeApi';
 import { sanitizeName } from '../../../shared/utils/validation';
 import {
+  CARDS,
   CATEGORIES,
   EXAMPLE_PHOTOS,
+  FINANCE_SETTINGS,
   OCTOBER_ENTRIES,
   READING_STEPS,
   STATEMENT,
@@ -61,8 +63,47 @@ export function createFakeFinanceApi({
     const at = `${e.occurredOn}T12:00:00.000Z`;
     return { ...copy(e), createdAt: at, updatedAt: at, deletedAt: null };
   });
+  // Your cards: the example ones, in the order first added; the settings' billing day where it has one.
+  const cards = CARDS.map((cardLast4, i) => {
+    const known = FINANCE_SETTINGS.cards.find((c) => c.cardLast4 === cardLast4);
+    return {
+      id: `card-${cardLast4}`,
+      cardLast4,
+      issuer: known?.issuer ?? null,
+      billingDay: known?.billingDay ?? 10,
+      createdAt: `${today}T0${i}:00:00.000Z`,
+    };
+  });
   const statements = [{ ...copy(STATEMENT), readFrom: null }];
   const lines = copy(STATEMENT_LINES);
+
+  // An entry someone paid by card names one of their cards (README §5) — a statement's answer takes the
+  // statement's, so this is asked of creates and edits only.
+  function checkCard(e) {
+    if (
+      e.paidWith === 'card' &&
+      !cards.some((c) => c.cardLast4 === e.cardLast4)
+    ) {
+      throw httpError(400, 'cardLast4 is not one of your cards');
+    }
+  }
+  function cardOf(id) {
+    const card = cards.find((c) => c.id === id);
+    if (!card) throw httpError(404, 'Card not found');
+    return card;
+  }
+  // When each card was last picked: the newest live entry with it, by when it was added (an entry for
+  // yesterday added now still puts its card first).
+  function lastUsed() {
+    const at = new Map();
+    entries
+      .filter((e) => !e.deletedAt && e.cardLast4)
+      .forEach((e) => {
+        if (!(at.get(e.cardLast4) >= e.createdAt))
+          at.set(e.cardLast4, e.createdAt);
+      });
+    return at;
+  }
 
   // ---- each call ----
   const respond = async (answer) => {
@@ -213,7 +254,9 @@ export function createFakeFinanceApi({
       respond(() => {
         if (!fields.clientId) throw httpError(400, 'clientId is required');
         const sent = entries.find((e) => e.clientId === fields.clientId);
-        return shown(sent ?? addEntry(fields));
+        if (sent) return shown(sent);
+        checkCard(fields);
+        return shown(addEntry(fields));
       }),
 
     updateEntry: (token, id, changes) =>
@@ -222,6 +265,12 @@ export function createFakeFinanceApi({
         const { clientId, id: _, ...allowed } = changes;
         const edited = { ...entry, ...allowed };
         checkEntry(edited);
+        if (
+          edited.paidWith !== entry.paidWith ||
+          edited.cardLast4 !== entry.cardLast4
+        ) {
+          checkCard(edited);
+        }
         if (MATCHED_BY.some((key) => edited[key] !== entry[key])) {
           unmatch(entry);
           edited.statementLine = null;
@@ -259,6 +308,58 @@ export function createFakeFinanceApi({
         if (!entry) throw httpError(404, 'Attachment not found');
         entry.attachmentIds = entry.attachmentIds.filter((a) => a !== id);
         photos.delete(id);
+      }),
+
+    // ---- cards ----
+    listCards: () =>
+      respond(() => {
+        const used = lastUsed();
+        return [...cards]
+          .sort(
+            (a, b) =>
+              (used.get(b.cardLast4) ?? '').localeCompare(
+                used.get(a.cardLast4) ?? '',
+              ) || a.createdAt.localeCompare(b.createdAt),
+          )
+          .map(copy);
+      }),
+
+    createCard: (token, { cardLast4 } = {}) =>
+      respond(() => {
+        if (!/^\d{4}$/.test(cardLast4 ?? '')) {
+          throw httpError(400, 'cardLast4 is 4 digits');
+        }
+        if (cards.some((c) => c.cardLast4 === cardLast4)) {
+          throw httpError(409, 'You already have this card');
+        }
+        const card = {
+          id: newId('card'),
+          cardLast4,
+          issuer: null,
+          billingDay: 10,
+          createdAt: stamp(),
+        };
+        cards.push(card);
+        return copy(card);
+      }),
+
+    updateCard: (token, id, { billingDay } = {}) =>
+      respond(() => {
+        const card = cardOf(id);
+        if (
+          !Number.isInteger(billingDay) ||
+          billingDay < 1 ||
+          billingDay > 31
+        ) {
+          throw httpError(400, 'billingDay is a day of the month, 1–31');
+        }
+        card.billingDay = billingDay;
+        return copy(card);
+      }),
+
+    deleteCard: (token, id) =>
+      respond(() => {
+        cards.splice(cards.indexOf(cardOf(id)), 1);
       }),
 
     // ---- categories ----

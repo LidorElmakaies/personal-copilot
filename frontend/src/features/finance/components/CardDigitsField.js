@@ -4,7 +4,8 @@ import InputField from '../../../shared/components/base/form/InputField';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { typedCardDigits } from '../utils/format';
 
-// The add sheet's card digits (screen 2, Card only), with the cards used as pills that fill them in.
+// A card's last 4 digits, with `cards` as pills that fill them in (Finance settings' "+ Another card";
+// `CardChips`' has none).
 export default function CardDigitsField({
   value,
   onChange,

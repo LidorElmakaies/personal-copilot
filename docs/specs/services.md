@@ -279,8 +279,10 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   routes of the plan's design README §6 answered in the app from example data — October 2026 as on
   the design canvas linked from `docs/plans/finance/plan.md` — nothing reaches the PC; how it behaves
   is `EXPO_PUBLIC_FAKE_API`, `docs/frontend/environment.md`), loaded on opening, on ‹ ›, by pulling
-  down and by Retry; the other screens still show `finance/mocks/` and keep their edits in their own
-  state — nothing is saved. The tab: ‹ month › (none after the current one), the statement's
+  down and by Retry; the add sheet picks one of your cards there (or "+ Another card" adds one) and its Save
+  creates the entry there (kept by the fake until the app
+  reloads; its photos aren't sent yet); the other screens still show `finance/mocks/` and keep their
+  edits in their own state — nothing is saved on the PC. The tab: ‹ month › (none after the current one), the statement's
   banner (on the month it covers, while it has charges to answer), "Loading…" or why the month
   can't load (the PC out of reach, an error) with Retry, the "can't reach your PC" notice after a
   failed refresh, "Spent this month" by category, and the month's entries with

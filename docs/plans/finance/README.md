@@ -221,6 +221,14 @@ erDiagram
   entries ||--o{ attachments : "photos"
   entries |o--o{ statement_lines : "matched by"
 
+  cards {
+    uuid id PK
+    uuid user_id
+    text card_last4 "unique per user"
+    text issuer "MAX…, or null"
+    int billing_day "1–31, the monthly reminder's day; 10 to start"
+    timestamptz created_at
+  }
   categories {
     uuid id PK
     uuid user_id
@@ -294,11 +302,12 @@ erDiagram
   stack already collects; the suggestion itself is kept on the line (`statement_lines.suggestion`).
 - Default categories are seeded per user on first use; you can rename, add and archive.
 - pg-boss keeps its jobs in its own `pgboss` schema.
-- **No cards table.** How something was paid is two plain fields (`paid_with`, `card_last4`). A new
-  card just shows up with new last 4 digits — no table, API or code change. If per-card settings on
-  the server are ever wanted (a nickname, a billing day), a `cards` table can be added then and
-  filled from the last-4 digits already stored. The monthly reminder's day per card is an app
-  setting on the phone.
+- **A cards table** (decided 2026-12-07, replacing "no cards table"): your cards, one list for quick add, Finance
+  settings and the monthly check, kept on the server (the phone remembers nothing of Finance). An entry paid by card
+  must name one of them (`400` otherwise) — a mistyped card can't be saved; quick add picks one, or adds one with
+  "+ Another card". An entry still keeps `card_last4` itself (no foreign key), so a removed card leaves its
+  entries as they were. Each card's `billing_day` is the monthly reminder's day; "last used" is the newest entry
+  added with it.
 
 ## 6. API (all through Gateway, all `auth: 'user'`)
 
@@ -311,6 +320,9 @@ erDiagram
 | `GET` | `/finance/attachments/:id` | The photo (binary, **streamed**) |
 | `DELETE` | `/finance/attachments/:id` | Remove a photo |
 | `GET` / `POST` / `PATCH` | `/finance/categories[/:id]` | Categories |
+| `GET` | `/finance/cards` | Your cards, the most recently used first (the newest entry added with it; never used: last, oldest first) |
+| `POST` | `/finance/cards` | Add one by its last 4 digits — billing day 10; `409` if you have it |
+| `PATCH` / `DELETE` | `/finance/cards/:id` | Its billing day / remove it (its entries keep their digits) |
 | `POST` | `/finance/statements` | Paste (JSON) or upload (.xlsx) → `202 {id}` |
 | `GET` | `/finance/statements?status=needs_review` | The statements waiting for review, newest first, with counts — the tab's banner, asked on every load (the phone keeps no statement ids) |
 | `GET` | `/finance/statements/:id` | Status + counts (the app polls while parsing) |

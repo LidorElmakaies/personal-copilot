@@ -17,7 +17,7 @@ import MonthClosed from '../components/MonthClosed';
 import QuickAddSheet from '../components/QuickAddSheet';
 import UnreportedRow from '../components/UnreportedRow';
 import {
-  CARDS,
+  STATEMENT_CARDS,
   CATEGORIES,
   FINANCE_SETTINGS,
   OCTOBER_ENTRIES,
@@ -191,7 +191,7 @@ export default function StatementReviewScreen({
         onClose={() => setAnswering(null)}
         charge={charge}
         categories={ordered}
-        cards={CARDS}
+        cards={STATEMENT_CARDS}
         today={TODAY}
         pickPhotos={pickExamplePhotos}
         onSkip={next}

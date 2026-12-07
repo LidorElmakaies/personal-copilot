@@ -1,11 +1,16 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { Provider } from 'react-redux';
 import languageReducer, {
   setLanguage,
 } from '../../../shared/i18n/languageSlice';
-import { CARDS, CATEGORIES, pickExamplePhotos, TODAY } from '../mocks';
+import {
+  STATEMENT_CARDS,
+  CATEGORIES,
+  pickExamplePhotos,
+  TODAY,
+} from '../mocks';
 import QuickAddSheet from './QuickAddSheet';
 
 jest.mock('../../../shared/theme/useAppTheme', () => ({
@@ -37,7 +42,7 @@ async function renderSheet(props) {
           visible
           onClose={onClose}
           categories={CATEGORIES}
-          cards={CARDS}
+          cards={STATEMENT_CARDS}
           today={TODAY}
           pickPhotos={pickExamplePhotos}
           {...props}
@@ -63,9 +68,6 @@ describe('QuickAddSheet', () => {
     expect(screen.getByText('Choose a category')).toBeTruthy();
     await fireEvent.press(screen.getByText(CATEGORIES[0].name));
     expect(screen.queryByText('Choose a category')).toBeNull();
-    expect(screen.getByText("Enter the card's last 4 digits")).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Card ••4821'));
-    expect(screen.queryByText("Enter the card's last 4 digits")).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
     await save();
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -80,6 +82,116 @@ describe('QuickAddSheet', () => {
     await fireEvent.press(screen.getByText(CATEGORIES[1].name));
     await save();
     expect(onSave.mock.calls[0][0].categoryId).toBe(CATEGORIES[1].id);
+  });
+
+  it('by card: no digits field, your last used card picked to start', async () => {
+    const onSave = jest.fn();
+    await renderSheet({ onSave });
+    expect(screen.queryByTestId('card-digits')).toBeNull();
+    expect(
+      screen.getByTestId('card-4821').props.accessibilityState.selected,
+    ).toBe(true);
+    await typeAmount('50');
+    await fireEvent.press(screen.getByText(CATEGORIES[0].name));
+    await fireEvent.press(screen.getByTestId('card-5520'));
+    await act(save);
+    expect(onSave.mock.calls[0][0].cardLast4).toBe('5520');
+  });
+
+  it('with no cards yet, asks to choose one', async () => {
+    await renderSheet({ cards: [] });
+    await typeAmount('50');
+    await fireEvent.press(screen.getByText(CATEGORIES[0].name));
+    await act(save);
+    expect(screen.getByText('Choose a card')).toBeTruthy();
+  });
+
+  it('"+ Another card": the 4th digit adds it to your cards, then picks it', async () => {
+    const onAddCard = jest.fn().mockResolvedValue({});
+    const onSave = jest.fn();
+    await renderSheet({ onAddCard, onSave });
+    await fireEvent.press(screen.getByTestId('card-another'));
+    await act(() =>
+      fireEvent.changeText(screen.getByTestId('card-digits'), '3030'),
+    );
+    expect(onAddCard).toHaveBeenCalledWith('3030');
+    expect(screen.queryByTestId('card-digits')).toBeNull();
+    await typeAmount('50');
+    await fireEvent.press(screen.getByText(CATEGORIES[0].name));
+    await act(save);
+    expect(onSave.mock.calls[0][0].cardLast4).toBe('3030');
+  });
+
+  it('a card that couldn’t be added stays in the field, and says so', async () => {
+    const onAddCard = jest.fn().mockRejectedValue({ unreachable: true });
+    await renderSheet({ onAddCard });
+    await fireEvent.press(screen.getByTestId('card-another'));
+    await act(() =>
+      fireEvent.changeText(screen.getByTestId('card-digits'), '3030'),
+    );
+    expect(screen.getByText("Couldn't add the card. Try again")).toBeTruthy();
+    expect(screen.getByTestId('card-digits').props.value).toBe('3030');
+  });
+
+  // A cash entry, ready to save.
+  const fillIn = async () => {
+    await typeAmount('80');
+    await fireEvent.press(screen.getByTestId('paid-with-cash'));
+    await fireEvent.press(screen.getByText(CATEGORIES[0].name));
+  };
+
+  it('a new entry carries one clientId per opening, kept when Save is tried again', async () => {
+    const onSave = jest
+      .fn()
+      .mockRejectedValueOnce({ unreachable: true })
+      .mockResolvedValueOnce();
+    const onClose = await renderSheet({ onSave });
+    await fillIn();
+    await act(save);
+    await act(save);
+    const [first, second] = onSave.mock.calls.map(([fields]) => fields);
+    expect(first.clientId).toMatch(/^[a-z0-9]+-[a-z0-9]+$/);
+    expect(second.clientId).toBe(first.clientId);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits on Save: a second tap meanwhile does nothing; it closes once saved', async () => {
+    let done;
+    const onSave = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          done = resolve;
+        }),
+    );
+    const onClose = await renderSheet({ onSave });
+    await fillIn();
+    // Not awaited: the save stays pending until done().
+    const { onPress } = screen.getByText('Save').props;
+    await act(async () => {
+      onPress();
+      onPress();
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => done());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('a Save that fails stays open and says why', async () => {
+    const onSave = jest
+      .fn()
+      .mockRejectedValueOnce({ unreachable: true })
+      .mockRejectedValueOnce({ unreachable: false });
+    const onClose = await renderSheet({ onSave });
+    await fillIn();
+    await act(save);
+    expect(
+      screen.getByText("Can't reach your PC — not saved yet. Try again"),
+    ).toBeTruthy();
+    await act(save);
+    expect(screen.getByText("Couldn't save it. Try again")).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId('amount-input').props.value).toBe('80');
   });
 
   const line = {
@@ -108,6 +220,7 @@ describe('QuickAddSheet', () => {
     await fireEvent.press(screen.getByText(CATEGORIES[0].name));
     await fireEvent.press(screen.getByText('Save · next'));
     expect(onSave.mock.calls[0][0]).toEqual({
+      clientId: expect.any(String),
       amountAgorot: 8000,
       description: 'Gift for Noa',
       categoryId: CATEGORIES[0].id,

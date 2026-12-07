@@ -145,10 +145,10 @@ feature's `components/` (listed under `composite/` below with its feature):
   add" while `reachable` is false, else "N entries waiting for your PC" while `waiting` > 0, else
   nothing), `QuickAddSheet` (from `BottomSheet` with `dragFromHandle` — screen 2, the + opens it; its "New entry"
   title with `DateField` beside it (its `DayPicker` opens on top of the body), `DirectionPicker`, `AmountInput`, "What was it for?" (`InputField`, `typedDescription`), `CategoryChips`,
-  `PaidWithPicker` (Card to start), `CardDigitsField` (only for Card), `PhotosField` and Save (`GradientButton`, under the scrolling body; calls `onSave(fields, photos)` and closes, or shows
-  `finance/utils/entry.js`'s `entryProblem` in an `Alert` over it; money received has no card, `RECEIVED_WITH`);
+  `PaidWithPicker` (Card to start), `CardChips` (only for Card: your cards, the last used picked to start, or "+ Another card" through `onAddCard` — no digits typed for a new entry), `PhotosField` and Save (`GradientButton`, under the scrolling body; calls `onSave(fields, photos)` — a new entry's fields carry the opening's `clientId` (`entry.js`'s `newClientId`); a returned promise is waited on (Save's spinner, a second tap ignored), then it closes, or on a rejection stays open with "Can't reach your PC — not saved yet" / "Couldn't save it" — or shows
+  `finance/utils/entry.js`'s `entryProblem` in an `Alert` over it — the server's rules: an amount, a category, a card's 4 digits, no day after `today`; money received has no card, `RECEIVED_WITH`);
   its body scrolling under the keyboard and past 60% of the screen, empty each time it opens; only a tap on an empty
-  spot or Back closes the keyboard; one category, required; `visible`, `onClose`, `categories`, `cards`, `today`, `pickPhotos`; `entry`/`entryPhotos` to edit one: filled in through `entry.js`'s `entryDraft`, saved through `entryFields`; `editedEntry` removes the match when what it was matched by changes; `charge` `{ line, cardLast4, n, total }` and `onSkip` answer a statement's charge, from `statement.js`'s `chargeEntry`: `ChargeSummary`, what for (required here), category, photos, Save · next),
+  spot or Back closes the keyboard; one category, required; a card must be one of `cards` (or the edited entry's own); `visible`, `onClose`, `categories`, `cards` (`[{ last4, issuer }]`), `onAddCard(last4)`, `today`, `pickPhotos`; `entry`/`entryPhotos` to edit one: filled in through `entry.js`'s `entryDraft`, saved through `entryFields`; `editedEntry` removes the match when what it was matched by changes; `charge` `{ line, cardLast4, n, total }` and `onSkip` answer a statement's charge, from `statement.js`'s `chargeEntry`: `ChargeSummary`, what for (required here), category, photos, Save · next),
   `PhotosField` (from `PhotoStrip`, `PhotoViewer`, `PillButton` — the add tile asks "Camera / Gallery" under the strip;
   `photos`, `onChange(photos)`, `pickPhotos(source)`, `onAsk`; `large`: screen 3's big photos and "+ Add photos"),
   `EntryDetails` (from `BackButton`, `GlowCard`, `PhotosField`, `ConfirmModal` — screen 3; `entry`, `category` (name), `today`,
@@ -162,9 +162,10 @@ feature's `components/` (listed under `composite/` below with its feature):
   `testID`), `DirectionPicker` (from `SegmentRow` — "I spent" / "I received"; `value` `expense`/`income`,
   `onChange`), `PaidWithPicker` (from `SegmentRow` — Card / Bit / PayBox / Cash / Transfer; names from
   `format.js`'s `paidWithName`; `value`, `onChange`, `options`), `CardDigitsField` (from `InputField`, `PillButton`
-  — the card's last 4 digits, kept through `typedCardDigits`, and the cards used as pills that fill them in,
-  the last one first, one row scrolling sideways; `value`, `onChange`, `cards`, `onFocus`, `onBlur`, `autoFocus`), `CardChips` (from `FilterChip`, `CardDigitsField` — screen 4's card row and
-  "+ Another card"; `cards` `[{ last4, issuer }]`, `value`, `onChange(last4)`), `StatementSource` (from `SegmentRow`, `GlowCard`, `InputField`, `GradientButton`,
+  — the card's last 4 digits, kept through `typedCardDigits`, and the cards used as pills that fill them in (Finance
+  settings; `CardChips` passes none), the last one first, one row scrolling sideways; `value`, `onChange`, `cards`, `onFocus`, `onBlur`, `autoFocus`), `CardChips` (from `FilterChip`, `CardDigitsField`, `Alert` — screens 4 and 2's card row and
+  "+ Another card"; `cards` `[{ last4, issuer }]`, `value`, `onChange(last4)`; `onAdd(last4)`, a promise, saves the typed card
+  first (a 409 counts as added; any other rejection keeps the field and says "Couldn't add the card"); `onFocus`/`onBlur`), `StatementSource` (from `SegmentRow`, `GlowCard`, `InputField`, `GradientButton`,
   `Alert` — screen 4's upload or paste, and Check under its scrolling body, above the keyboard; `header`, `card`, `issuer`, `file`,
   `onChooseFile`, `onCheck`, `defaultSource`/`defaultText` (the stories); what's missing from `statement.js`'s `statementProblem`; `StatementCheckScreen` is the root Stack's `app/finance-check.js`,
   opened from the header's Monthly check pill), `StatementProgress` (from `GlowCard` — screen 5's spinner and ticking steps, from
@@ -197,10 +198,12 @@ feature's `components/` (listed under `composite/` below with its feature):
   the month live and applies through `onApply({ filter, sort })`, closing otherwise drops it; the
   toolbar's search is kept and counted; `visible`, `onClose`, `filter`, `sort`, `entries`,
   `categories`, `onNewCategory(select)` — `select(id)` picks the category just added in the sheet),
-  `NewCategorySheet` (from `BottomSheet`, `InputField`, `GradientButton` — screen 14: a name
+  `NewCategorySheet` (from `BottomSheet`, `InputField`, `GradientButton`, `Alert` — screen 14: a name
   (`categories.js`'s `typedCategoryName`: English and Hebrew letters, ≤ 30; not an active category's
   name) and one of `CATEGORY_ICONS`; Add off while `categoryNameProblem`; its body scrolls so Add stays
-  above the keyboard; `visible`, `onClose`, `categories`, `onSave({ name, icon })`; with `category`,
+  above the keyboard; `visible`, `onClose`, `categories`, `onSave({ name, icon })` — a returned promise is waited on
+  (Add's spinner, a second tap ignored); a rejection keeps it open: `status` 409 says the name is taken under it, else
+  "Can't reach your PC — not saved yet" / "Couldn't save it"; with `category`,
   and `onArchive`, it edits one, screen 24), `CategoryEditor` (from `GlowCard`, `NewCategorySheet`, `Alert` — screen 23: edit, add, archive, Restore;
   `categories`, `onChange`; `CategoriesScreen` is the root Stack's `app/finance-categories.js`, opened from the settings), `FilterSummary` (the tinted line over a
   filtered or re-sorted list: "Eating out · 8 entries · ₪640", the sort under it when one is chosen, Clear — nothing left:
@@ -312,7 +315,7 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 
 - `finance/services/financeApi.js` — one function per route of the plan's design README §6
   (`listEntries`, `createEntry`, `updateEntry`, `deleteEntry`, `uploadAttachment`, `attachmentImage`,
-  `deleteAttachment`, `listCategories`, `createCategory`, `updateCategory`, `uploadStatement`, `getStatement`,
+  `deleteAttachment`, `listCategories`, `createCategory`, `updateCategory`, `listCards`, `createCard`, `updateCard`, `deleteCard`, `uploadStatement`, `getStatement`,
   `listStatements`, `retryStatement`, `getToReview`, `answerLine`, `confirmLine`, `getSummary`), each `(token, …)` over
   `authorizedFetch`; the JSDoc at its top is the contract (`Entry`, `Category`, `Summary`, `Statement`,
   `StatementLine`). Errors: an `Error` with `status`, or a `TypeError` when the PC never answered —
@@ -328,12 +331,14 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 - `services/api.js` — what the thunks import: the fake for every area now; Phase B moves one area at
   a time to the real client.
 - `store/financeSlice.js` — `month` (`'YYYY-MM'`, `utils/days.js`'s `monthKey`), `categories`
-  (`{ items, status, error }`), `months` by key (`{ entries, summary, status, error, refreshing }`); a
-  failure's `error` is `{ message, unreachable }`. Thunks: `fetchCategories`, `fetchMonth({ month,
+  and `cards` (each `{ items, status, error }`), `months` by key (`{ entries, summary, status, error, refreshing }`); a
+  failure's `error` is `{ message, unreachable }`. Thunks: `fetchCategories`, `fetchCards` (with the tab, on a pull, after a Save by card), `addCard(last4)`, `fetchMonth({ month,
   refresh })` (entries and summary together; one at a time per month), `loadFinance` (opening, Retry),
   `refreshFinance` (pull to refresh), `showMonth(month)` (‹ ›; what's there stays on screen while it
-  reloads); `categoryAdded` keeps `NewCategorySheet`'s category on the phone until L2.5. Selectors:
-  `selectShownMonth`, `selectMonthData`, `selectCategories`, `selectShownTotals` (`SpentCard`'s bars, from
+  reloads), `createEntry(fields)` (Quick add's Save: the entry joins its month at once, then that month is
+  asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
+  filter sheet and quick add at once; `CategoriesScreen` still edits example data until settings move, L7.1). Selectors:
+  `selectShownMonth`, `selectMonthData`, `selectCategories`, `selectCards` (`[{ last4, issuer }]`), `selectShownTotals` (`SpentCard`'s bars, from
   `utils/spending.js`'s `summaryTotals`), `selectShownStatus` (`ready` / `loading` / `failed`). Not persisted.
   `FinanceScreen` reads it; its stories set it with `parameters: { state }`.
 

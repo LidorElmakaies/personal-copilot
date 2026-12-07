@@ -1,5 +1,5 @@
 import { RequireAuthNotice } from '../../account';
-import { CATEGORIES, OCTOBER_ENTRIES } from '../mocks';
+import { CATEGORIES, OCTOBER_ENTRIES, STATEMENT_CARDS } from '../mocks';
 import { monthSummary } from '../utils/spending';
 import FinanceScreen from './FinanceScreen';
 
@@ -9,7 +9,7 @@ export default {
 };
 
 // The finance slice as the fake API leaves it after loading October (`month` and `categories` part
-// may be changed); a story in it is read-only.
+// may be changed), with your cards; a story in it is read-only.
 const october = (part = {}) => ({
   entries: OCTOBER_ENTRIES.map(({ notSent, ...e }) => e),
   summary: monthSummary('2026-10', OCTOBER_ENTRIES, CATEGORIES),
@@ -23,8 +23,16 @@ const finance = (month, categories = { items: CATEGORIES }) => ({
     month: '2026-10',
     categories: { status: 'succeeded', error: null, ...categories },
     months: month ? { '2026-10': month } : {},
+    cards: { status: 'succeeded', error: null, items: CARDS },
   },
 });
+const CARDS = STATEMENT_CARDS.map(({ last4, issuer }) => ({
+  id: `card-${last4}`,
+  cardLast4: last4,
+  issuer: issuer ?? null,
+  billingDay: 10,
+  createdAt: '2026-10-27T00:00:00.000Z',
+}));
 const nothing = { entries: null, summary: null, refreshing: false };
 const offline = { message: 'Network request failed', unreachable: true };
 

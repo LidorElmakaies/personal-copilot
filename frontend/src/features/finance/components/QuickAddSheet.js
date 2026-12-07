@@ -18,12 +18,13 @@ import {
   entryDraft,
   entryFields,
   entryProblem,
+  newClientId,
   RECEIVED_WITH,
 } from '../utils/entry';
 import { typedDescription } from '../utils/format';
 import { chargeEntry } from '../utils/statement';
 import AmountInput from './AmountInput';
-import CardDigitsField from './CardDigitsField';
+import CardChips from './CardChips';
 import CategoryChips from './CategoryChips';
 import ChargeSummary from './ChargeSummary';
 import DateField from './DateField';
@@ -33,7 +34,11 @@ import PaidWithPicker from './PaidWithPicker';
 import PhotosField from './PhotosField';
 
 // Screen 2, the add/edit sheet the + opens; with `charge`, the answer to a statement's charge (screen 7),
-// where Save · next stays open and the next charge starts empty.
+// where Save · next stays open and the next charge starts empty. `onSave(fields, photos)` may return a
+// promise: Save waits on it (its spinner, a second tap ignored), closes when it resolves, and on a
+// rejection (`{ unreachable }`) stays open with why. A new entry's fields carry the opening's `clientId`.
+// `cards`: your cards (`[{ last4, issuer }]`, the most recently used first — a new entry starts on the
+// first); paid by card, it's one of them, or one "+ Another card" adds through `onAddCard(last4)`.
 export default function QuickAddSheet({
   visible,
   onClose,
@@ -46,6 +51,7 @@ export default function QuickAddSheet({
   charge,
   onSkip,
   onSave,
+  onAddCard,
 }) {
   return (
     <BottomSheet visible={visible} onClose={onClose} dragFromHandle>
@@ -56,12 +62,13 @@ export default function QuickAddSheet({
           onSkip={onSkip}
           categories={categories}
           cards={cards}
+          onAddCard={onAddCard}
           today={today}
           pickPhotos={pickPhotos}
           entry={entry}
           entryPhotos={entryPhotos}
-          onSave={(fields, photos) => {
-            onSave?.(fields, photos);
+          onSave={async (fields, photos) => {
+            await onSave?.(fields, photos);
             if (!charge) onClose();
           }}
         />
@@ -72,7 +79,8 @@ export default function QuickAddSheet({
 
 function QuickAddForm({
   categories,
-  cards,
+  cards = [],
+  onAddCard,
   today,
   pickPhotos,
   entry,
@@ -99,10 +107,29 @@ function QuickAddForm({
   const [receivedWith, setReceivedWith] = useState(start.receivedWith);
   const [date, setDate] = useState(start.date);
   const [pickingDay, setPickingDay] = useState(false);
-  const [cardDigits, setCardDigits] = useState(start.cardDigits);
+  const [cardDigits, setCardDigits] = useState(
+    start.cardDigits || (entry ? '' : (cards[0]?.last4 ?? '')),
+  );
   const [photos, setPhotos] = useState(entryPhotos);
+  // Added by "+ Another card" in this opening: yours, whether or not `cards` has caught up.
+  const [addedCards, setAddedCards] = useState([]);
+  const addCard =
+    onAddCard &&
+    (async (last4) => {
+      try {
+        await onAddCard(last4);
+      } catch (error) {
+        if (error?.status !== 409) throw error; // 409: already yours
+      }
+      setAddedCards((added) => [...added, last4]);
+    });
   // The message shows once Save was pressed, and follows the fields until nothing's missing.
   const [tried, setTried] = useState(false);
+  // One per opening: Save sent twice still makes one entry.
+  const [clientId] = useState(newClientId);
+  const saving = useRef(false);
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState(null);
   const received = direction === 'income';
   const problem = entryProblem({
     amount,
@@ -111,12 +138,17 @@ function QuickAddForm({
     categoryId,
     paidWith: received ? receivedWith : paidWith,
     cardDigits,
+    // An edit may keep the card it had, even one no longer yours.
+    cards: [...cards.map((c) => c.last4), ...addedCards, entry?.cardLast4],
+    date,
+    today,
   });
-  const save = () => {
+  const save = async () => {
     if (problem) {
       setTried(true);
       return;
     }
+    if (saving.current) return;
     const draft = {
       amount,
       description,
@@ -127,7 +159,17 @@ function QuickAddForm({
       date,
       cardDigits,
     };
-    onSave(entryFields(draft), photos);
+    const fields = entryFields(draft);
+    saving.current = true;
+    setSending(true);
+    setFailure(null);
+    try {
+      await onSave(entry ? fields : { ...fields, clientId }, photos);
+    } catch (error) {
+      setFailure(error?.unreachable ? 'unreachable' : 'failed');
+    }
+    saving.current = false;
+    setSending(false);
   };
   // The keyboard shrinks the body (BottomSheet): the card field, low in it, is scrolled back into view.
   const scroll = useRef(null);
@@ -262,10 +304,11 @@ function QuickAddForm({
               cardTop.current = e.nativeEvent.layout.y;
             }}
           >
-            <CardDigitsField
+            <CardChips
+              cards={cards}
               value={cardDigits}
               onChange={setCardDigits}
-              cards={cards}
+              onAdd={addCard}
               onFocus={() => {
                 typingCard.current = true;
               }}
@@ -284,16 +327,29 @@ function QuickAddForm({
           }}
         />
       </ScrollView>
-      {tried && problem && (
+      {tried && problem ? (
         <View accessibilityLiveRegion="polite">
           <Alert>{translate(problem)}</Alert>
         </View>
+      ) : (
+        failure && (
+          <View accessibilityLiveRegion="polite">
+            <Alert>
+              {translate(
+                failure === 'unreachable'
+                  ? 'finance.saveUnreachable'
+                  : 'finance.saveFailed',
+              )}
+            </Alert>
+          </View>
+        )
       )}
       <GradientButton
         label={translate(
           charge && charge.n < charge.total ? 'charge.saveNext' : 'common.save',
         )}
         onPress={save}
+        loading={sending}
         testID="quick-add-save"
       />
     </>

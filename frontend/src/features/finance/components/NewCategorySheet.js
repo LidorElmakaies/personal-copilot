@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import GradientButton from '../../../shared/components/base/buttons/GradientButton';
+import Alert from '../../../shared/components/base/feedback/Alert';
 import InputField from '../../../shared/components/base/form/InputField';
 import BottomSheet from '../../../shared/components/base/layout/BottomSheet';
 import { usePlainInHebrew, useTranslate } from '../../../shared/i18n/translate';
@@ -13,7 +14,9 @@ import {
   typedCategoryName,
 } from '../utils/categories';
 
-// Screen 14, a new category; with `category` it edits that one (screen 24).
+// Screen 14, a new category; with `category` it edits that one (screen 24). `onSave({ name, icon })` may
+// return a promise: Add waits on it (its spinner, a second tap ignored); a rejection keeps the sheet open —
+// `status` 409: the name is taken (said under it, as when the phone knows), else why it wasn't saved.
 export default function NewCategorySheet({
   visible,
   onClose,
@@ -42,15 +45,38 @@ function CategoryForm({ categories, category, onSave, onArchive }) {
   const plain = usePlainInHebrew();
   const [name, setName] = useState(category?.name ?? '');
   const [icon, setIcon] = useState(category?.icon ?? CATEGORY_ICONS[0]);
-  const problem = categoryNameProblem(
-    name,
-    categories.filter((c) => c.id !== category?.id),
-  );
+  const saving = useRef(false);
+  const [sending, setSending] = useState(false);
+  // What the server said of the last Add: 'taken' (for that name), 'unreachable' or 'failed'.
+  const [failure, setFailure] = useState(null);
+  const takenHere = failure?.kind === 'taken' && failure.name === name.trim();
+  const problem =
+    categoryNameProblem(
+      name,
+      categories.filter((c) => c.id !== category?.id),
+    ) ?? (takenHere ? 'finance.categoryNameTaken' : null);
   // A blank name only keeps the button off; a taken one says so.
   const error =
     problem === 'finance.categoryNameTaken'
       ? translate(problem, { name: `⁨${name.trim()}⁩` })
       : undefined;
+  const save = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    setSending(true);
+    setFailure(null);
+    try {
+      await onSave({ name: name.trim(), icon });
+    } catch (e) {
+      setFailure(
+        e?.status === 409
+          ? { kind: 'taken', name: name.trim() }
+          : { kind: e?.unreachable ? 'unreachable' : 'failed' },
+      );
+    }
+    saving.current = false;
+    setSending(false);
+  };
 
   return (
     <>
@@ -117,9 +143,21 @@ function CategoryForm({ categories, category, onSave, onArchive }) {
           </View>
         )}
       </ScrollView>
+      {(failure?.kind === 'unreachable' || failure?.kind === 'failed') && (
+        <View accessibilityLiveRegion="polite">
+          <Alert>
+            {translate(
+              failure.kind === 'unreachable'
+                ? 'finance.saveUnreachable'
+                : 'finance.saveFailed',
+            )}
+          </Alert>
+        </View>
+      )}
       <GradientButton
         label={translate(category ? 'common.save' : 'finance.addCategory')}
-        onPress={() => onSave({ name: name.trim(), icon })}
+        onPress={save}
+        loading={sending}
         disabled={!!problem}
         testID="new-category-add"
       />

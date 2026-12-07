@@ -6,7 +6,7 @@ import AmbientBackground from '../../../shared/components/composite/AmbientBackg
 import EntryDetails from '../components/EntryDetails';
 import QuickAddSheet from '../components/QuickAddSheet';
 import {
-  CARDS,
+  STATEMENT_CARDS,
   CATEGORIES,
   OCTOBER_ENTRIES,
   photosOf,
@@ -54,7 +54,7 @@ export default function EntryScreen({ id }) {
         visible={editing}
         onClose={() => setEditing(false)}
         categories={ordered}
-        cards={CARDS}
+        cards={STATEMENT_CARDS}
         today={TODAY}
         pickPhotos={pickExamplePhotos}
         entry={entry}

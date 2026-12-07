@@ -35,6 +35,11 @@ export function entryFields(draft) {
   };
 }
 
+// The phone's id for a new entry (README §6: a create sent twice with it makes one entry) — one per
+// opening of the add sheet. Unique enough for one person's entries; no crypto on the phone.
+export const newClientId = () =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 // What a statement line is matched by (the plan's README §4).
 const MATCHED_BY = [
   'amountAgorot',
@@ -54,8 +59,11 @@ export function editedEntry(entry, fields) {
   };
 }
 
-// Why the add sheet can't be saved yet — a dictionary key — or null: no amount (or ₪0), no
-// "what for" (only `descriptionRequired`: a statement's charge), no category, a card without its 4 digits. `amount` and `cardDigits` as typed. A future day can't be picked.
+// Why the add sheet can't be saved yet — a dictionary key — or null: what the server would refuse
+// (README §5, financeApi.fake.js's checkEntry). No amount (or ₪0), no "what for" (only
+// `descriptionRequired`: a statement's charge), no category, by card but not one of `cards` (your cards'
+// last 4; left out: any 4 digits), a day after `today` ('YYYY-MM-DD'; the day picker offers none, so a
+// guard). `amount` and `cardDigits` as typed.
 export function entryProblem({
   amount,
   description = '',
@@ -63,14 +71,21 @@ export function entryProblem({
   categoryId,
   paidWith,
   cardDigits,
+  cards,
+  date,
+  today,
 }) {
   if (!parseShekels(amount)) return 'finance.amountRequired';
   if (descriptionRequired && !description.trim()) {
     return 'finance.whatForRequired';
   }
   if (!categoryId) return 'finance.categoryRequired';
-  if (paidWith === 'card' && cardDigits.length !== 4) {
-    return 'finance.cardDigitsRequired';
+  if (
+    paidWith === 'card' &&
+    (!/^\d{4}$/.test(cardDigits) || (cards && !cards.includes(cardDigits)))
+  ) {
+    return 'finance.cardRequired';
   }
+  if (date && today && date > today) return 'finance.futureDay';
   return null;
 }

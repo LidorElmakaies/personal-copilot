@@ -27,9 +27,32 @@ describe('entryProblem', () => {
 
   it('a card needs its 4 digits', () => {
     const card = (cardDigits) => problem({ paidWith: 'card', cardDigits });
-    expect(card('')).toBe('finance.cardDigitsRequired');
-    expect(card('482')).toBe('finance.cardDigitsRequired');
+    expect(card('')).toBe('finance.cardRequired');
+    expect(card('482')).toBe('finance.cardRequired');
     expect(card('4821')).toBeNull();
+  });
+
+  it('a card’s 4 are digits', () => {
+    const card = (cardDigits) => problem({ paidWith: 'card', cardDigits });
+    expect(card('48a1')).toBe('finance.cardRequired');
+    expect(card('48 1')).toBe('finance.cardRequired');
+  });
+
+  it('given your cards, it’s one of them', () => {
+    const card = (cardDigits) =>
+      problem({ paidWith: 'card', cardDigits, cards: ['4821', '5520'] });
+    expect(card('5520')).toBeNull();
+    expect(card('9999')).toBe('finance.cardRequired');
+  });
+
+  it('no day after today, the last thing asked', () => {
+    const day = (date) => problem({ date, today: '2026-10-27' });
+    expect(day('2026-10-28')).toBe('finance.futureDay');
+    expect(day('2026-10-27')).toBeNull();
+    expect(day('2026-09-30')).toBeNull();
+    expect(
+      problem({ date: '2026-10-28', today: '2026-10-27', categoryId: null }),
+    ).toBe('finance.categoryRequired');
   });
 
   it('no other way to pay does', () => {

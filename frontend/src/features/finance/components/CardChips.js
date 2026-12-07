@@ -2,16 +2,28 @@ import { useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { usePlainInHebrew, useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
+import Alert from '../../../shared/components/base/feedback/Alert';
 import CardDigitsField from './CardDigitsField';
 import FilterChip from './FilterChip';
 
-// Screen 4's card row; "+ Another card" opens the digits field, and its 4th digit picks that card.
-export default function CardChips({ cards, value, onChange }) {
+// A card row (screens 4 and 2); "+ Another card" opens the digits field, and its 4th digit picks that card.
+// With `onAdd(last4)` (quick add: it saves the card to your cards, a promise) the card is picked once it
+// resolves — or a 409 (you have it); any other rejection keeps the field open and says so.
+// `onFocus`/`onBlur`: the digits field's, for a sheet that scrolls it into view.
+export default function CardChips({
+  cards,
+  value,
+  onChange,
+  onAdd,
+  onFocus,
+  onBlur,
+}) {
   const { colors } = useAppTheme();
   const translate = useTranslate();
   const plain = usePlainInHebrew();
   const [typing, setTyping] = useState(false);
   const [digits, setDigits] = useState('');
+  const [failed, setFailed] = useState(false);
   // Typed here: kept as chips when another is picked.
   const [added, setAdded] = useState(value ? [value] : []);
   const shown = [
@@ -21,10 +33,22 @@ export default function CardChips({ cards, value, onChange }) {
       .map((last4) => ({ last4 })),
   ];
 
-  const type = (text) => {
+  const type = async (text) => {
+    setFailed(false);
     if (text.length < 4) {
       setDigits(text);
       return;
+    }
+    if (onAdd && !cards.some((c) => c.last4 === text)) {
+      setDigits(text);
+      try {
+        await onAdd(text);
+      } catch (error) {
+        if (error?.status !== 409) {
+          setFailed(true);
+          return;
+        }
+      }
     }
     // The field goes; without this the keyboard stays up with nothing to type in.
     Keyboard.dismiss();
@@ -69,7 +93,20 @@ export default function CardChips({ cards, value, onChange }) {
           testID="card-another"
         />
       </ScrollView>
-      {typing && <CardDigitsField value={digits} onChange={type} autoFocus />}
+      {typing && (
+        <CardDigitsField
+          value={digits}
+          onChange={type}
+          autoFocus
+          onFocus={onFocus}
+          onBlur={onBlur}
+        />
+      )}
+      {failed && (
+        <View accessibilityLiveRegion="polite">
+          <Alert>{translate('finance.cardAddFailed')}</Alert>
+        </View>
+      )}
     </View>
   );
 }

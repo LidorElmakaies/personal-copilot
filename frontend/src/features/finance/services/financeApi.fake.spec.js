@@ -157,6 +157,91 @@ describe('the fake finance API', () => {
     });
   });
 
+  describe('cards', () => {
+    const digits = async () =>
+      (await api.listCards(null)).map((c) => c.cardLast4);
+
+    it('lists your cards, the most recently used first, then the rest oldest first', async () => {
+      const cards = await api.listCards(null);
+      expect(cards.map((c) => c.cardLast4)).toEqual([
+        '4821',
+        '5520',
+        '1177',
+        '9034',
+        '2468',
+        '7715',
+      ]);
+      expect(cards[0]).toMatchObject({ issuer: 'MAX', billingDay: 10 });
+      await api.createEntry(null, {
+        ...NEW,
+        clientId: 'c-card',
+        paidWith: 'card',
+        cardLast4: '1177',
+      });
+      expect((await digits()).slice(0, 2)).toEqual(['1177', '4821']);
+    });
+
+    it('adds one at the end, billed on the 10th; one you have is a 409, bad digits a 400', async () => {
+      const card = await api.createCard(null, { cardLast4: '3030' });
+      expect(card).toMatchObject({
+        cardLast4: '3030',
+        issuer: null,
+        billingDay: 10,
+      });
+      expect((await digits()).at(-1)).toBe('3030');
+      expect(
+        (await failure(api.createCard(null, { cardLast4: '3030' }))).status,
+      ).toBe(409);
+      expect(
+        (await failure(api.createCard(null, { cardLast4: '30a0' }))).status,
+      ).toBe(400);
+    });
+
+    it('changes a billing day (1–31) and removes a card; its entries keep their digits', async () => {
+      const [max] = await api.listCards(null);
+      expect(
+        (await api.updateCard(null, max.id, { billingDay: 2 })).billingDay,
+      ).toBe(2);
+      expect(
+        (await failure(api.updateCard(null, max.id, { billingDay: 32 })))
+          .status,
+      ).toBe(400);
+      await api.deleteCard(null, max.id);
+      expect(await digits()).not.toContain('4821');
+      const entries = await api.listEntries(null, OCTOBER);
+      expect(entries.some((e) => e.cardLast4 === '4821')).toBe(true);
+      expect((await failure(api.deleteCard(null, max.id))).status).toBe(404);
+    });
+
+    it('an entry by a card that isn’t yours is a 400; an edit that leaves the card alone is fine', async () => {
+      expect(
+        (
+          await failure(
+            api.createEntry(null, {
+              ...NEW,
+              clientId: 'c-x',
+              paidWith: 'card',
+              cardLast4: '0000',
+            }),
+          )
+        ).status,
+      ).toBe(400);
+      const [max] = await api.listCards(null);
+      const [byMax] = (await api.listEntries(null, OCTOBER)).filter(
+        (e) => e.cardLast4 === '4821',
+      );
+      await api.deleteCard(null, max.id);
+      const edited = await api.updateEntry(null, byMax.id, {
+        description: 'Still by the old card',
+      });
+      expect(edited.cardLast4).toBe('4821');
+      expect(
+        (await failure(api.updateEntry(null, byMax.id, { cardLast4: '0000' })))
+          .status,
+      ).toBe(400);
+    });
+  });
+
   describe('categories', () => {
     it('lists the defaults in order, adds one at the end', async () => {
       const before = await api.listCategories(null);

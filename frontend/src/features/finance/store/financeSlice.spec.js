@@ -1,10 +1,13 @@
 import { configureStore } from '@reduxjs/toolkit';
 import api from '../services/api';
 import financeReducer, {
-  categoryAdded,
+  addCard,
+  createCategory,
+  createEntry,
   fetchMonth,
   loadFinance,
   refreshFinance,
+  selectCards,
   selectCategories,
   selectMonthData,
   selectShownMonth,
@@ -19,6 +22,19 @@ jest.mock('../services/api', () => {
     '../services/financeApi.fake',
   );
   return { __esModule: true, default: createFakeFinanceApi({ delayMs: 0 }) };
+});
+
+// The month asked again after a create isn't awaited by it.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const bread = (clientId) => ({
+  clientId,
+  occurredOn: '2026-10-27',
+  amountAgorot: 5000,
+  direction: 'expense',
+  categoryId: 'cat-other',
+  paidWith: 'cash',
+  cardLast4: null,
+  description: 'Bread',
 });
 
 const makeStore = () =>
@@ -139,17 +155,100 @@ describe('finance slice', () => {
     expect(selectShownStatus(store.getState()).state).toBe('ready');
   });
 
-  it('keeps a category added on the phone (until L2.5)', async () => {
+  it('a new category is saved through the API and joins the categories; a taken name is a 409', async () => {
     await store.dispatch(loadFinance());
-    const pets = {
-      id: 'cat-new-1',
+    const pets = await store
+      .dispatch(createCategory({ name: 'Pets', icon: 'paw-outline' }))
+      .unwrap();
+    expect(pets).toMatchObject({
       name: 'Pets',
       icon: 'paw-outline',
       kind: 'expense',
-      sortOrder: 11,
       archivedAt: null,
-    };
-    store.dispatch(categoryAdded(pets));
+    });
     expect(selectCategories(store.getState()).at(-1)).toEqual(pets);
+    await expect(
+      store
+        .dispatch(createCategory({ name: 'pets', icon: 'paw-outline' }))
+        .unwrap(),
+    ).rejects.toMatchObject({ status: 409, unreachable: false });
+    expect(
+      selectCategories(store.getState()).filter((c) => c.name === 'Pets'),
+    ).toHaveLength(1);
+  });
+
+  it('Save: the entry is in its month at once, then the totals are the server’s', async () => {
+    await store.dispatch(loadFinance());
+    const october = () => selectMonthData(store.getState(), '2026-10');
+    const spent = october().summary.spentAgorot;
+    const entry = await store.dispatch(createEntry(bread('l22-a'))).unwrap();
+    expect(entry).toMatchObject({ clientId: 'l22-a', description: 'Bread' });
+    expect(october().entries.some((e) => e.id === entry.id)).toBe(true);
+    await settle();
+    expect(october().status).toBe('succeeded');
+    expect(october().summary.spentAgorot).toBe(spent + 5000);
+    expect(selectShownStatus(store.getState()).state).toBe('ready');
+  });
+
+  it('Save sent twice with one clientId makes one entry', async () => {
+    await store.dispatch(loadFinance());
+    await Promise.all([
+      store.dispatch(createEntry(bread('l22-b'))),
+      store.dispatch(createEntry(bread('l22-b'))),
+    ]);
+    await settle();
+    const mine = selectMonthData(store.getState(), '2026-10').entries.filter(
+      (e) => e.clientId === 'l22-b',
+    );
+    expect(mine).toHaveLength(1);
+  });
+
+  it('a Save that can’t reach the PC rejects, unreachable, and adds nothing', async () => {
+    await store.dispatch(loadFinance());
+    const before = selectMonthData(store.getState(), '2026-10').entries;
+    api.setMode('offline');
+    await expect(
+      store.dispatch(createEntry(bread('l22-c'))).unwrap(),
+    ).rejects.toEqual({ message: 'Network request failed', unreachable: true });
+    expect(selectMonthData(store.getState(), '2026-10').entries).toBe(before);
+  });
+
+  it('loads your cards with the tab, the most recently used first, as chips', async () => {
+    expect(selectCards(store.getState())).toEqual([]);
+    await store.dispatch(loadFinance());
+    expect(selectCards(store.getState()).slice(0, 2)).toEqual([
+      { last4: '4821', issuer: 'MAX' },
+      { last4: '5520', issuer: null },
+    ]);
+  });
+
+  it('a Save by card asks for your cards again: that card comes first', async () => {
+    await store.dispatch(loadFinance());
+    await store.dispatch(
+      createEntry({ ...bread('l23-a'), paidWith: 'card', cardLast4: '1177' }),
+    );
+    await settle();
+    expect(selectCards(store.getState())[0].last4).toBe('1177');
+  });
+
+  it('"+ Another card" adds it to your cards; one you have rejects with 409', async () => {
+    await store.dispatch(loadFinance());
+    const card = await store.dispatch(addCard('3030')).unwrap();
+    expect(card).toMatchObject({ cardLast4: '3030', billingDay: 10 });
+    expect(selectCards(store.getState()).at(-1)).toEqual({
+      last4: '3030',
+      issuer: null,
+    });
+    await expect(
+      store.dispatch(addCard('3030')).unwrap(),
+    ).rejects.toMatchObject({ status: 409, unreachable: false });
+  });
+
+  it('a Save into a month not loaded only creates', async () => {
+    await store.dispatch(loadFinance());
+    await store.dispatch(
+      createEntry({ ...bread('l22-d'), occurredOn: '2026-09-14' }),
+    );
+    expect(selectMonthData(store.getState(), '2026-09').status).toBe('idle');
   });
 });

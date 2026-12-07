@@ -34,6 +34,47 @@ export const fetchCategories = createAsyncThunk(
   },
 );
 
+// Your cards (quick add's chips), the most recently used first.
+export const fetchCards = createAsyncThunk(
+  'finance/fetchCards',
+  async (_, { getState, rejectWithValue }) => {
+    try {
+      return await api.listCards(token(getState));
+    } catch (error) {
+      return rejectWithValue(failure(error));
+    }
+  },
+  {
+    condition: (_, { getState }) =>
+      getState().finance.cards.status !== 'loading',
+  },
+);
+
+// NewCategorySheet's Add (`{ name, icon }`): an expense category at the end, in the chips, the filter sheet
+// and quick add at once; resolves to it, rejects with `{ message, unreachable, status }` (409: the name is taken).
+export const createCategory = createAsyncThunk(
+  'finance/createCategory',
+  async (fields, { getState, rejectWithValue }) => {
+    try {
+      return await api.createCategory(token(getState), fields);
+    } catch (error) {
+      return rejectWithValue({ ...failure(error), status: error.status });
+    }
+  },
+);
+
+// "+ Another card": adds it to your cards; resolves to the card, rejects with `{ message, unreachable, status }`.
+export const addCard = createAsyncThunk(
+  'finance/addCard',
+  async (cardLast4, { getState, rejectWithValue }) => {
+    try {
+      return await api.createCard(token(getState), { cardLast4 });
+    } catch (error) {
+      return rejectWithValue({ ...failure(error), status: error.status });
+    }
+  },
+);
+
 // A month's entries and summary, together. `refresh`: asked for by pulling the list down (its spinner).
 export const fetchMonth = createAsyncThunk(
   'finance/fetchMonth',
@@ -54,16 +95,37 @@ export const fetchMonth = createAsyncThunk(
   },
 );
 
+// Quick add's Save: `fields` with the sheet's `clientId` (the same one sent twice makes one entry). The
+// entry joins its month at once if that month is here; then the month is asked again, so the totals are
+// the server's. Rejects with `{ message, unreachable }` — the sheet stays open and says so.
+export const createEntry = createAsyncThunk(
+  'finance/createEntry',
+  async (fields, { getState, dispatch, rejectWithValue }) => {
+    let entry;
+    try {
+      entry = await api.createEntry(token(getState), fields);
+    } catch (error) {
+      return rejectWithValue(failure(error));
+    }
+    const month = entry.occurredOn.slice(0, 7);
+    if (getState().finance.months[month]) dispatch(fetchMonth({ month }));
+    if (entry.cardLast4) dispatch(fetchCards()); // its card is now the last used
+    return entry;
+  },
+);
+
 // The tab opened, or Retry: the shown month, and the categories unless they're here.
 export const loadFinance = () => (dispatch, getState) => {
-  const { month, categories } = getState().finance;
+  const { month, categories, cards } = getState().finance;
   if (categories.status !== 'succeeded') dispatch(fetchCategories());
+  if (cards.status !== 'succeeded') dispatch(fetchCards());
   return dispatch(fetchMonth({ month }));
 };
 
 // Pulled down: both again.
 export const refreshFinance = () => (dispatch, getState) => {
   dispatch(fetchCategories());
+  dispatch(fetchCards());
   return dispatch(
     fetchMonth({ month: getState().finance.month, refresh: true }),
   );
@@ -81,16 +143,13 @@ const financeSlice = createSlice({
     // 'YYYY-MM' — the canvas's today's month (mocks' TODAY) until real data brings the real one (B2).
     month: monthKey(monthOf(TODAY)),
     categories: { items: null, status: 'idle', error: null },
+    cards: { items: null, status: 'idle', error: null },
     // By month: { entries, summary, status: 'loading' | 'succeeded' | 'failed', error, refreshing }.
     months: {},
   },
   reducers: {
     monthShown(state, action) {
       state.month = action.payload;
-    },
-    // NewCategorySheet's category, kept on the phone until L2.5 saves it through the API.
-    categoryAdded(state, action) {
-      state.categories.items?.push(action.payload);
     },
   },
   extraReducers: (builder) => {
@@ -109,6 +168,30 @@ const financeSlice = createSlice({
       .addCase(fetchCategories.rejected, (state, action) => {
         state.categories.status = 'failed';
         state.categories.error = action.payload ?? failure(action.error);
+      })
+      .addCase(fetchCards.pending, (state) => {
+        state.cards.status = 'loading';
+        state.cards.error = null;
+      })
+      .addCase(fetchCards.fulfilled, (state, action) => {
+        state.cards = {
+          items: action.payload,
+          status: 'succeeded',
+          error: null,
+        };
+      })
+      .addCase(fetchCards.rejected, (state, action) => {
+        state.cards.status = 'failed';
+        state.cards.error = action.payload ?? failure(action.error);
+      })
+      .addCase(createCategory.fulfilled, (state, action) => {
+        state.categories.items = [
+          ...(state.categories.items ?? []),
+          action.payload,
+        ];
+      })
+      .addCase(addCard.fulfilled, (state, action) => {
+        state.cards.items = [...(state.cards.items ?? []), action.payload];
       })
       .addCase(fetchMonth.pending, (state, action) => {
         const { month, refresh = false } = action.meta.arg;
@@ -129,6 +212,13 @@ const financeSlice = createSlice({
           refreshing: false,
         };
       })
+      .addCase(createEntry.fulfilled, (state, action) => {
+        const entry = action.payload;
+        const month = state.months[entry.occurredOn.slice(0, 7)];
+        if (month?.entries && !month.entries.some((e) => e.id === entry.id)) {
+          month.entries.push(entry);
+        }
+      })
       .addCase(fetchMonth.rejected, (state, action) => {
         const month = state.months[action.meta.arg.month];
         if (!month) return;
@@ -139,7 +229,7 @@ const financeSlice = createSlice({
   },
 });
 
-export const { monthShown, categoryAdded } = financeSlice.actions;
+export const { monthShown } = financeSlice.actions;
 export default financeSlice.reducer;
 
 // ---- selectors ----
@@ -152,12 +242,22 @@ const NO_MONTH = {
   refreshing: false,
 };
 const NO_CATEGORIES = [];
+const NO_CARDS = [];
 
 export const selectShownMonth = (state) => state.finance.month;
 export const selectMonthData = (state, month) =>
   state.finance.months[month] ?? NO_MONTH;
 export const selectCategories = (state) =>
   state.finance.categories.items ?? NO_CATEGORIES;
+
+// Quick add's card chips (`CardChips`): `[{ last4, issuer }]`, the most recently used first.
+export const selectCards = createSelector(
+  [(state) => state.finance.cards.items],
+  (items) =>
+    items
+      ? items.map((c) => ({ last4: c.cardLast4, issuer: c.issuer }))
+      : NO_CARDS,
+);
 
 // SpentCard's bars: the shown month's summary by category, named (`[{ id, name, amountAgorot }]`).
 export const selectShownTotals = createSelector(

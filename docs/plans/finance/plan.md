@@ -7,6 +7,7 @@ The design (diagrams, services, tables, API, storage and LLM choices) is
 "Finance — screens". "Screen N" below means its artboard N. Changes go to this same canvas
 (`.claude/agents/frontend.md`). Artboards 11–15 (filter and sort the list, U4b) signed off
 2026-11-14. Artboards 25–27 (loading, can't reach your PC, couldn't load — L1.3) signed off 2026-12-07.
+Artboards 28–29 (quick add picks one of your cards, "+ Another card" — L2.3) signed off 2026-12-07.
 
 ## How we work through this plan
 
@@ -856,18 +857,37 @@ little as it can (unlike reminders and the calendar) — what Finance saves on t
 
 ## Stage L2: adding an entry
 
-- [ ] **L2.1 Validation** — the U6 messages from real rules (`utils/`, tested): amount > 0, no
+- [x] **L2.1 Validation** — the U6 messages from real rules (`utils/`, tested): amount > 0, no
   future date, 4 card digits.
-- [ ] **L2.2 Create** — Save calls the API with a `client_id`; the list and `SpentCard` update.
-- [ ] **L2.3 Remembered cards** — the digits of the cards used, the last one first, kept on the phone.
-- [ ] **L2.5 New category** — `NewCategorySheet` (U4b.6) saves through the fake API's
+  *Done 2026-12-07:* `entry.js`'s `entryProblem` now refuses what the fake server does: card digits must be digits, and a
+  day after today ("The day can't be in the future", a guard — the day picker offers none). 687 tests.
+- [x] **L2.2 Create** — Save calls the API with a `client_id`; the list and `SpentCard` update.
+  *Done 2026-12-07:* `financeSlice`'s `createEntry`: the entry joins its month at once, then the month is asked again so
+  the totals are the server's. The sheet makes one `clientId` per opening and waits on Save (spinner, a second tap ignored);
+  if it fails it stays open: "Can't reach your PC — not saved yet. Try again" / "Couldn't save it. Try again" (L4's outbox
+  will take the offline case). Photos aren't sent until L5. 694 tests.
+- [x] **L2.3 Your cards** — quick add has no card-digits field: it picks one of your cards (the most recently used first,
+  that one chosen to start) or adds one with "+ Another card" (artboards 28–29). Your cards are one list on the server
+  (README §5's `cards`, §6's `/finance/cards`), answered by the fake; an entry with a card not in it is refused.
+  Nothing kept on the phone (decided 2026-12-07 — Finance leaves the remembering to the server; one list for quick add,
+  settings and the monthly check — settings and the check switch to it in L7.1).
+  *Done 2026-12-07:* §6 `/finance/cards` (list, add, billing day, remove) in the client and the fake; the fake refuses an
+  entry by a card not yours (a statement's answer takes its card; an edit that keeps the card is fine). "Last used" is the
+  newest entry added with it. `financeSlice`: `cards`, `fetchCards`, `addCard`, `selectCards`. Quick add uses
+  `CardChips` (`onAdd`); the message is now "Choose a card". Settings and the check still on example cards (L7.1). 706 tests.
+- [x] **L2.5 New category** — `NewCategorySheet` (U4b.6) saves through the fake API's
   `POST /finance/categories` (§6): the name rules checked, the new category in the chips, the filter
   sheet and Quick add at once.
+  *Done 2026-12-07:* `financeSlice`'s `createCategory` (the stopgap `categoryAdded` gone). The sheet waits on Add (spinner,
+  a second tap ignored); the server's 409 says "There's already a category called …" under the name, as the phone's own
+  check does; not reached / failed: the save messages, the sheet open. 709 tests.
 
 **Try it:** add entries and watch the total; double-tap Save → one entry; the card digits come
 back next time.
 **Docs:** `frontend.md`.
-**Feedback:** —
+**Feedback:** 2026-12-07 — saving works. A card you don't have could be typed and saved → quick add has no digits
+field: it picks one of your cards or adds one with "+ Another card" (artboards 28–29), one list of cards on the server
+for quick add, settings and the check (README §5, L2.3, L7.1).
 
 ## Stage L3: edit and delete
 
@@ -916,7 +936,10 @@ reads the file); offline → they wait.
 
 ## Stage L7: the real reminders and settings
 
-- [ ] **L7.1 Settings kept on the phone** — billing day per card, reminders on/off and their one time.
+- [ ] **L7.1 Settings** — the cards in Finance settings and the monthly check are your cards from the server (L2.3):
+  billing day through `PATCH /finance/cards/:id`, Remove card through `DELETE`, "+ Another card" through `POST`;
+  reminders on/off and their one time (where they're kept: to decide before L7 — 2026-12-07). The Categories screen
+  (rename, archive, Restore, add) through `PATCH`/`POST /finance/categories` too (added 2026-12-07).
 - [ ] **L7.2 Statement-day reminder** — a new reminder kind in `ReminderScheduleManager` (the
   30-day window), one per card; tapping opens screen 4 with that card.
 - [ ] **L7.3 Evening reminder** — daily at the set time; tapping opens the quick-add sheet.

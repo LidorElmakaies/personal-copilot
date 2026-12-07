@@ -22,7 +22,6 @@ import QuickAddSheet from '../components/QuickAddSheet';
 import ReviewBanner from '../components/ReviewBanner';
 import SpentCard from '../components/SpentCard';
 import {
-  CARDS,
   FINANCE_SETTINGS,
   STATEMENT,
   STATEMENT_LINES,
@@ -30,9 +29,12 @@ import {
   pickExamplePhotos,
 } from '../mocks';
 import {
-  categoryAdded,
+  addCard,
+  createCategory,
+  createEntry,
   loadFinance,
   refreshFinance,
+  selectCards,
   selectCategories,
   selectMonthData,
   selectShownMonth,
@@ -40,7 +42,6 @@ import {
   selectShownTotals,
   showMonth,
 } from '../store/financeSlice';
-import { addCategory } from '../utils/categories';
 import { monthKey, monthOf } from '../utils/days';
 import {
   filterEntries,
@@ -60,7 +61,8 @@ const CURRENT = monthIndex(monthOf(TODAY));
 const NO_ENTRIES = [];
 
 // The Finance tab, screen 1: the shown month from the finance slice (the API — the fake in Phase L),
-// loaded on opening, on ‹ ›, by pulling down and by Retry. The statement banner is still example data
+// loaded on opening, on ‹ ›, by pulling down and by Retry; Quick add's Save creates through it
+// (its photos wait for L5), its cards are yours from it and "+ Another card" adds one. The statement banner is still example data
 // (L6). The list's search, filters and sort are the shown month's: they clear on another month or
 // leaving the tab.
 export default function FinanceScreen() {
@@ -72,6 +74,7 @@ export default function FinanceScreen() {
   const data = useSelector((s) => selectMonthData(s, shownMonth));
   const status = useSelector(selectShownStatus);
   const categories = useSelector(selectCategories);
+  const cards = useSelector(selectCards);
   const totals = useSelector(selectShownTotals);
   const entries = data.entries ?? NO_ENTRIES;
   useEffect(() => {
@@ -206,9 +209,11 @@ export default function FinanceScreen() {
         visible={adding}
         onClose={() => setAdding(false)}
         categories={ordered}
-        cards={CARDS}
+        cards={cards}
+        onAddCard={(last4) => dispatch(addCard(last4)).unwrap()}
         today={TODAY}
         pickPhotos={pickExamplePhotos}
+        onSave={(fields) => dispatch(createEntry(fields)).unwrap()}
       />
       <FilterSheet
         visible={filtering}
@@ -228,10 +233,9 @@ export default function FinanceScreen() {
         visible={naming}
         onClose={() => setNaming(false)}
         categories={categories}
-        onSave={(fields) => {
-          const added = addCategory(categories, fields);
-          dispatch(categoryAdded(added.category));
-          selectNew.current?.(added.category.id);
+        onSave={async (fields) => {
+          const category = await dispatch(createCategory(fields)).unwrap();
+          selectNew.current?.(category.id);
           setNaming(false);
         }}
       />

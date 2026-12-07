@@ -19,7 +19,7 @@ export const FINANCE_SETTINGS = {
   reminders: { enabled: true, hour: 21, minute: 0 },
 };
 
-// The cards used, the last one first.
+// The cards used, the last one first (the fake API's cards are seeded from these).
 export const CARDS = ['4821', '5520', '1177', '9034', '2468', '7715'];
 
 // An entry's photos: its first attachment, the first example…
@@ -38,7 +38,8 @@ export const pickExamplePhotos = (source) =>
     return { ...example, id: `picked-${picked}` };
   });
 
-// The same cards for the monthly check, with the issuer where the settings know it.
+// The same cards as chips (`CardChips`), with the issuer where the settings know it — for the screens not
+// on the finance slice yet (the monthly check, an entry's edit, a charge's answer).
 export const STATEMENT_CARDS = CARDS.map((last4) => ({
   last4,
   issuer: FINANCE_SETTINGS.cards.find((c) => c.cardLast4 === last4)?.issuer,
