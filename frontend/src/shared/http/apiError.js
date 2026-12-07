@@ -1,3 +1,7 @@
+// The server never answered (React Native's fetch rejects with a TypeError), as opposed to an error
+// status, which authorizedFetch throws as an Error with `status`.
+export const isUnreachable = (error) => error instanceof TypeError;
+
 // Handles both this project's { error: { message } } shape and Nest's default HttpException shape
 // ({ message }, a string or an array of validation failures) — the Users Service returns the latter.
 export async function parseErrorMessage(response) {

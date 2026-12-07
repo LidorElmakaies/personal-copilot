@@ -274,12 +274,16 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   shown. `customRemindersSlice` persists only `items` and isn't reset on sign-out
   or account deletion. Each change reschedules the
   notifications (see Reminder notifications below).
-- `(tabs)/finance` (`src/features/finance/`) — no session required. Every screen shows example
-  data (`finance/mocks/`, October 2026 as on the design canvas linked from
-  `docs/plans/finance/plan.md`); edits live in the screen's state only — nothing is saved, no
-  Redux slice, no API call. The tab: ‹ month › (none after the current one), the statement's
-  banner (on the month it covers, while it has charges to answer), the "can't reach your PC" /
-  "waiting for your PC" notice, "Spent this month" by category, and the month's entries with
+- `(tabs)/finance` (`src/features/finance/`) — no session required. The tab's month (entries,
+  totals) and the categories come from `financeSlice` over the fake API (`finance/services/`: the
+  routes of the plan's design README §6 answered in the app from example data — October 2026 as on
+  the design canvas linked from `docs/plans/finance/plan.md` — nothing reaches the PC; how it behaves
+  is `EXPO_PUBLIC_FAKE_API`, `docs/frontend/environment.md`), loaded on opening, on ‹ ›, by pulling
+  down and by Retry; the other screens still show `finance/mocks/` and keep their edits in their own
+  state — nothing is saved. The tab: ‹ month › (none after the current one), the statement's
+  banner (on the month it covers, while it has charges to answer), "Loading…" or why the month
+  can't load (the PC out of reach, an error) with Retry, the "can't reach your PC" notice after a
+  failed refresh, "Spent this month" by category, and the month's entries with
   search, category chips, a filter sheet and a sort (cleared on another month or leaving the
   tab); the + opens the add sheet. Screens on the root `Stack`, each a route file rendering
   finance's screen: `/finance-entry?id=` (an entry's details, photos, Edit in the same sheet,

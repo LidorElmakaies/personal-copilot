@@ -3,7 +3,9 @@ import {
   barShare,
   categoriesBySpending,
   categoryTotals,
+  monthSummary,
   spentAgorot,
+  summaryTotals,
 } from './spending';
 
 describe('barShare', () => {
@@ -100,5 +102,60 @@ describe('categoriesBySpending', () => {
     expect(categoriesBySpending(archived, []).map((c) => c.id)).not.toContain(
       'cat-gifts',
     );
+  });
+});
+
+describe('monthSummary', () => {
+  it('is October as on the canvas: ₪7,840 spent, Housing first, in categoryTotals order', () => {
+    const summary = monthSummary('2026-10', OCTOBER_ENTRIES, CATEGORIES);
+    expect(summary.month).toBe('2026-10');
+    expect(summary.spentAgorot).toBe(784000);
+    expect(summary.categories).toEqual(
+      categoryTotals(OCTOBER_ENTRIES, CATEGORIES).map((t) => ({
+        categoryId: t.id,
+        amountAgorot: t.amountAgorot,
+      })),
+    );
+    expect(summary.categories[0]).toEqual({
+      categoryId: 'cat-housing',
+      amountAgorot: 320000,
+    });
+  });
+
+  it('counts income apart, and none of it as spent', () => {
+    const entries = [
+      { direction: 'expense', amountAgorot: 1000, categoryId: 'cat-other' },
+      { direction: 'income', amountAgorot: 5000, categoryId: 'cat-other' },
+      { direction: 'income', amountAgorot: 2500, categoryId: 'cat-gifts' },
+    ];
+    const summary = monthSummary('2026-11', entries, CATEGORIES);
+    expect(summary.spentAgorot).toBe(1000);
+    expect(summary.receivedAgorot).toBe(7500);
+    expect(summary.categories).toEqual([
+      { categoryId: 'cat-other', amountAgorot: 1000 },
+    ]);
+  });
+
+  it('is all zeros for an empty month', () => {
+    expect(monthSummary('2026-09', [], CATEGORIES)).toEqual({
+      month: '2026-09',
+      spentAgorot: 0,
+      receivedAgorot: 0,
+      categories: [],
+    });
+  });
+});
+
+describe('summaryTotals', () => {
+  it('names each category, and leaves out one it doesn’t know', () => {
+    const summary = {
+      categories: [
+        { categoryId: 'cat-housing', amountAgorot: 320000 },
+        { categoryId: 'cat-gone', amountAgorot: 100 },
+      ],
+    };
+    expect(summaryTotals(summary, CATEGORIES)).toEqual([
+      { id: 'cat-housing', name: 'Housing', amountAgorot: 320000 },
+    ]);
   });
 });

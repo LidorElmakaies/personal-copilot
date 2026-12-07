@@ -19,6 +19,7 @@ import {
 } from '../features/account';
 import { appUpdateReducer } from '../features/app-update';
 import { calendarReducer } from '../features/calendar';
+import { financeReducer } from '../features/finance';
 import { customRemindersReducer } from '../features/reminders';
 import { remindersReducer } from '../features/shabbat';
 import locationReducer from '../shared/device/locationSlice';
@@ -102,6 +103,7 @@ export const store = configureStore({
       notificationsReducer,
     ),
     appUpdate: persistReducer(appUpdatePersistConfig, appUpdateReducer),
+    finance: financeReducer, // not persisted — the API keeps it (financeSlice)
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

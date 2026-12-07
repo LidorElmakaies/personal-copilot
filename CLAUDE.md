@@ -123,8 +123,9 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
 - **frontend** (`frontend/`) — Expo Router app, built as an Android APK; login optional. Swipeable
   tabs: Home (clock, Hebrew date, Shabbat times for the GPS location, the candle-lighting reminder
   bell), Calendar (Jewish-calendar month; the user's own reminders, added and edited in a bottom
-  sheet), Finance (`docs/plans/finance/`; every screen on example data from `src/features/finance/mocks/`,
-  nothing saved, no backend yet: the month's entries with search, filters and sort, "Spent this
+  sheet), Finance (`docs/plans/finance/`; the tab's month and categories from `financeSlice` over a fake API
+  in the app — `finance/services/`, `EXPO_PUBLIC_FAKE_API` — the other screens on example data from
+  `src/features/finance/mocks/`, nothing saved, no backend yet: the month's entries with search, filters and sort, "Spent this
   month", the add/edit sheet with photos, an entry's details, the monthly check of a card statement —
   upload or paste, reading, the review, answering its charges, the month closed — and its settings
   and categories) and Settings

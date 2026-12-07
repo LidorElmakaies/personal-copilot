@@ -36,3 +36,30 @@ export function categoriesBySpending(categories, totals) {
     )
     .map(({ c }) => c);
 }
+
+// GET /finance/summary's answer for a month's entries (README §6 — the fake's rule, and the server's):
+// its expenses, its income, and spent per category as `categoryTotals` orders them.
+export const monthSummary = (month, entries, categories) => ({
+  month,
+  spentAgorot: spentAgorot(entries),
+  receivedAgorot: entries
+    .filter((e) => e.direction === 'income')
+    .reduce((sum, e) => sum + e.amountAgorot, 0),
+  categories: categoryTotals(entries, categories).map((t) => ({
+    categoryId: t.id,
+    amountAgorot: t.amountAgorot,
+  })),
+});
+
+// A summary's categories with their names, for `SpentCard`: `[{ id, name, amountAgorot }]`; one the
+// phone doesn't know (yet) is left out.
+export function summaryTotals(summary, categories) {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  return summary.categories
+    .filter((t) => byId.has(t.categoryId))
+    .map((t) => ({
+      id: t.categoryId,
+      name: byId.get(t.categoryId).name,
+      amountAgorot: t.amountAgorot,
+    }));
+}

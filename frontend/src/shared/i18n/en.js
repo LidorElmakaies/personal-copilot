@@ -214,6 +214,8 @@ export default {
   'finance.monthlyCheck': 'Monthly check',
   'finance.empty': 'Nothing yet this month',
   'finance.emptyHint': 'Tap + to add what you spent.',
+  'finance.loading': 'Loading…',
+  'finance.loadFailed': "Couldn't load this month.",
   'finance.yesterday': 'Yesterday',
   'finance.notSent': 'not sent',
   'finance.matched': 'matched',

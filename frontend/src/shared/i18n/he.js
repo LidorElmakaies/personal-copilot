@@ -211,6 +211,8 @@ export default {
   'finance.monthlyCheck': 'בדיקה חודשית',
   'finance.empty': 'עדיין אין כלום החודש',
   'finance.emptyHint': 'הקישו על + כדי להוסיף הוצאה.',
+  'finance.loading': 'טוען…',
+  'finance.loadFailed': 'לא ניתן לטעון את החודש הזה.',
   'finance.yesterday': 'אתמול',
   'finance.notSent': 'לא נשלח',
   'finance.matched': 'הותאם',

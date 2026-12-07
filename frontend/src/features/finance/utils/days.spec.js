@@ -1,9 +1,17 @@
-import { monthOf, monthWeeks } from './days';
+import { monthKey, monthOf, monthWeeks } from './days';
 
 describe('monthOf', () => {
   it('is the date’s year and month', () => {
     expect(monthOf('2026-10-27')).toEqual({ year: 2026, month: 10 });
     expect(monthOf('2027-01-01')).toEqual({ year: 2027, month: 1 });
+  });
+});
+
+describe('monthKey', () => {
+  it('is YYYY-MM, and monthOf reads it back', () => {
+    expect(monthKey({ year: 2026, month: 10 })).toBe('2026-10');
+    expect(monthKey({ year: 2027, month: 1 })).toBe('2027-01');
+    expect(monthOf('2027-01')).toEqual({ year: 2027, month: 1 });
   });
 });
 

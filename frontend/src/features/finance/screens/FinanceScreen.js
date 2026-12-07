@@ -1,9 +1,11 @@
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useDispatch, useSelector } from 'react-redux';
 import FloatingButton from '../../../shared/components/base/buttons/FloatingButton';
 import AmbientBackground from '../../../shared/components/composite/AmbientBackground';
 import { useTranslate } from '../../../shared/i18n/translate';
+import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { monthAt, monthIndex } from '../../../shared/utils/date';
 import CategoryFilterChips from '../components/CategoryFilterChips';
 import ConnectionNotice from '../components/ConnectionNotice';
@@ -12,6 +14,7 @@ import FilterSheet from '../components/FilterSheet';
 import FilterSummary from '../components/FilterSummary';
 import FinanceEmpty from '../components/FinanceEmpty';
 import FinanceHeader from '../components/FinanceHeader';
+import FinanceStatus from '../components/FinanceStatus';
 import ListToolbar from '../components/ListToolbar';
 import NewCategorySheet from '../components/NewCategorySheet';
 import NoMatch from '../components/NoMatch';
@@ -20,17 +23,25 @@ import ReviewBanner from '../components/ReviewBanner';
 import SpentCard from '../components/SpentCard';
 import {
   CARDS,
-  CATEGORIES,
-  CURRENT_MONTH,
-  entriesOfMonth,
   FINANCE_SETTINGS,
-  OCTOBER_ENTRIES,
   STATEMENT,
   STATEMENT_LINES,
   TODAY,
   pickExamplePhotos,
 } from '../mocks';
+import {
+  categoryAdded,
+  loadFinance,
+  refreshFinance,
+  selectCategories,
+  selectMonthData,
+  selectShownMonth,
+  selectShownStatus,
+  selectShownTotals,
+  showMonth,
+} from '../store/financeSlice';
 import { addCategory } from '../utils/categories';
+import { monthKey, monthOf } from '../utils/days';
 import {
   filterEntries,
   isFiltering,
@@ -38,29 +49,37 @@ import {
   NO_SORT,
   sheetFiltering,
 } from '../utils/filter';
-import {
-  categoriesBySpending,
-  categoryTotals,
-  spentAgorot,
-} from '../utils/spending';
+import { categoriesBySpending } from '../utils/spending';
 import { statementSummary } from '../utils/statement';
 
 const statement = statementSummary(STATEMENT_LINES);
 const card = FINANCE_SETTINGS.cards.find(
   (c) => c.cardLast4 === STATEMENT.cardLast4,
 );
-const waiting = OCTOBER_ENTRIES.filter((e) => e.notSent).length;
+const CURRENT = monthIndex(monthOf(TODAY));
+const NO_ENTRIES = [];
 
-// The Finance tab, screen 1, on example data. The list's search, filters and sort are the shown month's:
-// they clear on another month or leaving the tab. `reachable` stands in for the PC link.
-export default function FinanceScreen({ reachable = true }) {
-  const [index, setIndex] = useState(monthIndex(CURRENT_MONTH));
-  const month = monthAt(index);
-  const entries = entriesOfMonth(month);
+// The Finance tab, screen 1: the shown month from the finance slice (the API — the fake in Phase L),
+// loaded on opening, on ‹ ›, by pulling down and by Retry. The statement banner is still example data
+// (L6). The list's search, filters and sort are the shown month's: they clear on another month or
+// leaving the tab.
+export default function FinanceScreen() {
+  const dispatch = useDispatch();
+  const { colors } = useAppTheme();
+  const shownMonth = useSelector(selectShownMonth);
+  const month = monthOf(shownMonth);
+  const index = monthIndex(month);
+  const data = useSelector((s) => selectMonthData(s, shownMonth));
+  const status = useSelector(selectShownStatus);
+  const categories = useSelector(selectCategories);
+  const totals = useSelector(selectShownTotals);
+  const entries = data.entries ?? NO_ENTRIES;
+  useEffect(() => {
+    dispatch(loadFinance());
+  }, [dispatch]);
   const translate = useTranslate();
   const [adding, setAdding] = useState(false);
   const [filtering, setFiltering] = useState(false);
-  const [categories, setCategories] = useState(CATEGORIES);
   const [naming, setNaming] = useState(false);
   // Who opened the new-category sheet: chooses the category once added.
   const selectNew = useRef(null);
@@ -79,25 +98,30 @@ export default function FinanceScreen({ reachable = true }) {
     if (!focused) clear();
   }, [focused]);
   const goTo = (i) => {
-    setIndex(i);
+    dispatch(showMonth(monthKey(monthAt(i))));
     clear();
   };
   const set = (part) => setFilter({ ...filter, ...part });
-  const totals = categoryTotals(entries, categories);
   const shown = filterEntries(entries, filter);
   const ordered = categoriesBySpending(categories, totals);
 
   return (
     <AmbientBackground>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl
+            refreshing={data.refreshing}
+            onRefresh={() => dispatch(refreshFinance())}
+            colors={[colors.accent]}
+            tintColor={colors.accent}
+          />
+        }
+      >
         <FinanceHeader
           month={month}
           onPrevious={() => goTo(index - 1)}
-          onNext={
-            index < monthIndex(CURRENT_MONTH)
-              ? () => goTo(index + 1)
-              : undefined
-          }
+          onNext={index < CURRENT ? () => goTo(index + 1) : undefined}
           onMonthlyCheck={() => router.push('/finance-check')}
           onSettings={() => router.push('/finance-settings')}
         />
@@ -111,12 +135,20 @@ export default function FinanceScreen({ reachable = true }) {
             onPress={() => router.push('/finance-review')}
           />
         )}
-        <ConnectionNotice reachable={reachable} waiting={waiting} />
-        {entries.length === 0 ? (
+        {status.state !== 'ready' ? (
+          <FinanceStatus
+            state={status.state}
+            unreachable={status.error?.unreachable}
+            onRetry={() => dispatch(loadFinance())}
+          />
+        ) : (
+          <ConnectionNotice reachable={!data.error?.unreachable} />
+        )}
+        {status.state !== 'ready' ? null : entries.length === 0 ? (
           <FinanceEmpty />
         ) : (
           <>
-            <SpentCard spent={spentAgorot(entries)} totals={totals} />
+            <SpentCard spent={data.summary.spentAgorot} totals={totals} />
             <EntryList
               entries={shown}
               categories={categories}
@@ -198,7 +230,7 @@ export default function FinanceScreen({ reachable = true }) {
         categories={categories}
         onSave={(fields) => {
           const added = addCategory(categories, fields);
-          setCategories(added.categories);
+          dispatch(categoryAdded(added.category));
           selectNew.current?.(added.category.id);
           setNaming(false);
         }}

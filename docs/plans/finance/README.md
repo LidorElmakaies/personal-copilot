@@ -312,6 +312,7 @@ erDiagram
 | `DELETE` | `/finance/attachments/:id` | Remove a photo |
 | `GET` / `POST` / `PATCH` | `/finance/categories[/:id]` | Categories |
 | `POST` | `/finance/statements` | Paste (JSON) or upload (.xlsx) → `202 {id}` |
+| `GET` | `/finance/statements?status=needs_review` | The statements waiting for review, newest first, with counts — the tab's banner, asked on every load (the phone keeps no statement ids) |
 | `GET` | `/finance/statements/:id` | Status + counts (the app polls while parsing) |
 | `POST` | `/finance/statements/:id/retry` | Read the kept original again — only when it failed on the LLM → `202` |
 | `GET` | `/finance/statements/:id/to-review` | **The not-reported list** |

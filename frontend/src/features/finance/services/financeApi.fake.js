@@ -1,0 +1,484 @@
+import { FAKE_API_MODE } from '../../../shared/config/fakeApi';
+import { sanitizeName } from '../../../shared/utils/validation';
+import {
+  CATEGORIES,
+  EXAMPLE_PHOTOS,
+  OCTOBER_ENTRIES,
+  READING_STEPS,
+  STATEMENT,
+  STATEMENT_LINES,
+  TODAY,
+} from '../mocks';
+import { categoryNameProblem } from '../utils/categories';
+import { PAID_WITH } from '../utils/filter';
+import { monthSummary } from '../utils/spending';
+import {
+  chargeEntry,
+  confirmLine as confirmedLines,
+  statementSummary,
+} from '../utils/statement';
+
+// financeApi.js's functions answered on the phone (the plan's Phase L): the same arguments, the same
+// shapes, the same errors — an Error with `status`, or the TypeError of a PC that never answers —
+// over data kept in memory, seeded from mocks/ (October 2026, its statement waiting). A reload starts
+// it afresh. `mode` (EXPO_PUBLIC_FAKE_API): 'normal', 'slow' (3 s a call), 'offline' (every call
+// unreachable), 'fails' (every call a 500). `setMode` is for tests; the app has no switch.
+const DELAYS = { normal: 300, slow: 3000, offline: 1500, fails: 300 };
+const MATCHED_BY = [
+  'amountAgorot',
+  'direction',
+  'paidWith',
+  'cardLast4',
+  'occurredOn',
+];
+const DIRECTIONS = ['expense', 'income', 'refund'];
+const TO_ANSWER = new Set(['unmatched', 'suggested']);
+const READING = new Set(['received', 'parsing', 'matching']);
+const STATUSES = new Set([...READING, 'needs_review', 'closed', 'failed']);
+const READING_MS = READING_STEPS.reduce((sum, s) => sum + s.ms, 0);
+
+const copy = (value) => JSON.parse(JSON.stringify(value));
+const httpError = (status, message) =>
+  Object.assign(new Error(message), { status });
+
+export function createFakeFinanceApi({
+  mode = FAKE_API_MODE,
+  delayMs,
+  today = TODAY,
+  now = () => Date.now(),
+} = {}) {
+  let next = 0;
+  const newId = (kind) => `${kind}-new-${(next += 1)}`;
+  const stamp = () => new Date(now()).toISOString();
+
+  // ---- the data ----
+  const categories = copy(CATEGORIES);
+  const photos = new Map();
+  const entries = OCTOBER_ENTRIES.map(({ notSent, ...e }) => {
+    e.attachmentIds.forEach((id, i) =>
+      photos.set(id, EXAMPLE_PHOTOS[i % EXAMPLE_PHOTOS.length].source),
+    );
+    const at = `${e.occurredOn}T12:00:00.000Z`;
+    return { ...copy(e), createdAt: at, updatedAt: at, deletedAt: null };
+  });
+  const statements = [{ ...copy(STATEMENT), readFrom: null }];
+  const lines = copy(STATEMENT_LINES);
+
+  // ---- each call ----
+  const respond = async (answer) => {
+    const ms = delayMs ?? DELAYS[mode];
+    if (ms) await new Promise((resolve) => setTimeout(resolve, ms));
+    if (mode === 'offline') throw new TypeError('Network request failed');
+    if (mode === 'fails') throw httpError(500, 'Internal server error');
+    const result = answer();
+    return result === undefined ? undefined : copy(result);
+  };
+
+  const live = (id) => {
+    const entry = entries.find((e) => e.id === id && !e.deletedAt);
+    if (!entry) throw httpError(404, 'Entry not found');
+    return entry;
+  };
+  const shown = ({ deletedAt, ...entry }) => entry;
+  const activeCategory = (id) =>
+    categories.find((c) => c.id === id && !c.archivedAt);
+
+  // The checks the server makes of an entry's fields (README §5).
+  function checkEntry(e) {
+    if (!Number.isInteger(e.amountAgorot) || e.amountAgorot <= 0) {
+      throw httpError(400, 'amountAgorot must be a whole number above 0');
+    }
+    if (!DIRECTIONS.includes(e.direction)) {
+      throw httpError(400, 'direction is not one of expense, income, refund');
+    }
+    if (!PAID_WITH.includes(e.paidWith)) {
+      throw httpError(400, 'paidWith is not a known way to pay');
+    }
+    if (
+      e.paidWith === 'card' ? !/^\d{4}$/.test(e.cardLast4 ?? '') : e.cardLast4
+    ) {
+      throw httpError(400, 'cardLast4 is 4 digits, and only for a card');
+    }
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(e.occurredOn ?? '') ||
+      e.occurredOn > today
+    ) {
+      throw httpError(400, 'occurredOn must be a day, not in the future');
+    }
+    if (!categories.some((c) => c.id === e.categoryId)) {
+      throw httpError(400, 'categoryId is not one of your categories');
+    }
+    if (typeof e.description !== 'string') {
+      throw httpError(400, 'description must be text');
+    }
+  }
+
+  // A charge whose entry changed what it's matched by, or went: to answer again.
+  function unmatch(entry) {
+    const line = lines.find((l) => l.entryId === entry.id);
+    if (line) {
+      Object.assign(line, {
+        matchStatus: 'unmatched',
+        entryId: null,
+        suggestion: null,
+      });
+      const statement = statements.find((s) => s.id === line.statementId);
+      if (statement.status === 'closed') statement.status = 'needs_review';
+    }
+    entry.statementLine = null;
+  }
+
+  function addEntry(fields, own = {}) {
+    const at = stamp();
+    const entry = {
+      id: newId('entry'),
+      clientId: fields.clientId,
+      occurredOn: fields.occurredOn,
+      amountAgorot: fields.amountAgorot,
+      direction: fields.direction,
+      categoryId: fields.categoryId,
+      paidWith: fields.paidWith,
+      cardLast4: fields.cardLast4 ?? null,
+      description: (fields.description ?? '').trim(),
+      merchant: null,
+      source: 'manual',
+      attachmentIds: [],
+      statementLine: null,
+      createdAt: at,
+      updatedAt: at,
+      deletedAt: null,
+      ...own,
+    };
+    checkEntry(entry);
+    if (!activeCategory(entry.categoryId)) {
+      throw httpError(400, 'categoryId is archived');
+    }
+    entries.push(entry);
+    return entry;
+  }
+
+  // A statement being read moves through READING_STEPS' timing, then waits for review — or is closed
+  // when every charge is already reported.
+  function statementOf(id) {
+    const statement = statements.find((s) => s.id === id);
+    if (!statement) throw httpError(404, 'Statement not found');
+    if (READING.has(statement.status)) {
+      let elapsed = now() - statement.readFrom;
+      const step = READING_STEPS.find((s) => (elapsed -= s.ms) < 0);
+      statement.status = step?.status ?? afterReading(statement);
+    }
+    return statement;
+  }
+  const linesOf = (id) => lines.filter((l) => l.statementId === id);
+  const afterReading = (statement) =>
+    linesOf(statement.id).some((l) => TO_ANSWER.has(l.matchStatus))
+      ? 'needs_review'
+      : 'closed';
+  function closeIfDone(statement) {
+    if (afterReading(statement) === 'closed') statement.status = 'closed';
+  }
+  function withCounts({ readFrom, ...statement }) {
+    const all = linesOf(statement.id);
+    const { toAnswer, reported } = statementSummary(all);
+    return { ...statement, counts: { lines: all.length, reported, toAnswer } };
+  }
+  function lineToAnswer(lineId) {
+    const line = lines.find((l) => l.id === lineId);
+    if (!line) throw httpError(404, 'Statement line not found');
+    if (!TO_ANSWER.has(line.matchStatus)) {
+      throw httpError(409, 'This charge is already answered');
+    }
+    return line;
+  }
+
+  return {
+    setMode(m) {
+      mode = m;
+    },
+
+    // ---- entries ----
+    listEntries: (token, month) =>
+      respond(() =>
+        entries
+          .filter((e) => !e.deletedAt && e.occurredOn.startsWith(`${month}-`))
+          .sort(
+            (a, b) =>
+              b.occurredOn.localeCompare(a.occurredOn) ||
+              b.createdAt.localeCompare(a.createdAt),
+          )
+          .map(shown),
+      ),
+
+    createEntry: (token, fields) =>
+      respond(() => {
+        if (!fields.clientId) throw httpError(400, 'clientId is required');
+        const sent = entries.find((e) => e.clientId === fields.clientId);
+        return shown(sent ?? addEntry(fields));
+      }),
+
+    updateEntry: (token, id, changes) =>
+      respond(() => {
+        const entry = live(id);
+        const { clientId, id: _, ...allowed } = changes;
+        const edited = { ...entry, ...allowed };
+        checkEntry(edited);
+        if (MATCHED_BY.some((key) => edited[key] !== entry[key])) {
+          unmatch(entry);
+          edited.statementLine = null;
+        }
+        Object.assign(entry, edited, { updatedAt: stamp() });
+        return shown(entry);
+      }),
+
+    deleteEntry: (token, id) =>
+      respond(() => {
+        const entry = live(id);
+        unmatch(entry);
+        entry.deletedAt = stamp();
+      }),
+
+    // ---- photos ----
+    uploadAttachment: (token, entryId, photo) =>
+      respond(() => {
+        const entry = live(entryId);
+        const id = newId('attachment');
+        photos.set(id, { uri: photo.uri });
+        entry.attachmentIds.push(id);
+        return { id };
+      }),
+
+    // The example receipt or the picked file itself: what an <Image> loads, as the real one's.
+    attachmentImage: async (token, id) => {
+      if (!photos.has(id)) throw httpError(404, 'Attachment not found');
+      return photos.get(id);
+    },
+
+    deleteAttachment: (token, id) =>
+      respond(() => {
+        const entry = entries.find((e) => e.attachmentIds.includes(id));
+        if (!entry) throw httpError(404, 'Attachment not found');
+        entry.attachmentIds = entry.attachmentIds.filter((a) => a !== id);
+        photos.delete(id);
+      }),
+
+    // ---- categories ----
+    listCategories: () =>
+      respond(() => [...categories].sort((a, b) => a.sortOrder - b.sortOrder)),
+
+    createCategory: (token, { name = '', icon }) =>
+      respond(() => {
+        const problem = categoryProblem(name, icon, categories);
+        if (problem) throw problem;
+        const category = {
+          id: newId('cat'),
+          name: name.trim(),
+          icon,
+          kind: 'expense',
+          sortOrder: Math.max(0, ...categories.map((c) => c.sortOrder)) + 1,
+          archivedAt: null,
+        };
+        categories.push(category);
+        return category;
+      }),
+
+    updateCategory: (token, id, { name, icon, archived }) =>
+      respond(() => {
+        const category = categories.find((c) => c.id === id);
+        if (!category) throw httpError(404, 'Category not found');
+        const others = categories.filter((c) => c.id !== id);
+        const problem = categoryProblem(
+          name ?? category.name,
+          icon ?? category.icon,
+          archived === false || (!category.archivedAt && archived !== true)
+            ? others
+            : [],
+        );
+        if (problem) throw problem;
+        if (name !== undefined) category.name = name.trim();
+        if (icon !== undefined) category.icon = icon;
+        if (archived !== undefined) {
+          category.archivedAt = archived ? stamp() : null;
+        }
+        return category;
+      }),
+
+    // ---- the monthly check ----
+    // Either kind is read as the example October statement's charges, afresh.
+    uploadStatement: (token, statement) =>
+      respond(() => {
+        if (!/^\d{4}$/.test(statement.cardLast4 ?? '')) {
+          throw httpError(400, 'cardLast4 is 4 digits');
+        }
+        const paste = !statement.file;
+        if (paste && !statement.text?.trim()) {
+          throw httpError(400, 'text is required');
+        }
+        if (paste && !Number.isInteger(statement.declaredTotalAgorot)) {
+          throw httpError(400, 'declaredTotalAgorot must be a whole number');
+        }
+        const id = newId('statement');
+        statements.push({
+          id,
+          cardLast4: statement.cardLast4,
+          chargeDate: null,
+          source: paste ? 'paste' : 'xlsx',
+          declaredTotalAgorot: paste
+            ? statement.declaredTotalAgorot
+            : STATEMENT.declaredTotalAgorot,
+          status: 'received',
+          error: null,
+          createdAt: stamp(),
+          readFrom: now(),
+        });
+        const fresh = STATEMENT_LINES.map((l) => ({
+          ...copy(l),
+          id: newId('line'),
+          statementId: id,
+          matchStatus: 'unmatched',
+          entryId: null,
+          suggestion: null,
+        }));
+        lines.push(...fresh);
+        return { id };
+      }),
+
+    listStatements: (token, { status } = {}) =>
+      respond(() => {
+        if (!STATUSES.has(status)) throw httpError(400, 'Unknown status');
+        return statements
+          .map((s) => statementOf(s.id))
+          .filter((s) => s.status === status)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .map(withCounts);
+      }),
+
+    getStatement: (token, id) => respond(() => withCounts(statementOf(id))),
+
+    retryStatement: (token, id) =>
+      respond(() => {
+        const statement = statementOf(id);
+        if (statement.error?.code !== 'llm_unreachable') {
+          throw httpError(
+            409,
+            'Only a statement the LLM couldn’t read is read again',
+          );
+        }
+        Object.assign(statement, {
+          status: 'received',
+          error: null,
+          readFrom: now(),
+        });
+        return { id };
+      }),
+
+    getToReview: (token, id) =>
+      respond(() => {
+        const statement = statementOf(id);
+        if (READING.has(statement.status) || statement.status === 'failed') {
+          throw httpError(409, 'The statement isn’t read yet');
+        }
+        const toAnswer = linesOf(id).filter((l) =>
+          TO_ANSWER.has(l.matchStatus),
+        );
+        const named = new Set(
+          toAnswer.flatMap((l) => l.suggestion?.candidateEntryIds ?? []),
+        );
+        return {
+          lines: toAnswer,
+          entries: entries
+            .filter((e) => named.has(e.id) && !e.deletedAt)
+            .map(shown),
+        };
+      }),
+
+    answerLine: (token, lineId, { clientId, description, categoryId }) =>
+      respond(() => {
+        const sent = entries.find((e) => clientId && e.clientId === clientId);
+        if (sent) {
+          return {
+            line: lines.find((l) => l.entryId === sent.id),
+            entry: shown(sent),
+          };
+        }
+        if (!clientId) throw httpError(400, 'clientId is required');
+        if (!description?.trim()) {
+          throw httpError(400, 'description is required');
+        }
+        const line = lineToAnswer(lineId);
+        const statement = statementOf(line.statementId);
+        const entry = addEntry(
+          {
+            ...chargeEntry(line, statement.cardLast4),
+            clientId,
+            description,
+            categoryId,
+          },
+          {
+            source: 'statement',
+            merchant: line.merchantRaw,
+            statementLine: { statementId: statement.id, lineNo: line.lineNo },
+          },
+        );
+        Object.assign(line, {
+          matchStatus: 'answered',
+          entryId: entry.id,
+          suggestion: null,
+        });
+        closeIfDone(statement);
+        return { line, entry: shown(entry) };
+      }),
+
+    confirmLine: (token, lineId, entryId) =>
+      respond(() => {
+        const line = lineToAnswer(lineId);
+        const entry = live(entryId);
+        const statement = statementOf(line.statementId);
+        const updated = confirmedLines(linesOf(statement.id), lineId, entryId);
+        for (const l of updated) {
+          Object.assign(
+            lines.find((x) => x.id === l.id),
+            l,
+          );
+        }
+        entry.merchant = line.merchantRaw;
+        entry.statementLine = {
+          statementId: statement.id,
+          lineNo: line.lineNo,
+        };
+        closeIfDone(statement);
+        return { line };
+      }),
+
+    // ---- totals ----
+    getSummary: (token, month) =>
+      respond(() =>
+        monthSummary(
+          month,
+          entries.filter(
+            (e) => !e.deletedAt && e.occurredOn.startsWith(`${month}-`),
+          ),
+          categories,
+        ),
+      ),
+  };
+}
+
+// A category's name and icon as the server checks them: `400` for a blank name or one with other
+// characters than English and Hebrew letters and single spaces, or no icon; `409` for the name of
+// one of `others` still active.
+function categoryProblem(name, icon, others) {
+  const problem = categoryNameProblem(name, others);
+  if (problem === 'finance.categoryNameRequired') {
+    return httpError(400, 'name is required');
+  }
+  if (sanitizeName(name).trim() !== name.trim()) {
+    return httpError(400, 'name may use only English and Hebrew letters');
+  }
+  if (!icon) return httpError(400, 'icon is required');
+  if (problem)
+    return httpError(409, 'You already have a category by that name');
+  return null;
+}
+
+// The one the app uses (api.js), in the dev server's mode.
+export default createFakeFinanceApi();

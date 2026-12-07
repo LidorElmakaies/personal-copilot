@@ -6,7 +6,7 @@ The design (diagrams, services, tables, API, storage and LLM choices) is
 **Screens: https://claude.ai/artifact/2vuaYsXsUddipMJ5A1Gfe9** — the Claude design canvas
 "Finance — screens". "Screen N" below means its artboard N. Changes go to this same canvas
 (`.claude/agents/frontend.md`). Artboards 11–15 (filter and sort the list, U4b) signed off
-2026-11-14.
+2026-11-14. Artboards 25–27 (loading, can't reach your PC, couldn't load — L1.3) signed off 2026-12-07.
 
 ## How we work through this plan
 
@@ -830,17 +830,29 @@ with three modes, "slow", "offline" and "fails", picked by the dev server
 
 ## Stage L1: the fake API and the Redux wiring
 
-- [ ] **L1.1 The API contract** — `financeApi.js`'s functions, one per §6 route, with JSDoc for each
+- [x] **L1.1 The API contract** — `financeApi.js`'s functions, one per §6 route, with JSDoc for each
   shape; the fake implements them all.
-- [ ] **L1.2 `financeSlice`** — month, entries by month, summary, categories, loading/error;
+  *Done 2026-12-07:* `services/financeApi.js` (the real client, unused until Phase B), `financeApi.fake.js` (seeded from
+  `mocks/`, the server's 400/404/409s, modes `slow`/`offline`/`fails` from `EXPO_PUBLIC_FAKE_API`), `services/api.js` (the
+  fake for every area). §6 gained `GET /finance/statements?status=needs_review` for the banner (decided 2026-12-07: the
+  phone asks, it keeps no statement ids — Finance leaves the remembering to the server). `httpClient` errors carry
+  `status`; `isUnreachable`.
+- [x] **L1.2 `financeSlice`** — month, entries by month, summary, categories, loading/error;
   thunks call the API service only (the services-layer rule).
-- [ ] **L1.3 Screen 1 from Redux** — switching months loads through the thunk; pull to refresh;
+  *Done 2026-12-07:* not persisted; `loadFinance`, `refreshFinance`, `showMonth`; `selectShownStatus`, `selectShownTotals`
+  (`utils/spending.js`'s `monthSummary`/`summaryTotals`, `utils/days.js`'s `monthKey`). `categoryAdded` until L2.5.
+- [x] **L1.3 Screen 1 from Redux** — switching months loads through the thunk; pull to refresh;
   loading and error states come from the slice.
+  *Done 2026-12-07:* `FinanceStatus` (artboards 25–27, drawn after the code and signed off the same day). "1 entry
+  waiting" and the not-sent badge are gone until L4's outbox; the tab's today is still the canvas's (Oct 27) until B2.
+  In the dev build, normal mode. 685 tests.
 
 **Try it:** the tab looks the same as in U4, now through Redux; "slow" shows loading; "fails"
 shows the error with Retry.
 **Docs:** `frontend.md` (the finance slice, the API contract, the fake), `frontend/README.md`.
-**Feedback:** —
+**Feedback:** 2026-12-07 — the loading and Retry cards look good (artboards 25–27). A waiting statement is found by
+asking the server, not by the phone remembering it: in Finance the server does the heavy lifting and the phone keeps as
+little as it can (unlike reminders and the calendar) — what Finance saves on the phone gets revisited in Phase B.
 
 ## Stage L2: adding an entry
 
@@ -896,7 +908,7 @@ reads the file); offline → they wait.
 - [ ] **L6.2 Status** — polling the statement's status; the progress steps from it; each error
   from the fake's error switches; Try again after an unreachable LLM.
 - [ ] **L6.3 Review and answer** — the to-review list, confirm, answer (with photos), close; the
-  `ReviewBanner` from the slice.
+  `ReviewBanner` from the slice (`listStatements({ status: 'needs_review' })` on every load).
 
 **Try it:** a full month against the fake: upload → read → answer → closed; each error.
 **Docs:** `frontend.md`.

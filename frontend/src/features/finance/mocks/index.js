@@ -1,6 +1,5 @@
 import { EXAMPLE_PHOTOS } from '../../../../assets/example-photos';
-import { monthOf } from '../utils/days';
-import { ENTRIES, TODAY } from './entries';
+import { ENTRIES } from './entries';
 import { STATEMENT, STATEMENT_LINES } from './statement';
 
 // The Finance screens' example data — see frontend.md's "The finance example data".
@@ -52,13 +51,7 @@ const lineOf = new Map(
   STATEMENT_LINES.filter((l) => l.entryId).map((l) => [l.entryId, l]),
 );
 
-// The month TODAY is in, `{ year, month }`, and a month's entries — only October has any.
-export const CURRENT_MONTH = monthOf(TODAY);
-export const entriesOfMonth = ({ year, month }) =>
-  OCTOBER_ENTRIES.filter((e) =>
-    e.occurredOn.startsWith(`${year}-${String(month).padStart(2, '0')}`),
-  );
-
+// October's entries, each with the statement line it's matched to — the fake API's seed.
 export const OCTOBER_ENTRIES = ENTRIES.map((e) => {
   const l = lineOf.get(e.id);
   return {

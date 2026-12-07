@@ -3,8 +3,8 @@
 Expo/React Native app, built as an Android APK — optional login/register (the app doesn't gate itself on a session), a Home
 tab (clock, dates, Shabbat times for the device's location, and a candle-lighting reminder bell),
 a Calendar tab (the Jewish-calendar month; the user's own reminders on it, added and
-edited in a bottom sheet — both kinds of reminder kept on the phone, no login needed), a Finance tab (daily entries and the monthly card-statement check, every screen on example
-data, nothing saved yet — `docs/plans/finance/`) and a Settings
+edited in a bottom sheet — both kinds of reminder kept on the phone, no login needed), a Finance tab (daily entries and the monthly card-statement check — the tab's month from
+the fake API in the app, the other screens on example data, nothing saved on the PC yet — `docs/plans/finance/`) and a Settings
 tab (language — Hebrew mirrors the app right to left after a restart — and theme). The
 bar holds only those four: an auth-gated Account tab (notifications, email/password, profile,
 logout, delete account) and an admins-only Admin tab of service status are hidden (`hidden: true`
@@ -47,7 +47,8 @@ src/features/<name>/      components/ screens/ store/ services/ utils/ hooks/ + 
   calendar/               the Calendar tab: month grid, day card
   reminders/              the user's own reminders
   finance/                the Finance tab and the screens it opens (docs/plans/finance/plan.md);
-                          mocks/ is the example month (October 2026) they all show
+                          mocks/ is the example month (October 2026); services/ the API client
+                          and its fake (the tab's data, through store/financeSlice.js)
   settings/               the Settings tab: language and theme
   app-update/             the APK's update sheet and chip
   account/                auth, profile, admin — dormant

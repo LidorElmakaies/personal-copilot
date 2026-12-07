@@ -17,15 +17,22 @@ export async function authorizedFetch(url, token, options = {}) {
     const renewed = await onUnauthorized(token);
     if (renewed) response = await send(url, renewed, options);
   }
-  if (!response.ok) throw new Error(await parseErrorMessage(response));
+  if (!response.ok) {
+    const error = new Error(await parseErrorMessage(response));
+    error.status = response.status;
+    throw error;
+  }
   return response;
 }
 
+// A JSON string body says so; FormData sets its own multipart type.
 function send(url, token, options) {
   return fetch(url, {
     ...options,
     headers: {
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(typeof options.body === 'string'
+        ? { 'Content-Type': 'application/json' }
+        : {}),
       ...options.headers,
       Authorization: `Bearer ${token}`,
     },

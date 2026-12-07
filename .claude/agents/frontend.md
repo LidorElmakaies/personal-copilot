@@ -29,8 +29,9 @@ loaded months worked out by `selectDayReminders` (`customRemindersSlice`, over `
 (`ReminderScheduleManager` → `reconcileReminderNotifications`, planned by
 `reminders/utils/schedulePlan.js`, scheduled via `shared/device/localNotificationsService.android.js`; re-run ~daily in the
 background by the `reminder-notifications` task, `shared/device/backgroundTaskService.android.js`,
-defined in `src/store/backgroundTasks.js`) + a Finance tab and the screens it opens (every one on
-example data from `finance/mocks/`, state in the screens only — `docs/plans/finance/plan.md`) + a
+defined in `src/store/backgroundTasks.js`) + a Finance tab and the screens it opens (the tab's month, entries, totals and categories from
+`financeSlice` over the fake API, `finance/services/`; the other screens still on example data from
+`finance/mocks/` — `docs/plans/finance/plan.md`) + a
 Settings tab (language, theme) + an auth-gated,
 hidden Account tab (notifications, email/password, profile, logout, delete account — one card
 component each — then `VersionInfo`) + Android's notification permission
@@ -125,7 +126,9 @@ feature's `components/` (listed under `composite/` below with its feature):
   `UpdateSheet`, `UpdateChip`; settings: `LanguageCard` (from `GlowCard` — English / עברית and
   the restart note; `value` `'en' | 'he'`, `onChange(code)`); finance: `FinanceHeader` (from `PillButton` — "Finance", ‹ month ›
   the Monthly check pill and the settings icon; `month` `{ year, month }`, `onPrevious`, `onNext` (none dims ›),
-  `onMonthlyCheck`, `onSettings`), `FinanceEmpty` (from `GlowCard` — a month with no entries), `EntryRow` (one
+  `onMonthlyCheck`, `onSettings`), `FinanceEmpty` (from `GlowCard` — a month with no entries), `FinanceStatus` (from `GlowCard`, `GradientButton` —
+  what screen 1 shows while the month has nothing to show: loading, or the PC out of reach / an error with Retry;
+  `state` `'loading' | 'failed'`, `unreachable`, `onRetry`), `EntryRow` (one
   entry: what for, "category · paid with · N photos" — led by `day` when set — the "not sent"/"matched"
   badges, the amount; `entry`, `category` (name), `day`, `onPress`), `EntryList` (from `GlowCard`, `EntryRow` —
   in `sort`'s order: by day under day headings, by amount one flat list with the day on each row;
@@ -299,11 +302,40 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 
 `finance/mocks/` (`index.js`): October 2026 as on the canvas, in the API's shape
 (the plan's design README §5 — money in whole agorot, dates `YYYY-MM-DD`) — `CATEGORIES`,
-`OCTOBER_ENTRIES` (each with its `statementLine`), `TODAY` (`2026-10-27`, the canvas's "today"),
-`CURRENT_MONTH`/`entriesOfMonth(month)`, `STATEMENT` and its 42 `STATEMENT_LINES`, `STATEMENT_ERRORS`,
+`OCTOBER_ENTRIES` (each with its `statementLine`; the fake API's seed), `TODAY` (`2026-10-27`, the canvas's
+"today" — still the tab's until B2), `STATEMENT` and its 42 `STATEMENT_LINES`, `STATEMENT_ERRORS`,
 `READING_STEPS` (the reading's example timing), `PASTE_SAMPLE`, `EXAMPLE_STATEMENT_FILE`, `FINANCE_SETTINGS`,
 `CARDS`/`STATEMENT_CARDS`, `photosOf(entry)` and `pickExamplePhotos(source)` (stand-ins for the camera and gallery).
 `mocks.spec.js` pins every number the canvas shows; change the canvas and the spec together.
+
+### The finance API, its fake and the slice (Phase L)
+
+- `finance/services/financeApi.js` — one function per route of the plan's design README §6
+  (`listEntries`, `createEntry`, `updateEntry`, `deleteEntry`, `uploadAttachment`, `attachmentImage`,
+  `deleteAttachment`, `listCategories`, `createCategory`, `updateCategory`, `uploadStatement`, `getStatement`,
+  `listStatements`, `retryStatement`, `getToReview`, `answerLine`, `confirmLine`, `getSummary`), each `(token, …)` over
+  `authorizedFetch`; the JSDoc at its top is the contract (`Entry`, `Category`, `Summary`, `Statement`,
+  `StatementLine`). Errors: an `Error` with `status`, or a `TypeError` when the PC never answered —
+  `shared/http/apiError.js`'s `isUnreachable`.
+- `financeApi.fake.js` — the same functions answered on the phone over data in memory, seeded from
+  `mocks/` (afresh on every reload), with the server's checks and errors (400 / 404 / 409, a
+  `clientId` sent twice → one entry, an edit to what a charge is matched by unmatches it, a statement
+  read through `READING_STEPS`' timing). `createFakeFinanceApi({ mode, delayMs, today, now })` makes one
+  (specs: `delayMs: 0`, `setMode`); the default export runs in the dev server's
+  `EXPO_PUBLIC_FAKE_API` mode (`shared/config/fakeApi.js`: `normal`, `slow`, `offline`, `fails` —
+  `docs/frontend/environment.md`); the app has no switch. `financeApi.fake.spec.js` checks it has every
+  function the real one has.
+- `services/api.js` — what the thunks import: the fake for every area now; Phase B moves one area at
+  a time to the real client.
+- `store/financeSlice.js` — `month` (`'YYYY-MM'`, `utils/days.js`'s `monthKey`), `categories`
+  (`{ items, status, error }`), `months` by key (`{ entries, summary, status, error, refreshing }`); a
+  failure's `error` is `{ message, unreachable }`. Thunks: `fetchCategories`, `fetchMonth({ month,
+  refresh })` (entries and summary together; one at a time per month), `loadFinance` (opening, Retry),
+  `refreshFinance` (pull to refresh), `showMonth(month)` (‹ ›; what's there stays on screen while it
+  reloads); `categoryAdded` keeps `NewCategorySheet`'s category on the phone until L2.5. Selectors:
+  `selectShownMonth`, `selectMonthData`, `selectCategories`, `selectShownTotals` (`SpentCard`'s bars, from
+  `utils/spending.js`'s `summaryTotals`), `selectShownStatus` (`ready` / `loading` / `failed`). Not persisted.
+  `FinanceScreen` reads it; its stories set it with `parameters: { state }`.
 
 ## Services layer — where all I/O lives
 
@@ -353,7 +385,7 @@ when a component genuinely needs something no thunk/selector combination can giv
   `language` (`code`: `'en' | 'he'`, English on a new install), `location` — `coords` only, `calendar` — `shabbat` only, `notifications` — `promptDismissed`
   only, `appUpdate` — `dismissedVersionCode` only,
   `reminders` — `candles` and `candleFirings`, `customReminders` — `items` only; neither reminder slice is reset
-  on `clearAuth`/`deleteAccount`). `profile` and `admin` aren't persisted, and are reset on
+  on `clearAuth`/`deleteAccount`). `finance` isn't persisted (the API keeps it). `profile` and `admin` aren't persisted, and are reset on
   `clearAuth`/`deleteAccount` so one user's data never reaches the next.
 - Dormant, kept but not mounted in `app/_layout.js`: `AuthGate` (scheduled token renewal, the
   session-ended redirect to login; exported by `account`).

@@ -1,10 +1,14 @@
 import { weekdayOf } from '../../../shared/utils/date';
 
-// The month a YYYY-MM-DD date is in, `{ year, month }`.
+// The month a YYYY-MM-DD date (or a YYYY-MM month key) is in, `{ year, month }`.
 export const monthOf = (date) => ({
   year: Number(date.slice(0, 4)),
   month: Number(date.slice(5, 7)),
 });
+
+// A month's key, as the API and the finance slice name it: 'YYYY-MM'.
+export const monthKey = ({ year, month }) =>
+  `${year}-${String(month).padStart(2, '0')}`;
 
 // A month's days (YYYY-MM-DD) as Sunday-first weeks of 7, null outside the month.
 export function monthWeeks({ year, month }) {
