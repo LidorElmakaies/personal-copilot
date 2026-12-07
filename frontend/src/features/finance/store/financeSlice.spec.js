@@ -4,16 +4,19 @@ import financeReducer, {
   addCard,
   createCategory,
   createEntry,
+  deleteEntry,
   fetchMonth,
   loadFinance,
   refreshFinance,
   selectCards,
   selectCategories,
+  selectEntry,
   selectMonthData,
   selectShownMonth,
   selectShownStatus,
   selectShownTotals,
   showMonth,
+  updateEntry,
 } from './financeSlice';
 
 // The thunks over a small real store and the fake API (no delay): loading, the months, the errors.
@@ -250,5 +253,117 @@ describe('finance slice', () => {
       createEntry({ ...bread('l22-d'), occurredOn: '2026-09-14' }),
     );
     expect(selectMonthData(store.getState(), '2026-09').status).toBe('idle');
+  });
+
+  // L3: each adds its own entry first, so the seed others rely on stays as it was.
+  const added = async (clientId, own = {}) => {
+    await store.dispatch(loadFinance());
+    const entry = await store
+      .dispatch(createEntry({ ...bread(clientId), ...own }))
+      .unwrap();
+    await settle();
+    return entry;
+  };
+  const spent = () =>
+    selectMonthData(store.getState(), '2026-10').summary.spentAgorot;
+  const total = (categoryId) =>
+    selectShownTotals(store.getState()).find((t) => t.id === categoryId)
+      ?.amountAgorot ?? 0;
+
+  it('an edit replaces the entry in place, then the bars follow the server', async () => {
+    const entry = await added('l3-a');
+    const before = total('cat-groceries');
+    const index = selectMonthData(
+      store.getState(),
+      '2026-10',
+    ).entries.findIndex((e) => e.id === entry.id);
+    await store
+      .dispatch(
+        updateEntry({ id: entry.id, changes: { categoryId: 'cat-groceries' } }),
+      )
+      .unwrap();
+    const entries = selectMonthData(store.getState(), '2026-10').entries;
+    expect(entries[index]).toMatchObject({
+      id: entry.id,
+      categoryId: 'cat-groceries',
+    });
+    await settle();
+    expect(total('cat-groceries')).toBe(before + 5000);
+  });
+
+  it('an edit that changes what a charge was matched by comes back unmatched', async () => {
+    await store.dispatch(loadFinance());
+    const matched = selectMonthData(store.getState(), '2026-10').entries.find(
+      (e) => e.statementLine,
+    );
+    await store
+      .dispatch(
+        updateEntry({ id: matched.id, changes: { description: 'Renamed' } }),
+      )
+      .unwrap();
+    expect(selectEntry(store.getState(), matched.id).statementLine).toEqual(
+      matched.statementLine,
+    );
+    await store
+      .dispatch(
+        updateEntry({
+          id: matched.id,
+          changes: { amountAgorot: matched.amountAgorot + 100 },
+        }),
+      )
+      .unwrap();
+    expect(selectEntry(store.getState(), matched.id).statementLine).toBeNull();
+  });
+
+  it('an edit to a day in a month not loaded leaves this month, and its total drops', async () => {
+    const entry = await added('l3-b');
+    const before = spent();
+    await store
+      .dispatch(
+        updateEntry({ id: entry.id, changes: { occurredOn: '2026-09-30' } }),
+      )
+      .unwrap();
+    expect(selectEntry(store.getState(), entry.id)).toBeNull();
+    await settle();
+    expect(spent()).toBe(before - 5000);
+  });
+
+  it('a delete takes it out of its month at once, then the total drops', async () => {
+    const entry = await added('l3-c');
+    const before = spent();
+    await expect(store.dispatch(deleteEntry(entry.id)).unwrap()).resolves.toBe(
+      entry.id,
+    );
+    expect(selectEntry(store.getState(), entry.id)).toBeNull();
+    await settle();
+    expect(spent()).toBe(before - 5000);
+  });
+
+  it('an edit or delete that can’t reach the PC rejects, unreachable, and changes nothing', async () => {
+    const entry = await added('l3-d');
+    api.setMode('offline');
+    await expect(
+      store
+        .dispatch(updateEntry({ id: entry.id, changes: { amountAgorot: 1 } }))
+        .unwrap(),
+    ).rejects.toMatchObject({ unreachable: true });
+    await expect(
+      store.dispatch(deleteEntry(entry.id)).unwrap(),
+    ).rejects.toMatchObject({
+      unreachable: true,
+    });
+    expect(selectEntry(store.getState(), entry.id)).toMatchObject({
+      amountAgorot: 5000,
+    });
+  });
+
+  it('a delete of one already gone rejects, not unreachable (404)', async () => {
+    const entry = await added('l3-e');
+    await store.dispatch(deleteEntry(entry.id));
+    await expect(
+      store.dispatch(deleteEntry(entry.id)).unwrap(),
+    ).rejects.toMatchObject({
+      unreachable: false,
+    });
   });
 });

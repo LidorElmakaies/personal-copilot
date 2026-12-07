@@ -114,6 +114,54 @@ export const createEntry = createAsyncThunk(
   },
 );
 
+// The month key of a loaded entry, or null.
+const monthHolding = (finance, id) =>
+  Object.keys(finance.months).find((m) =>
+    finance.months[m].entries?.some((e) => e.id === id),
+  ) ?? null;
+
+// The months an entry left and joined, asked again if here (their totals are the server's).
+const refetchMonths = (dispatch, getState, months) =>
+  [...new Set(months.filter(Boolean))]
+    .filter((month) => getState().finance.months[month])
+    .forEach((month) => dispatch(fetchMonth({ month })));
+
+// The edit sheet's Save: `{ id, changes }` (the sheet's fields). The entry is replaced at once — moved if
+// its day went to another month — then both months are asked again. An edit to what its charge was
+// matched by (README §4) unmatches it on the server: the answer has no `statementLine`. Rejects as
+// createEntry does.
+export const updateEntry = createAsyncThunk(
+  'finance/updateEntry',
+  async ({ id, changes }, { getState, dispatch, rejectWithValue }) => {
+    const was = monthHolding(getState().finance, id);
+    let entry;
+    try {
+      entry = await api.updateEntry(token(getState), id, changes);
+    } catch (error) {
+      return rejectWithValue(failure(error));
+    }
+    refetchMonths(dispatch, getState, [was, entry.occurredOn.slice(0, 7)]);
+    dispatch(fetchCards()); // its card may now be the last used, or no longer
+    return entry;
+  },
+);
+
+// Delete, confirmed: gone from its month at once, then the month asked again. Rejects as createEntry does.
+export const deleteEntry = createAsyncThunk(
+  'finance/deleteEntry',
+  async (id, { getState, dispatch, rejectWithValue }) => {
+    const was = monthHolding(getState().finance, id);
+    try {
+      await api.deleteEntry(token(getState), id);
+    } catch (error) {
+      return rejectWithValue(failure(error));
+    }
+    refetchMonths(dispatch, getState, [was]);
+    dispatch(fetchCards());
+    return id;
+  },
+);
+
 // The tab opened, or Retry: the shown month, and the categories unless they're here.
 export const loadFinance = () => (dispatch, getState) => {
   const { month, categories, cards } = getState().finance;
@@ -136,6 +184,12 @@ export const showMonth = (month) => (dispatch) => {
   dispatch(monthShown(month));
   return dispatch(fetchMonth({ month }));
 };
+
+function removeEntry(state, id) {
+  Object.values(state.months).forEach((month) => {
+    if (month.entries) month.entries = month.entries.filter((e) => e.id !== id);
+  });
+}
 
 const financeSlice = createSlice({
   name: 'finance',
@@ -219,6 +273,20 @@ const financeSlice = createSlice({
           month.entries.push(entry);
         }
       })
+      .addCase(updateEntry.fulfilled, (state, action) => {
+        const entry = action.payload;
+        const into = state.months[entry.occurredOn.slice(0, 7)];
+        const index = into?.entries?.findIndex((e) => e.id === entry.id) ?? -1;
+        if (index >= 0) {
+          into.entries[index] = entry;
+          return;
+        }
+        removeEntry(state, entry.id);
+        into?.entries?.push(entry);
+      })
+      .addCase(deleteEntry.fulfilled, (state, action) => {
+        removeEntry(state, action.payload);
+      })
       .addCase(fetchMonth.rejected, (state, action) => {
         const month = state.months[action.meta.arg.month];
         if (!month) return;
@@ -249,6 +317,14 @@ export const selectMonthData = (state, month) =>
   state.finance.months[month] ?? NO_MONTH;
 export const selectCategories = (state) =>
   state.finance.categories.items ?? NO_CATEGORIES;
+
+// An entry from whichever loaded month has it (EntryScreen), or null.
+export const selectEntry = (state, id) => {
+  const month = monthHolding(state.finance, id);
+  return month
+    ? state.finance.months[month].entries.find((e) => e.id === id)
+    : null;
+};
 
 // Quick add's card chips (`CardChips`): `[{ last4, issuer }]`, the most recently used first.
 export const selectCards = createSelector(

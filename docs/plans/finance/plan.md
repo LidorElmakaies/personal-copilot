@@ -8,6 +8,8 @@ The design (diagrams, services, tables, API, storage and LLM choices) is
 (`.claude/agents/frontend.md`). Artboards 11–15 (filter and sort the list, U4b) signed off
 2026-11-14. Artboards 25–27 (loading, can't reach your PC, couldn't load — L1.3) signed off 2026-12-07.
 Artboards 28–29 (quick add picks one of your cards, "+ Another card" — L2.3) signed off 2026-12-07.
+Artboards 30–33 (Delete: the X or a tap outside closes it, "Are you sure?", waiting on your PC, when it fails — L3.1)
+signed off 2026-12-07.
 
 ## How we work through this plan
 
@@ -891,12 +893,23 @@ for quick add, settings and the check (README §5, L2.3, L7.1).
 
 ## Stage L3: edit and delete
 
-- [ ] **L3.1** Edit through the filled-in sheet, delete through `ConfirmModal`; list and totals
+- [x] **L3.1** Edit through the filled-in sheet, delete through `ConfirmModal`; list and totals
   follow; an edit that removes a match (README §4) puts its line back on the review list.
+  *Done 2026-12-07:* `financeSlice`'s `updateEntry` (the entry replaced at once — moved if its day left the month — then
+  both months asked again, and your cards) and `deleteEntry` (gone at once, then the month again); `selectEntry`.
+  `EntryScreen` reads the entry, categories and cards from the slice; Edit saves through `updateEntry` (the sheet's
+  spinner and save messages as in L2); photos still on the screen only (L5). The match is the server's to remove:
+  `utils/entry.js`'s `editedEntry` is gone (the fake's `updateEntry` does it, tested there). Delete (artboards 30–33):
+  asks, then "Are you sure?" → "Yes, delete"; the X or a tap outside closes it; it waits on the PC (nothing closes it) and
+  goes back once deleted, or stays with "Can't reach your PC — not deleted. Try again" / "Couldn't delete it. Try again".
+  `ConfirmModal` gained `onClose` (the X, no No), `busy`, `error`, `confirmVariant` — its other users unchanged. The
+  review list itself is still example data until L6. 717 tests.
 
 **Try it:** change an entry's category → the bars move; delete one → it's gone everywhere.
 **Docs:** `frontend.md`.
-**Feedback:** —
+**Feedback:** 2026-12-07 — the waiting and failure states look good, but No should go: an X on the card, or a tap
+outside it, closes it; Yes asks once more, "Are you sure?" → "Yes, delete" (artboards 30–33, redrawn and signed off
+the same day). Only Finance's Delete uses it; Log Out, delete account and the reminders keep Yes/No.
 
 ## Stage L4: the outbox
 

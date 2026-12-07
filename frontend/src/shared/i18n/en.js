@@ -310,6 +310,12 @@ export default {
   'finance.notMatched': 'Not matched yet',
   'finance.deleteEntry': 'Delete entry',
   'finance.confirmDeleteEntry': 'Delete “\u2068{title}\u2069”?',
+  'finance.deleteSureTitle': 'Are you sure?',
+  'finance.deleteSureMessage':
+    '“⁨{title}⁩” will be deleted. This can’t be undone.',
+  'finance.deleteYes': 'Yes, delete',
+  'finance.deleteUnreachable': "Can't reach your PC — not deleted. Try again",
+  'finance.deleteFailed': "Couldn't delete it. Try again",
   'financeSettings.title': 'Finance settings',
   'financeSettings.billingDay': '\u200E{card} · billing day',
   'financeSettings.dayOfMonth': '{nth} of the month',

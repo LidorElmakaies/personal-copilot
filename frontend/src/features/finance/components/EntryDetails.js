@@ -8,7 +8,9 @@ import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { dayLabel, formatShekels, paidWithLabel } from '../utils/format';
 import PhotosField from './PhotosField';
 
-// Screen 3, one entry; its statement line only for a card entry or a matched one.
+// Screen 3, one entry; its statement line only for a card entry or a matched one. Delete asks, then
+// "Are you sure?" (artboards 30–33); `onDelete()` may return a promise: the card waits on it (nothing
+// closes it), and on a rejection (`{ unreachable }`) stays with why.
 export default function EntryDetails({
   entry,
   category,
@@ -23,7 +25,25 @@ export default function EntryDetails({
 }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();
-  const [asking, setAsking] = useState(false);
+  // null, 'ask' (Delete "…"?) or 'sure' (Are you sure?).
+  const [asking, setAsking] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [failure, setFailure] = useState(null);
+  const close = () => {
+    setAsking(null);
+    setFailure(null);
+  };
+  const remove = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    setFailure(null);
+    try {
+      await onDelete();
+    } catch (error) {
+      setFailure(error?.unreachable ? 'unreachable' : 'failed');
+    }
+    setDeleting(false);
+  };
   const received = entry.direction === 'income';
   const matched = entry.statementLine;
 
@@ -100,7 +120,7 @@ export default function EntryDetails({
         pickPhotos={pickPhotos}
       />
       <Pressable
-        onPress={() => setAsking(true)}
+        onPress={() => setAsking('ask')}
         accessibilityRole="button"
         testID="entry-delete"
         style={({ pressed }) => [styles.delete, pressed && styles.pressed]}
@@ -110,15 +130,35 @@ export default function EntryDetails({
         </Text>
       </Pressable>
       <ConfirmModal
-        visible={asking}
-        message={translate('finance.confirmDeleteEntry', {
-          title: entry.description,
-        })}
-        onConfirm={() => {
-          setAsking(false);
-          onDelete();
-        }}
-        onCancel={() => setAsking(false)}
+        visible={asking !== null}
+        {...(asking === 'sure'
+          ? {
+              title: translate('finance.deleteSureTitle'),
+              message: translate('finance.deleteSureMessage', {
+                title: entry.description,
+              }),
+              confirmLabel: translate('finance.deleteYes'),
+              confirmVariant: 'danger',
+              onConfirm: () => {
+                remove();
+              },
+            }
+          : {
+              message: translate('finance.confirmDeleteEntry', {
+                title: entry.description,
+              }),
+              onConfirm: () => setAsking('sure'),
+            })}
+        busy={deleting}
+        error={
+          failure &&
+          translate(
+            failure === 'unreachable'
+              ? 'finance.deleteUnreachable'
+              : 'finance.deleteFailed',
+          )
+        }
+        onClose={close}
       />
     </View>
   );

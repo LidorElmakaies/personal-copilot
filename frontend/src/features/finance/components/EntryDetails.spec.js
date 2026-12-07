@@ -1,5 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import languageReducer, {
   setLanguage,
@@ -15,10 +21,27 @@ jest.mock('../../../shared/theme/useAppTheme', () => ({
 }));
 // Its gestures are native; it has its own spec.
 jest.mock('../../../shared/components/composite/PhotoViewer', () => () => null);
+// Its title or message, its confirm label (pressed to confirm), why it failed, and Close.
 jest.mock('../../../shared/components/composite/ConfirmModal', () => {
-  const { Text } = jest.requireActual('react-native');
-  return ({ visible, message, onConfirm }) =>
-    visible ? <Text onPress={onConfirm}>{message}</Text> : null;
+  const { Text, View } = jest.requireActual('react-native');
+  return ({
+    visible,
+    title,
+    message,
+    confirmLabel = 'Yes',
+    error,
+    busy,
+    onConfirm,
+    onClose,
+  }) =>
+    visible ? (
+      <View testID={busy ? 'confirm-busy' : 'confirm'}>
+        <Text>{title ?? message}</Text>
+        {error ? <Text>{error}</Text> : null}
+        <Text onPress={onConfirm}>{confirmLabel}</Text>
+        <Text onPress={onClose}>Close</Text>
+      </View>
+    ) : null;
 });
 jest.mock('../../../shared/components/base/buttons/GradientButton', () => {
   const { Text } = jest.requireActual('react-native');
@@ -83,13 +106,62 @@ describe('EntryDetails', () => {
     expect(screen.queryByText('Statement')).toBeNull();
   });
 
-  it('Delete asks first', async () => {
+  it('Delete asks, then asks again: Yes, delete deletes', async () => {
     const onDelete = await renderDetails();
     await fireEvent.press(screen.getByTestId('entry-delete'));
+    expect(screen.getByText(/^Delete “.*Weekly groceries.*”\?$/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Yes'));
     expect(onDelete).not.toHaveBeenCalled();
-    await fireEvent.press(
-      screen.getByText(/^Delete “.*Weekly groceries.*”\?$/),
-    );
+    expect(screen.getByText('Are you sure?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Yes, delete'));
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
+
+  it('Close at either step closes it, and Delete starts over', async () => {
+    const onDelete = await renderDetails();
+    await fireEvent.press(screen.getByTestId('entry-delete'));
+    await fireEvent.press(screen.getByText('Close'));
+    expect(screen.queryByTestId('confirm')).toBeNull();
+    await fireEvent.press(screen.getByTestId('entry-delete'));
+    await fireEvent.press(screen.getByText('Yes'));
+    await fireEvent.press(screen.getByText('Close'));
+    expect(screen.queryByTestId('confirm')).toBeNull();
+    await fireEvent.press(screen.getByTestId('entry-delete'));
+    expect(screen.getByText(/^Delete “/)).toBeTruthy();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('waits on the delete: busy, a second tap ignored', async () => {
+    let finish;
+    const onDelete = jest.fn(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    await renderDetails({ onDelete });
+    await fireEvent.press(screen.getByTestId('entry-delete'));
+    await fireEvent.press(screen.getByText('Yes'));
+    await fireEvent.press(screen.getByText('Yes, delete'));
+    expect(screen.getByTestId('confirm-busy')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Yes, delete'));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+  });
+
+  it.each([
+    [{ unreachable: true }, "Can't reach your PC — not deleted. Try again"],
+    [{ unreachable: false }, "Couldn't delete it. Try again"],
+  ])(
+    'a delete that fails stays open and says why (%o)',
+    async (error, says) => {
+      const onDelete = jest.fn().mockRejectedValueOnce(error);
+      await renderDetails({ onDelete });
+      await fireEvent.press(screen.getByTestId('entry-delete'));
+      await fireEvent.press(screen.getByText('Yes'));
+      await fireEvent.press(screen.getByText('Yes, delete'));
+      expect(await screen.findByText(says)).toBeTruthy();
+      expect(screen.getByText('Are you sure?')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Yes, delete')); // tries again
+      expect(onDelete).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(screen.queryByText(says)).toBeNull());
+    },
+  );
 });

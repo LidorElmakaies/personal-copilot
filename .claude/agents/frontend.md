@@ -148,11 +148,14 @@ feature's `components/` (listed under `composite/` below with its feature):
   `PaidWithPicker` (Card to start), `CardChips` (only for Card: your cards, the last used picked to start, or "+ Another card" through `onAddCard` — no digits typed for a new entry), `PhotosField` and Save (`GradientButton`, under the scrolling body; calls `onSave(fields, photos)` — a new entry's fields carry the opening's `clientId` (`entry.js`'s `newClientId`); a returned promise is waited on (Save's spinner, a second tap ignored), then it closes, or on a rejection stays open with "Can't reach your PC — not saved yet" / "Couldn't save it" — or shows
   `finance/utils/entry.js`'s `entryProblem` in an `Alert` over it — the server's rules: an amount, a category, a card's 4 digits, no day after `today`; money received has no card, `RECEIVED_WITH`);
   its body scrolling under the keyboard and past 60% of the screen, empty each time it opens; only a tap on an empty
-  spot or Back closes the keyboard; one category, required; a card must be one of `cards` (or the edited entry's own); `visible`, `onClose`, `categories`, `cards` (`[{ last4, issuer }]`), `onAddCard(last4)`, `today`, `pickPhotos`; `entry`/`entryPhotos` to edit one: filled in through `entry.js`'s `entryDraft`, saved through `entryFields`; `editedEntry` removes the match when what it was matched by changes; `charge` `{ line, cardLast4, n, total }` and `onSkip` answer a statement's charge, from `statement.js`'s `chargeEntry`: `ChargeSummary`, what for (required here), category, photos, Save · next),
+  spot or Back closes the keyboard; one category, required; a card must be one of `cards` (or the edited entry's own); `visible`, `onClose`, `categories`, `cards` (`[{ last4, issuer }]`), `onAddCard(last4)`, `today`, `pickPhotos`; `entry`/`entryPhotos` to edit one: filled in through `entry.js`'s `entryDraft`, saved through `entryFields`; the server removes the match when what it was matched by changes (README §4); `charge` `{ line, cardLast4, n, total }` and `onSkip` answer a statement's charge, from `statement.js`'s `chargeEntry`: `ChargeSummary`, what for (required here), category, photos, Save · next),
   `PhotosField` (from `PhotoStrip`, `PhotoViewer`, `PillButton` — the add tile asks "Camera / Gallery" under the strip;
   `photos`, `onChange(photos)`, `pickPhotos(source)`, `onAsk`; `large`: screen 3's big photos and "+ Add photos"),
   `EntryDetails` (from `BackButton`, `GlowCard`, `PhotosField`, `ConfirmModal` — screen 3; `entry`, `category` (name), `today`,
-  `statementMonth`, `photos`, `onChangePhotos`, `pickPhotos`, `onEdit`, `onDelete`, `onBack`; `EntryScreen` is the root Stack's
+  `statementMonth`, `photos`, `onChangePhotos`, `pickPhotos`, `onEdit`, `onDelete`, `onBack`; Delete asks, then "Are you
+  sure?" → "Yes, delete" (artboards 30–33), the X or a tap outside closing it; `onDelete()` may return a promise: the card
+  waits on it and on a rejection (`{ unreachable }`) stays with "Can't reach your PC — not deleted" / "Couldn't delete
+  it"; `EntryScreen` is the root Stack's
   `app/finance-entry.js`, `?id=`, opened from the list),
   `DateField` (from `PillButton` — "Today" / "Yesterday" / "Oct 25"; `value`, `today`, `onPress`),
   `DayPicker` (from `MonthSwitcher` — a month grid to pick a day from, none after `today`; `value`, `today`,
@@ -237,7 +240,9 @@ feature's `components/` (listed under `composite/` below with its feature):
   the Account tab's cards but `ThemeCard`. Each: `AmbientBackground` (from `Meteors`, `Stars`), `SwipeTabs` (from
   `TabPager` — the `(tabs)` navigator: Expo Router's `withLayoutContext` + `TabRouter`, the screens
   side by side; `order`, `canEnter`, `onBlocked`, `tabBar({ navigation, activeName })`), `ConfirmModal` (from
-  `GlowCard`, `GradientButton`; optional `icon`/`title` above the message),
+  `GlowCard`, `GradientButton`, `Alert`; optional `icon`/`title` above the message; Yes/No by default — with `onClose`
+  instead of `onCancel`, no No: an X in the corner, a tap outside or Back closes it; `busy` (the confirm button's
+  spinner, nothing closes it), `error` (an `Alert` above the button), `confirmLabel`, `confirmVariant` (`'danger'`)),
   `FormActions` (from `GradientButton` — the Save/Cancel pair under `AccountCard`'s and
   `ProfileCard`'s edit forms),
   `NotificationsPrompt` (from `ConfirmModal` — the one-time "Turn on notifications?", rendered at
@@ -336,11 +341,11 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
   refresh })` (entries and summary together; one at a time per month), `loadFinance` (opening, Retry),
   `refreshFinance` (pull to refresh), `showMonth(month)` (‹ ›; what's there stays on screen while it
   reloads), `createEntry(fields)` (Quick add's Save: the entry joins its month at once, then that month is
-  asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
+  asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet), `updateEntry({ id, changes })` (`EntryScreen`'s Edit: replaced at once — moved if its day left the month — then both months and your cards asked again), `deleteEntry(id)` (gone from its month at once, then the month asked again); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
   filter sheet and quick add at once; `CategoriesScreen` still edits example data until settings move, L7.1). Selectors:
-  `selectShownMonth`, `selectMonthData`, `selectCategories`, `selectCards` (`[{ last4, issuer }]`), `selectShownTotals` (`SpentCard`'s bars, from
+  `selectShownMonth`, `selectMonthData`, `selectEntry(state, id)` (from whichever loaded month has it), `selectCategories`, `selectCards` (`[{ last4, issuer }]`), `selectShownTotals` (`SpentCard`'s bars, from
   `utils/spending.js`'s `summaryTotals`), `selectShownStatus` (`ready` / `loading` / `failed`). Not persisted.
-  `FinanceScreen` reads it; its stories set it with `parameters: { state }`.
+  `FinanceScreen` and `EntryScreen` read it; their stories set it with `parameters: { state }`.
 
 ## Services layer — where all I/O lives
 

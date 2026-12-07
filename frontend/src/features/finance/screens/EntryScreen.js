@@ -1,49 +1,57 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
+import { useDispatch, useSelector } from 'react-redux';
 import BackButton from '../../../shared/components/base/buttons/BackButton';
 import AmbientBackground from '../../../shared/components/composite/AmbientBackground';
 import EntryDetails from '../components/EntryDetails';
 import QuickAddSheet from '../components/QuickAddSheet';
+import { photosOf, pickExamplePhotos, TODAY } from '../mocks';
 import {
-  STATEMENT_CARDS,
-  CATEGORIES,
-  OCTOBER_ENTRIES,
-  photosOf,
-  pickExamplePhotos,
-  TODAY,
-} from '../mocks';
-import { editedEntry } from '../utils/entry';
-import { categoriesBySpending, categoryTotals } from '../utils/spending';
+  addCard,
+  deleteEntry,
+  selectCards,
+  selectCategories,
+  selectEntry,
+  selectShownTotals,
+  updateEntry,
+} from '../store/financeSlice';
+import { categoriesBySpending } from '../utils/spending';
 
-const ordered = categoriesBySpending(
-  CATEGORIES,
-  categoryTotals(OCTOBER_ENTRIES, CATEGORIES),
-);
-const nameOf = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.name]));
-
-// Screen 3, an entry opened from the list (unknown `id`: only the back arrow). Edits stay in this screen;
-// Delete only goes back.
+// Screen 3, an entry opened from the list, from the finance slice (not loaded, or an unknown `id`: only
+// the back arrow). Edit and Delete go through it (Delete goes back once done); photos change on this
+// screen only (L5).
 export default function EntryScreen({ id }) {
-  const [entry, setEntry] = useState(() =>
-    OCTOBER_ENTRIES.find((e) => e.id === id),
-  );
+  const dispatch = useDispatch();
+  const entry = useSelector((s) => selectEntry(s, id));
+  const categories = useSelector(selectCategories);
+  const totals = useSelector(selectShownTotals);
+  const cards = useSelector(selectCards);
   const [editing, setEditing] = useState(false);
   const [photos, setPhotos] = useState(entry ? photosOf(entry) : []);
+  // Deleted, it leaves the slice before the screen goes back: the last one shown stays meanwhile.
+  const shown = useRef(entry);
+  if (entry) shown.current = entry;
+  const current = shown.current;
+  const nameOf = (categoryId) =>
+    categories.find((c) => c.id === categoryId)?.name;
   return (
     <AmbientBackground>
       <ScrollView contentContainerStyle={styles.container}>
-        {entry ? (
+        {current ? (
           <EntryDetails
-            entry={entry}
-            category={nameOf[entry.categoryId]}
+            entry={current}
+            category={nameOf(current.categoryId)}
             today={TODAY}
-            statementMonth={Number(entry.occurredOn.slice(5, 7))}
+            statementMonth={Number(current.occurredOn.slice(5, 7))}
             photos={photos}
             onChangePhotos={setPhotos}
             pickPhotos={pickExamplePhotos}
             onEdit={() => setEditing(true)}
-            onDelete={() => router.back()}
+            onDelete={async () => {
+              await dispatch(deleteEntry(id)).unwrap();
+              router.back();
+            }}
             onBack={() => router.back()}
           />
         ) : (
@@ -51,16 +59,17 @@ export default function EntryScreen({ id }) {
         )}
       </ScrollView>
       <QuickAddSheet
-        visible={editing}
+        visible={editing && !!entry}
         onClose={() => setEditing(false)}
-        categories={ordered}
-        cards={STATEMENT_CARDS}
+        categories={categoriesBySpending(categories, totals)}
+        cards={cards}
+        onAddCard={(last4) => dispatch(addCard(last4)).unwrap()}
         today={TODAY}
         pickPhotos={pickExamplePhotos}
         entry={entry}
         entryPhotos={photos}
-        onSave={(fields, changedPhotos) => {
-          setEntry(editedEntry(entry, fields));
+        onSave={async (fields, changedPhotos) => {
+          await dispatch(updateEntry({ id, changes: fields })).unwrap();
           setPhotos(changedPhotos);
         }}
       />
