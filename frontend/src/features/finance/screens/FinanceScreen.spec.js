@@ -1,11 +1,21 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import languageReducer, {
   setLanguage,
 } from '../../../shared/i18n/languageSlice';
 import api from '../services/api';
-import financeReducer from '../store/financeSlice';
+import financeReducer, {
+  createEntry,
+  refreshFinance,
+  sendOutbox,
+} from '../store/financeSlice';
 import FinanceScreen from './FinanceScreen';
 
 // Screen 1 over the finance slice and the fake API (no delay): what it shows while loading, once
@@ -116,6 +126,37 @@ describe('FinanceScreen', () => {
       await screen.findByText("Can't reach your PC — you can still add"),
     ).toBeTruthy();
     expect(screen.getByText('Retry')).toBeTruthy();
+  });
+
+  it('a Save that waits: the notice says the PC is out of reach, then counts it, then goes', async () => {
+    const store = await renderScreen();
+    await screen.findByTestId('spent');
+    expect(screen.queryByText(/waiting for your PC|Can't reach/)).toBeNull();
+    api.setMode('offline');
+    await act(() =>
+      store.dispatch(
+        createEntry({
+          clientId: 'fs-l4',
+          occurredOn: '2026-10-27',
+          amountAgorot: 100,
+          direction: 'expense',
+          categoryId: 'cat-other',
+          paidWith: 'cash',
+          cardLast4: null,
+          description: 'Gum',
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText("Can't reach your PC — you can still add"),
+    ).toBeTruthy();
+    api.setMode('normal');
+    await act(() => store.dispatch(refreshFinance())); // the PC answers again; it still waits
+    expect(await screen.findByText('1 entry waiting for your PC')).toBeTruthy();
+    await act(() => store.dispatch(sendOutbox()));
+    await waitFor(() =>
+      expect(screen.queryByText(/waiting for your PC|Can't reach/)).toBeNull(),
+    );
   });
 
   it('‹ loads September: empty, no banner; › back to October', async () => {

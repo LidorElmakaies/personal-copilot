@@ -215,6 +215,16 @@ export default {
   'finance.loadFailed': 'לא ניתן לטעון את החודש הזה.',
   'finance.yesterday': 'אתמול',
   'finance.notSent': 'לא נשלח',
+  'finance.notSaved': 'לא נשמר',
+  'finance.refusedTitle': 'המחשב לא קיבל את הרשומה',
+  'finance.refusedCard':
+    'כרטיס ••{last4} כבר לא ברשימת הכרטיסים שלך. אפשר לשנות את אמצעי התשלום — או להוסיף את הכרטיס בחזרה ולנסות שוב.',
+  'finance.refusedCategory':
+    'הקטגוריה {name} בארכיון. אפשר לבחור אחרת — או לשחזר אותה ולנסות שוב.',
+  'finance.refusedOther':
+    'המחשב לא הצליח לשמור אותה. אפשר לערוך, לנסות שוב או למחוק.',
+  'finance.refusedEdit': 'עריכה',
+  'finance.refusedRetry': 'נסו שוב',
   'finance.matched': 'הותאם',
   'finance.spentThisMonth': 'הוצאות החודש',
   'finance.showLess': 'הצג פחות',
@@ -418,6 +428,8 @@ export default {
   'finance.unreachable': 'אין חיבור למחשב — אפשר להמשיך להוסיף',
   'count.waitingForPC.one': 'רשומה אחת ממתינה למחשב',
   'count.waitingForPC.other': '{n} רשומות ממתינות למחשב',
+  'count.refusedByPC.one': 'המחשב לא קיבל רשומה אחת — אפשר לפתוח ולתקן',
+  'count.refusedByPC.other': 'המחשב לא קיבל {n} רשומות — אפשר לפתוח ולתקן',
   'count.alreadyReported.one': 'אחד כבר דווח',
   'count.alreadyReported.other': '{n} כבר דווחו',
   'count.linesRead.one': 'שורה אחת נקראה',

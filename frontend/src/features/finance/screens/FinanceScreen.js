@@ -37,9 +37,13 @@ import {
   selectCards,
   selectCategories,
   selectMonthData,
+  selectFirstRefusedId,
+  selectReachable,
+  selectRefusedCount,
   selectShownMonth,
   selectShownStatus,
   selectShownTotals,
+  selectWaitingCount,
   showMonth,
 } from '../store/financeSlice';
 import { monthKey, monthOf } from '../utils/days';
@@ -62,7 +66,8 @@ const NO_ENTRIES = [];
 
 // The Finance tab, screen 1: the shown month from the finance slice (the API — the fake in Phase L),
 // loaded on opening, on ‹ ›, by pulling down and by Retry; Quick add's Save creates through it
-// (its photos wait for L5), its cards are yours from it and "+ Another card" adds one. The statement banner is still example data
+// (its photos wait for L5; the PC out of reach, it waits in the outbox — the notice says so, or counts
+// what waits; one it refused has its own notice, which opens it — L4.3), its cards are yours from it and "+ Another card" adds one. The statement banner is still example data
 // (L6). The list's search, filters and sort are the shown month's: they clear on another month or
 // leaving the tab.
 export default function FinanceScreen() {
@@ -76,6 +81,12 @@ export default function FinanceScreen() {
   const categories = useSelector(selectCategories);
   const cards = useSelector(selectCards);
   const totals = useSelector(selectShownTotals);
+  const reachable = useSelector(selectReachable);
+  const waiting = useSelector(selectWaitingCount);
+  const refused = useSelector(selectRefusedCount);
+  const firstRefused = useSelector(selectFirstRefusedId);
+  const openEntry = (id) =>
+    router.push({ pathname: '/finance-entry', params: { id } });
   const entries = data.entries ?? NO_ENTRIES;
   useEffect(() => {
     dispatch(loadFinance());
@@ -145,7 +156,12 @@ export default function FinanceScreen() {
             onRetry={() => dispatch(loadFinance())}
           />
         ) : (
-          <ConnectionNotice reachable={!data.error?.unreachable} />
+          <ConnectionNotice
+            reachable={reachable}
+            waiting={waiting}
+            refused={refused}
+            onOpenRefused={() => firstRefused && openEntry(firstRefused)}
+          />
         )}
         {status.state !== 'ready' ? null : entries.length === 0 ? (
           <FinanceEmpty />
@@ -157,9 +173,7 @@ export default function FinanceScreen() {
               categories={categories}
               today={TODAY}
               sort={sort}
-              onPressEntry={({ id }) =>
-                router.push({ pathname: '/finance-entry', params: { id } })
-              }
+              onPressEntry={({ id }) => openEntry(id)}
               empty={
                 <NoMatch
                   filter={filter}

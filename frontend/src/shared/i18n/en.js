@@ -218,6 +218,16 @@ export default {
   'finance.loadFailed': "Couldn't load this month.",
   'finance.yesterday': 'Yesterday',
   'finance.notSent': 'not sent',
+  'finance.notSaved': 'not saved',
+  'finance.refusedTitle': "Your PC didn't take this entry",
+  'finance.refusedCard':
+    "Card ••{last4} isn't one of your cards anymore. Change how it was paid — or add the card back and try again.",
+  'finance.refusedCategory':
+    'The category {name} is archived. Choose another — or restore it and try again.',
+  'finance.refusedOther':
+    "Your PC couldn't save it. Edit it, try again, or delete it.",
+  'finance.refusedEdit': 'Edit it',
+  'finance.refusedRetry': 'Try again',
   'finance.matched': 'matched',
   'finance.spentThisMonth': 'Spent this month',
   'finance.showLess': 'Show less',
@@ -426,6 +436,9 @@ export default {
   'finance.unreachable': "Can't reach your PC — you can still add",
   'count.waitingForPC.one': '1 entry waiting for your PC',
   'count.waitingForPC.other': '{n} entries waiting for your PC',
+  'count.refusedByPC.one': "1 entry your PC didn't take — open it to fix",
+  'count.refusedByPC.other':
+    "{n} entries your PC didn't take — open them to fix",
   'count.alreadyReported.one': '1 already reported',
   'count.alreadyReported.other': '{n} already reported',
   'count.linesRead.one': '1 line read',

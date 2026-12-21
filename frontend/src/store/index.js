@@ -78,6 +78,12 @@ const appUpdatePersistConfig = {
   whitelist: ['dismissedVersionCode'], // the release itself is re-read on every start
 };
 
+const financePersistConfig = {
+  key: 'finance',
+  storage: AsyncStorage,
+  whitelist: ['outbox'], // entry changes the PC didn't get yet; the rest the API keeps
+};
+
 const authPersistConfig = {
   key: 'auth',
   storage: AsyncStorage,
@@ -103,7 +109,7 @@ export const store = configureStore({
       notificationsReducer,
     ),
     appUpdate: persistReducer(appUpdatePersistConfig, appUpdateReducer),
-    finance: financeReducer, // not persisted — the API keeps it (financeSlice)
+    finance: persistReducer(financePersistConfig, financeReducer),
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

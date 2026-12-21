@@ -8,13 +8,19 @@ import financeReducer, {
   fetchMonth,
   loadFinance,
   refreshFinance,
+  retryEntry,
   selectCards,
   selectCategories,
   selectEntry,
+  selectFirstRefusedId,
   selectMonthData,
+  selectReachable,
+  selectRefusedCount,
   selectShownMonth,
   selectShownStatus,
   selectShownTotals,
+  selectWaitingCount,
+  sendOutbox,
   showMonth,
   updateEntry,
 } from './financeSlice';
@@ -206,14 +212,15 @@ describe('finance slice', () => {
     expect(mine).toHaveLength(1);
   });
 
-  it('a Save that can’t reach the PC rejects, unreachable, and adds nothing', async () => {
+  it('a Save the server refuses rejects, not unreachable, and adds nothing', async () => {
     await store.dispatch(loadFinance());
     const before = selectMonthData(store.getState(), '2026-10').entries;
-    api.setMode('offline');
+    api.setMode('fails');
     await expect(
       store.dispatch(createEntry(bread('l22-c'))).unwrap(),
-    ).rejects.toEqual({ message: 'Network request failed', unreachable: true });
+    ).rejects.toEqual({ message: 'Internal server error', unreachable: false });
     expect(selectMonthData(store.getState(), '2026-10').entries).toBe(before);
+    expect(store.getState().finance.outbox).toEqual([]);
   });
 
   it('loads your cards with the tab, the most recently used first, as chips', async () => {
@@ -339,22 +346,21 @@ describe('finance slice', () => {
     expect(spent()).toBe(before - 5000);
   });
 
-  it('an edit or delete that can’t reach the PC rejects, unreachable, and changes nothing', async () => {
+  it('an edit or delete the server refuses rejects, not unreachable, and changes nothing', async () => {
     const entry = await added('l3-d');
-    api.setMode('offline');
+    api.setMode('fails');
     await expect(
       store
         .dispatch(updateEntry({ id: entry.id, changes: { amountAgorot: 1 } }))
         .unwrap(),
-    ).rejects.toMatchObject({ unreachable: true });
+    ).rejects.toMatchObject({ unreachable: false });
     await expect(
       store.dispatch(deleteEntry(entry.id)).unwrap(),
-    ).rejects.toMatchObject({
-      unreachable: true,
-    });
+    ).rejects.toMatchObject({ unreachable: false });
     expect(selectEntry(store.getState(), entry.id)).toMatchObject({
       amountAgorot: 5000,
     });
+    expect(store.getState().finance.outbox).toEqual([]);
   });
 
   it('a delete of one already gone rejects, not unreachable (404)', async () => {
@@ -364,6 +370,248 @@ describe('finance slice', () => {
       store.dispatch(deleteEntry(entry.id)).unwrap(),
     ).rejects.toMatchObject({
       unreachable: false,
+    });
+  });
+
+  // L4: the outbox. Each test starts online with its own entries, so the seed stays as it was.
+  describe('the outbox', () => {
+    const outbox = () => store.getState().finance.outbox;
+    const october = () => selectMonthData(store.getState(), '2026-10');
+    const onServer = async (clientId) =>
+      (await api.listEntries(null, '2026-10')).filter(
+        (e) => e.clientId === clientId,
+      );
+    const send = async () => {
+      await store.dispatch(sendOutbox());
+      await settle();
+    };
+
+    it('a Save that can’t reach the PC waits there: shown at once, not sent, in the total', async () => {
+      await store.dispatch(loadFinance());
+      const before = october().summary.spentAgorot;
+      api.setMode('offline');
+      const entry = await store.dispatch(createEntry(bread('l4-a'))).unwrap();
+      expect(entry).toMatchObject({ id: 'local-l4-a', notSent: true });
+      expect(outbox()).toHaveLength(1);
+      expect(
+        october().entries.find((e) => e.clientId === 'l4-a'),
+      ).toMatchObject({ notSent: true, description: 'Bread' });
+      expect(october().summary.spentAgorot).toBe(before + 5000);
+      expect(selectEntry(store.getState(), 'local-l4-a')).toMatchObject({
+        amountAgorot: 5000,
+      });
+    });
+
+    it('sent once the PC answers: one entry on the server, the outbox empty', async () => {
+      await store.dispatch(loadFinance());
+      api.setMode('offline');
+      await store.dispatch(createEntry(bread('l4-b')));
+      await send(); // still offline: it waits
+      expect(outbox()).toHaveLength(1);
+      api.setMode('normal');
+      await send();
+      await send();
+      expect(outbox()).toEqual([]);
+      expect(await onServer('l4-b')).toHaveLength(1);
+      const shown = october().entries.filter((e) => e.clientId === 'l4-b');
+      expect(shown).toHaveLength(1);
+      expect(shown[0].notSent).toBeUndefined();
+      // Opened before it was sent, it's still found by its clientId.
+      expect(selectEntry(store.getState(), 'local-l4-b').id).toBe(shown[0].id);
+    });
+
+    it('never twice: two sends at once send it once', async () => {
+      await store.dispatch(loadFinance());
+      api.setMode('offline');
+      await store.dispatch(createEntry(bread('l4-c')));
+      api.setMode('normal');
+      await Promise.all([
+        store.dispatch(sendOutbox()),
+        store.dispatch(sendOutbox()),
+      ]);
+      await settle();
+      expect(await onServer('l4-c')).toHaveLength(1);
+      expect(outbox()).toEqual([]);
+    });
+
+    it('an edit of an unsent entry changes it before it goes; a delete drops it unsent', async () => {
+      await store.dispatch(loadFinance());
+      api.setMode('offline');
+      await store.dispatch(createEntry(bread('l4-d')));
+      await store.dispatch(createEntry(bread('l4-e')));
+      await store.dispatch(
+        updateEntry({ id: 'local-l4-d', changes: { amountAgorot: 700 } }),
+      );
+      await store.dispatch(deleteEntry('local-l4-e'));
+      expect(outbox()).toHaveLength(1);
+      expect(selectEntry(store.getState(), 'local-l4-d')).toMatchObject({
+        amountAgorot: 700,
+        notSent: true,
+      });
+      expect(selectEntry(store.getState(), 'local-l4-e')).toBeNull();
+      api.setMode('normal');
+      await send();
+      expect(await onServer('l4-d')).toMatchObject([{ amountAgorot: 700 }]);
+      expect(await onServer('l4-e')).toEqual([]);
+    });
+
+    it('an edit and a delete of saved entries wait, show at once, then reach the PC', async () => {
+      const kept = await added('l4-f');
+      const gone = await added('l4-g');
+      const before = spent();
+      api.setMode('offline');
+      await store.dispatch(
+        updateEntry({ id: kept.id, changes: { amountAgorot: 1000 } }),
+      );
+      await store.dispatch(deleteEntry(gone.id));
+      expect(selectEntry(store.getState(), kept.id)).toMatchObject({
+        amountAgorot: 1000,
+        notSent: true,
+      });
+      expect(selectEntry(store.getState(), gone.id)).toBeNull();
+      expect(october().entries.some((e) => e.id === gone.id)).toBe(false);
+      expect(spent()).toBe(before - 4000 - 5000);
+      api.setMode('normal');
+      await send();
+      expect(outbox()).toEqual([]);
+      expect(await onServer('l4-f')).toMatchObject([{ amountAgorot: 1000 }]);
+      expect(await onServer('l4-g')).toEqual([]);
+      expect(spent()).toBe(before - 4000 - 5000);
+    });
+
+    it('once an entry waits, its next edit waits behind it even with the PC back', async () => {
+      const entry = await added('l4-h');
+      api.setMode('offline');
+      await store.dispatch(
+        updateEntry({ id: entry.id, changes: { amountAgorot: 100 } }),
+      );
+      api.setMode('normal');
+      await store.dispatch(
+        updateEntry({ id: entry.id, changes: { description: 'Rolls' } }),
+      );
+      await settle();
+      await send();
+      expect(await onServer('l4-h')).toMatchObject([
+        { amountAgorot: 100, description: 'Rolls' },
+      ]);
+      expect(outbox()).toEqual([]);
+    });
+
+    it('a server error stops the send; it waits and goes later', async () => {
+      await store.dispatch(loadFinance());
+      api.setMode('offline');
+      await store.dispatch(createEntry(bread('l4-i')));
+      api.setMode('fails');
+      await send();
+      expect(outbox()).toMatchObject([{ key: 'l4-i', rejected: null }]);
+      api.setMode('normal');
+      await send();
+      expect(await onServer('l4-i')).toHaveLength(1);
+    });
+
+    it('one the server refuses (4xx) waits for an edit, and isn’t sent again until then', async () => {
+      await store.dispatch(loadFinance());
+      api.setMode('offline');
+      await store.dispatch(
+        createEntry({ ...bread('l4-j'), paidWith: 'card', cardLast4: '0000' }),
+      );
+      api.setMode('normal');
+      await send();
+      expect(outbox()).toMatchObject([
+        { key: 'l4-j', rejected: { status: 400 } },
+      ]);
+      await send();
+      expect(await onServer('l4-j')).toEqual([]);
+      await store.dispatch(
+        updateEntry({
+          id: 'local-l4-j',
+          changes: { paidWith: 'cash', cardLast4: null },
+        }),
+      );
+      await settle();
+      await send();
+      expect(outbox()).toEqual([]);
+      expect(await onServer('l4-j')).toHaveLength(1);
+    });
+
+    it('a waiting delete of one already gone on the PC is done (404)', async () => {
+      const entry = await added('l4-k');
+      api.setMode('offline');
+      await store.dispatch(deleteEntry(entry.id));
+      api.setMode('normal');
+      await api.deleteEntry(null, entry.id);
+      await send();
+      expect(outbox()).toEqual([]);
+    });
+
+    it('the PC out of reach while saving: not reachable, one waiting; any answer makes it reachable', async () => {
+      await store.dispatch(loadFinance());
+      expect(selectReachable(store.getState())).toBe(true);
+      api.setMode('offline');
+      await store.dispatch(createEntry(bread('l4-m')));
+      expect(selectReachable(store.getState())).toBe(false);
+      expect(selectWaitingCount(store.getState())).toBe(1);
+      await send();
+      expect(selectReachable(store.getState())).toBe(false);
+      api.setMode('normal');
+      await store.dispatch(refreshFinance());
+      expect(selectReachable(store.getState())).toBe(true);
+      expect(selectWaitingCount(store.getState())).toBe(1);
+      await send();
+      expect(selectWaitingCount(store.getState())).toBe(0);
+    });
+
+    it('an edit behind one already waiting doesn’t say the PC is out of reach', async () => {
+      const entry = await added('l4-n');
+      api.setMode('offline');
+      await store.dispatch(
+        updateEntry({ id: entry.id, changes: { amountAgorot: 1 } }),
+      );
+      api.setMode('normal');
+      await store.dispatch(refreshFinance());
+      await store.dispatch(
+        updateEntry({ id: entry.id, changes: { amountAgorot: 2 } }),
+      );
+      expect(selectReachable(store.getState())).toBe(true);
+      await settle();
+      await send();
+      expect(await onServer('l4-n')).toMatchObject([{ amountAgorot: 2 }]);
+    });
+
+    it('refused: its own count, not waiting; shown "refused"; Try again once the card is back sends it', async () => {
+      await store.dispatch(loadFinance());
+      await settle();
+      api.setMode('offline');
+      await store.dispatch(
+        createEntry({ ...bread('l4-r'), paidWith: 'card', cardLast4: '7777' }),
+      );
+      api.setMode('normal');
+      await send();
+      expect(selectRefusedCount(store.getState())).toBe(1);
+      expect(selectWaitingCount(store.getState())).toBe(0);
+      expect(selectFirstRefusedId(store.getState())).toBe('local-l4-r');
+      expect(selectEntry(store.getState(), 'local-l4-r')).toMatchObject({
+        refused: { status: 400 },
+      });
+      // Still not yours: refused again, as it was.
+      await store.dispatch(retryEntry('local-l4-r'));
+      await settle();
+      expect(selectRefusedCount(store.getState())).toBe(1);
+      expect(await onServer('l4-r')).toEqual([]);
+      // The card added back: Try again sends it as it is.
+      await store.dispatch(addCard('7777'));
+      await store.dispatch(retryEntry('local-l4-r'));
+      await settle();
+      expect(selectRefusedCount(store.getState())).toBe(0);
+      expect(outbox()).toEqual([]);
+      expect(await onServer('l4-r')).toMatchObject([{ cardLast4: '7777' }]);
+    });
+
+    it('nothing waiting: no call', async () => {
+      const spy = jest.spyOn(api, 'createEntry');
+      await store.dispatch(sendOutbox());
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
     });
   });
 });

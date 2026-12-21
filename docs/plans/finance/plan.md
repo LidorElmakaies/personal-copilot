@@ -10,6 +10,8 @@ The design (diagrams, services, tables, API, storage and LLM choices) is
 Artboards 28–29 (quick add picks one of your cards, "+ Another card" — L2.3) signed off 2026-12-07.
 Artboards 30–33 (Delete: the X or a tap outside closes it, "Are you sure?", waiting on your PC, when it fails — L3.1)
 signed off 2026-12-07.
+Artboards 36–37 (a change your PC refused: "not saved", its notice, the entry says why with Edit it and Try again — L4.3)
+signed off 2026-12-09; the demo row they sit in (34–37) came off the canvas once L4.3 was built (2026-12-09).
 
 ## How we work through this plan
 
@@ -827,7 +829,7 @@ rows crowd: the app's text now grows only to 1.5× (`plugins/withFontScaleCap.js
 
 The screens stop reading `mocks/` directly. A **fake API** (`services/financeApi.fake.js`) answers
 every route in §6 exactly as the server will, keeping its data in memory (seeded from `mocks/`) —
-with three modes, "slow", "offline" and "fails", picked by the dev server
+with modes, "slow", "offline", "saves-offline" (L4) and "fails", picked by the dev server
 (`EXPO_PUBLIC_FAKE_API`, documented in L1) — no switch inside the app. The real API client
 (`services/financeApi.js`) has the same functions; Phase B switches each area over.
 
@@ -913,15 +915,62 @@ the same day). Only Finance's Delete uses it; Log Out, delete account and the re
 
 ## Stage L4: the outbox
 
-- [ ] **L4.1 The queue** — persisted; new, edited and deleted entries wait there while the API is
+- [x] **L4.1 The queue** — persisted; new, edited and deleted entries wait there while the API is
   unreachable; sent on app start, back to foreground, and every minute while open; never twice.
-- [ ] **L4.2 The UI follows** — "not sent" badges, `ConnectionNotice` with the count.
+  *Done 2026-12-09:* `utils/outbox.js` (the rules, pure) and `financeSlice`'s `outbox` (the only part persisted — the
+  store's `finance` config). Save, Edit and Delete still ask the PC first (the sheet waits as in L2/L3); only when it
+  doesn't answer does the change wait in the outbox — the thunk is fulfilled, the sheet closes, the entry shows at once
+  with "not sent" (`local-<clientId>` until sent) and counts in "Spent this month" (that month's summary counted on the
+  phone by the server's own `monthSummary` while something waiting changes it). A 500 still says "Couldn't save it".
+  One item per entry: an edit of an unsent entry goes into its create, a delete drops it unsent; an entry already
+  waiting changes only through the outbox, so its changes reach the PC in order. Never twice: one send at a time, a
+  create carries its `clientId`, and a `rev` per item — one changed while it was on its way is sent again (a create
+  edited meanwhile becomes an edit of the entry the server made, one deleted meanwhile its delete). `sendOutbox`: oldest
+  first; stops at an unreachable PC or a 5xx; a 404 of an edit or delete is done; any other 4xx (e.g. a card removed
+  meanwhile) marks it refused — it stays, not sent again until it's edited or deleted (how it shows: L4.2).
+  `OutboxSender` (app-wide, `app/_layout.js`, inside `PersistGate`) sends on start, back in the foreground, and every
+  minute while in front. The fake gained `saves-offline` (reads answer, every change unreachable): with `offline` the
+  tab itself can't load, so nothing could be added to try the outbox. 738 tests.
+- [x] **L4.2 The UI follows** — "not sent" badges, `ConnectionNotice` with the count.
+  *Done 2026-12-09:* no new UI — U2's badge and U4.2's two notices, wired. The badge comes with the waiting entry
+  (`notSent`, on the row and the entry screen). `ConnectionNotice` gets `selectReachable` (false once a change or a send
+  found the PC out of reach, or the month's last load did; any answer clears it — the slice's `unreachable`) and
+  `selectWaitingCount` (every item, refused ones too): "Can't reach your PC — you can still add", or, the PC back with
+  something still to go, "N entries waiting for your PC". The overlay keeps the server's order — each day newest first,
+  an edited entry in its place (found on the phone: a waiting entry was listed under the day's older ones). New stories:
+  the tab's `SavedUnreachable`, `Waiting`, `HebrewWaiting`; the entry screen's `NotSent`, `HebrewNotSent`. 742 tests.
+  On the phone (the dev build, 2026-12-09): in "saves-offline", Coffee ₪25 added → closed at once, "not sent" on top
+  of today, the notice, the total ₪7,840 → ₪7,865; still there after a reload; Dinner with Dana deleted → gone; Metro
+  restarted normally → on opening both reached the fake once, the badge and notice gone, the total ₪7,715.
+  Open: a change the server refused (4xx) shows just "not sent", like one still waiting — saying why is new UI (canvas
+  first); asked 2026-12-09 → L4.3.
 
-**Try it:** run the dev server in the "offline" mode, add two entries, close the app, restart it
-normally, reopen →
-they arrive once.
-**Docs:** `frontend.md` (the outbox).
-**Feedback:** —
+- [x] **L4.3 A change your PC refused** (artboards 36–37, added 2026-12-09) — a refused outbox item (a 4xx: e.g. its card
+  was removed meanwhile) no longer looks like one still waiting: a red "not saved" badge on its row and on the entry,
+  and its own red notice on the tab, "1 entry your PC didn't take — open it to fix", which opens it. The entry shows a
+  red box, "Your PC didn't take this entry", why in plain words (a known refusal — a card no longer yours, an archived
+  category — gets its own sentence; anything else "Your PC couldn't save it."), and **Edit it** and **Try again**:
+  Edit sends it again with the change; Try again sends it as it is (after fixing the cause elsewhere, e.g. adding the
+  card back) — refused again, it stays as it is, with the reason. Delete stays at the bottom. It still counts in "Spent
+  this month" until fixed or deleted. A waiting entry keeps the orange "not sent"; with both kinds, both notices show.
+  English and Hebrew. Then the demo row (34–37) comes off the canvas.
+  Done 2026-12-09: `RefusedNotice`, `utils/refusal.js` (the reason from the phone's cards and categories, not the
+  server's message), `retryEntry` / `outbox.js`'s `retryItem`, `ConnectionNotice`'s red notice (`refused`,
+  `onOpenRefused` → the first refused entry), the red "not saved" badge on `EntryRow` and `EntryDetails`;
+  `selectWaitingCount` no longer counts refused items (`selectRefusedCount`, `selectFirstRefusedId`). Stories: the
+  tab's and the entry's `Refused` / `HebrewRefused`, `ConnectionNotice`'s refused ones, `RefusedNotice`'s. 752 tests.
+  Checked in Storybook on the phone, English and Hebrew: matches 36–37 (Try again styled like Edit it's caps). The
+  demo row and its two notes are off the canvas.
+
+**Try it:** run the dev server in the "saves-offline" mode (the tab loads, saves don't reach the PC), add two
+entries, edit one, delete another one → each shows at once, "not sent"; close the app, restart the dev server
+normally, reopen → they arrive once (the fake starts afresh, so only these and the example month are there).
+**Docs:** `frontend.md` (the outbox, the refused notice), `services.md#frontend`.
+**Feedback:** 2026-12-09 — the queue is saved on the phone (only the outbox; entries, categories and cards stay the
+server's). Asked to see what a change the PC refused looks like: demo artboards 34–37 on the canvas ("Demo: a change your
+PC refused — for showing only, to be removed"): now (34–35, it looks like one still waiting) and a proposal (36–37, a red
+"not saved", its own notice, the entry saying why with Edit it). The user asked for a retry too: 37 gained Try again next to Edit it (sends it as it is — e.g.
+after adding the card back). Signed off the same day → L4.3. Frontend bumped to 0.7.0-test.4 (test.3 was L3's, never run) and published as a test build.
 
 ## Stage L5: photos
 
@@ -1129,6 +1178,11 @@ stop FreeToken → after 3 tries, "Couldn't reach the LLM".
 **Feedback:** —
 
 ## Open questions
+
+- **For Phase B (raised in L4.1, 2026-12-09):** (a) with the PC out of reach when the app *starts*, the tab can't load
+  (nothing of Finance is kept on the phone but the outbox), so quick add has no categories or cards and nothing can be
+  added offline — keep it that way, or keep the categories and cards on the phone too? (b) whose outbox: an item waiting
+  when you log out (B1) — sent as the next user, dropped, or kept for you? It holds no user id today.
 
 1. **Paste or file?** Copying from MAX's website or downloading its Excel? Needed before B6: one
    real MAX statement file, card numbers blurred.

@@ -3,7 +3,8 @@ import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { entryDetails, formatShekels } from '../utils/format';
 
-// One entry in the list (screen 1).
+// One entry in the list (screen 1): "not sent" while it waits for the PC, "not saved" once the PC refused
+// it (artboard 36).
 export default function EntryRow({ entry, category, day, onPress }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();
@@ -30,8 +31,10 @@ export default function EntryRow({ entry, category, day, onPress }) {
           {entryDetails(translate, entry, category, day)}
         </Text>
       </View>
-      {entry.notSent &&
-        badge(translate('finance.notSent'), colors.pending, colors.pendingBg)}
+      {entry.refused
+        ? badge(translate('finance.notSaved'), colors.error, colors.errorBg)
+        : entry.notSent &&
+          badge(translate('finance.notSent'), colors.pending, colors.pendingBg)}
       {entry.statementLine &&
         badge(translate('finance.matched'), colors.success, colors.successBg)}
       <Text

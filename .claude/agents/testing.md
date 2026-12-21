@@ -64,7 +64,7 @@ the language (`src/shared/i18n/`: both dictionaries hold the same keys, `format.
 each language, `languageSlice`), Finance's rules (`finance/utils/`), its example data
 (`mocks.spec.js` pins the canvas's numbers), its fake API (`financeApi.fake.spec.js`: every route,
 its errors and modes, and the same functions as the real client), `financeSlice` (over the fake,
-`delayMs: 0`, `jest.mock('../services/api', …)`) and its component and screen specs,
+`delayMs: 0`, `jest.mock('../services/api', …)`; the outbox through `setMode`) and its component and screen specs,
 `localNotificationsService.android.js` over a mocked expo-notifications, and component specs
 (`CandleReminder`, `NotificationsPrompt`, `ReminderRow`, `RemindersSheet`, `CustomReminderSheet`,
 `ReminderScheduleManager`, each under a Redux `<Provider>`; `TabPager`'s page geometry, Reanimated

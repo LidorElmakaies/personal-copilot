@@ -30,7 +30,8 @@ loaded months worked out by `selectDayReminders` (`customRemindersSlice`, over `
 `reminders/utils/schedulePlan.js`, scheduled via `shared/device/localNotificationsService.android.js`; re-run ~daily in the
 background by the `reminder-notifications` task, `shared/device/backgroundTaskService.android.js`,
 defined in `src/store/backgroundTasks.js`) + a Finance tab and the screens it opens (the tab's month, entries, totals and categories from
-`financeSlice` over the fake API, `finance/services/`; the other screens still on example data from
+`financeSlice` over the fake API, `finance/services/`; entry changes the PC didn't get wait in its persisted outbox,
+sent by the app-wide `OutboxSender`; the other screens still on example data from
 `finance/mocks/` — `docs/plans/finance/plan.md`) + a
 Settings tab (language, theme) + an auth-gated,
 hidden Account tab (notifications, email/password, profile, logout, delete account — one card
@@ -129,7 +130,7 @@ feature's `components/` (listed under `composite/` below with its feature):
   `onMonthlyCheck`, `onSettings`), `FinanceEmpty` (from `GlowCard` — a month with no entries), `FinanceStatus` (from `GlowCard`, `GradientButton` —
   what screen 1 shows while the month has nothing to show: loading, or the PC out of reach / an error with Retry;
   `state` `'loading' | 'failed'`, `unreachable`, `onRetry`), `EntryRow` (one
-  entry: what for, "category · paid with · N photos" — led by `day` when set — the "not sent"/"matched"
+  entry: what for, "category · paid with · N photos" — led by `day` when set — the "not sent" (orange) / "not saved" (red, `entry.refused`) / "matched"
   badges, the amount; `entry`, `category` (name), `day`, `onPress`), `EntryList` (from `GlowCard`, `EntryRow` —
   in `sort`'s order: by day under day headings, by amount one flat list with the day on each row;
   `entries`, `categories`, `today`, `sort`, `onPressEntry`), `CategoryBar` (one category in
@@ -143,7 +144,10 @@ feature's `components/` (listed under `composite/` below with its feature):
   `month`, `toAnswer`, `issuer`, `cardLast4`, `reported`, `onPress`; colors `pending`/`pendingBg`/
   `pendingBorder`), `ConnectionNotice` (from `Alert`, warning — "Can't reach your PC — you can still
   add" while `reachable` is false, else "N entries waiting for your PC" while `waiting` > 0, else
-  nothing), `QuickAddSheet` (from `BottomSheet` with `dragFromHandle` — screen 2, the + opens it; its "New entry"
+  nothing; above it, while `refused` > 0, a red pressable "N entries your PC didn't take — open it to fix" → `onOpenRefused`),
+  `RefusedNotice` (the entry's red box when the PC refused it, artboard 37: "Your PC didn't take this entry", why —
+  `reason` `{ key, params }` from `utils/refusal.js` — and **Edit it** (`onEdit`) / **Try again** (`onRetry`, a spinner
+  while `retrying`)), `QuickAddSheet` (from `BottomSheet` with `dragFromHandle` — screen 2, the + opens it; its "New entry"
   title with `DateField` beside it (its `DayPicker` opens on top of the body), `DirectionPicker`, `AmountInput`, "What was it for?" (`InputField`, `typedDescription`), `CategoryChips`,
   `PaidWithPicker` (Card to start), `CardChips` (only for Card: your cards, the last used picked to start, or "+ Another card" through `onAddCard` — no digits typed for a new entry), `PhotosField` and Save (`GradientButton`, under the scrolling body; calls `onSave(fields, photos)` — a new entry's fields carry the opening's `clientId` (`entry.js`'s `newClientId`); a returned promise is waited on (Save's spinner, a second tap ignored), then it closes, or on a rejection stays open with "Can't reach your PC — not saved yet" / "Couldn't save it" — or shows
   `finance/utils/entry.js`'s `entryProblem` in an `Alert` over it — the server's rules: an amount, a category, a card's 4 digits, no day after `today`; money received has no card, `RECEIVED_WITH`);
@@ -152,7 +156,8 @@ feature's `components/` (listed under `composite/` below with its feature):
   `PhotosField` (from `PhotoStrip`, `PhotoViewer`, `PillButton` — the add tile asks "Camera / Gallery" under the strip;
   `photos`, `onChange(photos)`, `pickPhotos(source)`, `onAsk`; `large`: screen 3's big photos and "+ Add photos"),
   `EntryDetails` (from `BackButton`, `GlowCard`, `PhotosField`, `ConfirmModal` — screen 3; `entry`, `category` (name), `today`,
-  `statementMonth`, `photos`, `onChangePhotos`, `pickPhotos`, `onEdit`, `onDelete`, `onBack`; Delete asks, then "Are you
+  `statementMonth`, `photos`, `onChangePhotos`, `pickPhotos`, `onEdit`, `onDelete`, `onBack`, and for a refused entry
+  `refusedReason`, `onRetry`, `retrying` (its `RefusedNotice` under the amount); Delete asks, then "Are you
   sure?" → "Yes, delete" (artboards 30–33), the X or a tap outside closing it; `onDelete()` may return a promise: the card
   waits on it and on a rejection (`{ unreachable }`) stays with "Can't reach your PC — not deleted" / "Couldn't delete
   it"; `EntryScreen` is the root Stack's
@@ -330,7 +335,8 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
   `clientId` sent twice → one entry, an edit to what a charge is matched by unmatches it, a statement
   read through `READING_STEPS`' timing). `createFakeFinanceApi({ mode, delayMs, today, now })` makes one
   (specs: `delayMs: 0`, `setMode`); the default export runs in the dev server's
-  `EXPO_PUBLIC_FAKE_API` mode (`shared/config/fakeApi.js`: `normal`, `slow`, `offline`, `fails` —
+  `EXPO_PUBLIC_FAKE_API` mode (`shared/config/fakeApi.js`: `normal`, `slow`, `offline`, `saves-offline` (reads
+  answer, every change unreachable — the outbox), `fails` —
   `docs/frontend/environment.md`); the app has no switch. `financeApi.fake.spec.js` checks it has every
   function the real one has.
 - `services/api.js` — what the thunks import: the fake for every area now; Phase B moves one area at
@@ -341,10 +347,22 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
   refresh })` (entries and summary together; one at a time per month), `loadFinance` (opening, Retry),
   `refreshFinance` (pull to refresh), `showMonth(month)` (‹ ›; what's there stays on screen while it
   reloads), `createEntry(fields)` (Quick add's Save: the entry joins its month at once, then that month is
-  asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet), `updateEntry({ id, changes })` (`EntryScreen`'s Edit: replaced at once — moved if its day left the month — then both months and your cards asked again), `deleteEntry(id)` (gone from its month at once, then the month asked again); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
+  asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet), `updateEntry({ id, changes })` (`EntryScreen`'s Edit: replaced at once — moved if its day left the month — then both months and your cards asked again), `deleteEntry(id)` (gone from its month at once, then the month asked again) — each of the three, when the PC doesn't answer, puts the change in the outbox and is fulfilled with `meta.queued` (an entry already waiting there changes only through it, so its changes keep their order); `sendOutbox` (the outbox oldest first, one send at a time; stops at an unreachable PC or a 5xx; a 404 of an edit or delete is done; another 4xx marks it `rejected`, not sent again until it's edited, deleted or retried; then the months that changed and your cards asked again); `retryEntry(id)` (Try again: the refused item cleared and the outbox sent); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
   filter sheet and quick add at once; `CategoriesScreen` still edits example data until settings move, L7.1). Selectors:
-  `selectShownMonth`, `selectMonthData`, `selectEntry(state, id)` (from whichever loaded month has it), `selectCategories`, `selectCards` (`[{ last4, issuer }]`), `selectShownTotals` (`SpentCard`'s bars, from
-  `utils/spending.js`'s `summaryTotals`), `selectShownStatus` (`ready` / `loading` / `failed`). Not persisted.
+  `selectShownMonth`, `selectMonthData` (the outbox laid over the server's month — `utils/outbox.js`'s `overlayMonth`; its
+  summary counted from the entries by `monthSummary` only while something waiting changes it), `selectEntry(state, id)` (from the outbox, else whichever loaded month has it; a `local-<clientId>` id still finds it once sent), `selectCategories`, `selectCards` (`[{ last4, issuer }]`), `selectShownTotals` (`SpentCard`'s bars, from
+  `utils/spending.js`'s `summaryTotals`), `selectShownStatus` (`ready` / `loading` / `failed`), `selectReachable` (`ConnectionNotice`:
+  false once a change or send found the PC out of reach — the slice's `unreachable`, cleared by any answer — or the
+  shown month's last load did), `selectWaitingCount` (outbox items not refused), `selectRefusedCount` (refused, not deletes), `selectFirstRefusedId`
+  (what the red notice opens); a refused entry is shown with `refused: { message, status }` (`shownEntry`). Only `outbox` is persisted.
+- `utils/outbox.js` — the outbox's rules, pure: one item per entry (`create` — the new entry shown as `local-<clientId>`,
+  `notSent` — `update`, `delete`); an edit of an unsent entry goes into its create, a delete drops it; `rev` grows with
+  each change, so an item changed while it was being sent goes again (`afterSent`: a create edited meanwhile becomes an
+  update of the server's entry, one deleted meanwhile its delete); `retryItem`; `overlayEntries` / `overlayMonth`.
+- `utils/refusal.js` — `refusalReason(entry, cards, categories)`: why the PC refused, from the phone's own lists (a card
+  no longer yours, an archived category, else "couldn't save it"), never the server's message.
+- `components/OutboxSender.js` — app-wide, no UI (`app/_layout.js`, inside `PersistGate`): `sendOutbox` on start, back in
+  the foreground, and every minute while the app is in front.
   `FinanceScreen` and `EntryScreen` read it; their stories set it with `parameters: { state }`.
 
 ## Services layer — where all I/O lives
@@ -395,14 +413,15 @@ when a component genuinely needs something no thunk/selector combination can giv
   `language` (`code`: `'en' | 'he'`, English on a new install), `location` — `coords` only, `calendar` — `shabbat` only, `notifications` — `promptDismissed`
   only, `appUpdate` — `dismissedVersionCode` only,
   `reminders` — `candles` and `candleFirings`, `customReminders` — `items` only; neither reminder slice is reset
-  on `clearAuth`/`deleteAccount`). `finance` isn't persisted (the API keeps it). `profile` and `admin` aren't persisted, and are reset on
+  on `clearAuth`/`deleteAccount`), `finance` — `outbox` only (the rest the API keeps). `profile` and `admin` aren't persisted, and are reset on
   `clearAuth`/`deleteAccount` so one user's data never reaches the next.
 - Dormant, kept but not mounted in `app/_layout.js`: `AuthGate` (scheduled token renewal, the
   session-ended redirect to login; exported by `account`).
 - Provider order in `app/_layout.js` is load-bearing (`Provider` → `PersistGate` →
-  `ThemedStatusBar` → `Stack` → `ReminderScheduleManager` → `NotificationsPrompt` →
+  `ThemedStatusBar` → `Stack` → `ReminderScheduleManager` → `OutboxSender` → `NotificationsPrompt` →
   `AppUpdateManager`. `ReminderScheduleManager` must be inside `PersistGate` (it schedules from the
-  saved reminders) and after `Stack` (a tapped notification navigates); `NotificationsPrompt`
+  saved reminders) and after `Stack` (a tapped notification navigates); so must `OutboxSender` (it sends
+  the saved outbox); `NotificationsPrompt`
   follows them so it opens over any tab; `AppUpdateManager` is last
   so its `UpdateSheet` renders over any screen) — adding a provider means
   deciding where it sits deliberately, not appending it wherever's convenient.

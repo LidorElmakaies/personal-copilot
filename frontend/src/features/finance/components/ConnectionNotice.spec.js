@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import languageReducer, {
   setLanguage,
@@ -44,5 +44,27 @@ describe('ConnectionNotice', () => {
   it('shows nothing when reachable with nothing waiting', async () => {
     await renderIn('en', { reachable: true, waiting: 0 });
     expect(screen.toJSON()).toBeNull();
+  });
+
+  it('the entries the PC refused: their own notice, which opens one; with the waiting one too', async () => {
+    const onOpenRefused = jest.fn();
+    await renderIn('en', {
+      reachable: true,
+      waiting: 2,
+      refused: 1,
+      onOpenRefused,
+    });
+    expect(screen.getByText('2 entries waiting for your PC')).toBeTruthy();
+    await fireEvent.press(
+      screen.getByText("1 entry your PC didn't take — open it to fix"),
+    );
+    expect(onOpenRefused).toHaveBeenCalled();
+  });
+
+  it('refused only, in Hebrew, two of them', async () => {
+    await renderIn('he', { reachable: true, waiting: 0, refused: 2 });
+    expect(
+      screen.getByText('המחשב לא קיבל 2 רשומות — אפשר לפתוח ולתקן'),
+    ).toBeTruthy();
   });
 });

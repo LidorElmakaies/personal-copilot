@@ -164,4 +164,52 @@ describe('EntryDetails', () => {
       await waitFor(() => expect(screen.queryByText(says)).toBeNull());
     },
   );
+
+  it('refused by the PC: "not saved", why, and Edit it and Try again (artboard 37)', async () => {
+    const onEdit = jest.fn();
+    const onRetry = jest.fn();
+    await renderDetails({
+      entry: {
+        ...groceries,
+        cardLast4: '5520',
+        notSent: true,
+        refused: { status: 400 },
+      },
+      refusedReason: {
+        key: 'finance.refusedCard',
+        params: { last4: '5520' },
+      },
+      onEdit,
+      onRetry,
+    });
+    expect(screen.getByText('not saved')).toBeTruthy();
+    expect(screen.queryByText('not sent')).toBeNull();
+    expect(screen.getByText("Your PC didn't take this entry")).toBeTruthy();
+    expect(
+      screen.getByText(/Card ••5520 isn't one of your cards/),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByText('Edit it'));
+    expect(onEdit).toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(onRetry).toHaveBeenCalled();
+  });
+
+  it('Try again on its way: a spinner, a second tap ignored', async () => {
+    const onRetry = jest.fn();
+    await renderDetails({
+      entry: { ...groceries, notSent: true, refused: { status: 400 } },
+      refusedReason: { key: 'finance.refusedOther', params: {} },
+      onRetry,
+      retrying: true,
+    });
+    expect(screen.queryByText('Try again')).toBeNull();
+    await fireEvent.press(screen.getByTestId('refused-retry'));
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('only waiting: "not sent", no red box', async () => {
+    await renderDetails({ entry: { ...groceries, notSent: true } });
+    expect(screen.getByText('not sent')).toBeTruthy();
+    expect(screen.queryByText("Your PC didn't take this entry")).toBeNull();
+  });
 });

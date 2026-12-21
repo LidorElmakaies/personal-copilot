@@ -1,5 +1,6 @@
 import { RequireAuthNotice } from '../../account';
 import { CATEGORIES, OCTOBER_ENTRIES, STATEMENT_CARDS } from '../mocks';
+import { markRejected, queueCreate } from '../utils/outbox';
 import { monthSummary } from '../utils/spending';
 import FinanceScreen from './FinanceScreen';
 
@@ -8,8 +9,8 @@ export default {
   parameters: { layout: 'fullscreen', language: 'en' },
 };
 
-// The finance slice as the fake API leaves it after loading October (`month` and `categories` part
-// may be changed), with your cards; a story in it is read-only.
+// The finance slice as the fake API leaves it after loading October (`month`, `categories` and the outbox
+// part may be changed), with your cards; a story in it is read-only.
 const october = (part = {}) => ({
   entries: OCTOBER_ENTRIES.map(({ notSent, ...e }) => e),
   summary: monthSummary('2026-10', OCTOBER_ENTRIES, CATEGORIES),
@@ -18,13 +19,31 @@ const october = (part = {}) => ({
   refreshing: false,
   ...part,
 });
-const finance = (month, categories = { items: CATEGORIES }) => ({
+const finance = (
+  month,
+  categories = { items: CATEGORIES },
+  outbox = { outbox: [], unreachable: false },
+) => ({
   finance: {
     month: '2026-10',
     categories: { status: 'succeeded', error: null, ...categories },
     months: month ? { '2026-10': month } : {},
     cards: { status: 'succeeded', error: null, items: CARDS },
+    sending: false,
+    ...outbox,
   },
+});
+// The canvas's "Dinner with Dana" not sent yet: out of the server's October, waiting in the outbox.
+const DANA = OCTOBER_ENTRIES.find((e) => e.notSent);
+const sentOctober = () =>
+  october({
+    entries: OCTOBER_ENTRIES.filter((e) => !e.notSent).map(
+      ({ notSent, ...e }) => e,
+    ),
+  });
+const danaWaits = (unreachable) => ({
+  outbox: queueCreate([], { ...DANA, clientId: 'dana' }),
+  unreachable,
 });
 const CARDS = STATEMENT_CARDS.map(({ last4, issuer }) => ({
   id: `card-${last4}`,
@@ -75,6 +94,53 @@ export const HebrewRefreshUnreachable = {
   parameters: {
     language: 'he',
     state: finance(october({ status: 'failed', error: offline })),
+  },
+};
+// A Save the PC didn't get: "not sent" on its row, and the notice says you can still add — or, the PC
+// answering again, counts what waits.
+export const SavedUnreachable = {
+  parameters: {
+    state: finance(sentOctober(), undefined, danaWaits(true)),
+  },
+};
+export const Waiting = {
+  parameters: {
+    state: finance(sentOctober(), undefined, danaWaits(false)),
+  },
+};
+export const HebrewWaiting = {
+  parameters: {
+    language: 'he',
+    state: finance(sentOctober(), undefined, danaWaits(false)),
+  },
+};
+// The PC refused a Save (artboard 36): Coffee by a card no longer yours — "not saved", and its own notice.
+const coffeeRefused = () => {
+  const outbox = queueCreate([], {
+    clientId: 'coffee',
+    occurredOn: '2026-10-27',
+    amountAgorot: 2500,
+    direction: 'expense',
+    categoryId: DANA.categoryId,
+    paidWith: 'card',
+    cardLast4: '3388',
+    description: 'Coffee',
+  });
+  return {
+    outbox: markRejected(outbox, outbox[0], {
+      message: 'cardLast4 is not one of your cards',
+      status: 400,
+    }),
+    unreachable: false,
+  };
+};
+export const Refused = {
+  parameters: { state: finance(sentOctober(), undefined, coffeeRefused()) },
+};
+export const HebrewRefused = {
+  parameters: {
+    language: 'he',
+    state: finance(sentOctober(), undefined, coffeeRefused()),
   },
 };
 export const HebrewUnreachable = {

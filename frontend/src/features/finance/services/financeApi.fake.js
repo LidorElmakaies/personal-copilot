@@ -24,8 +24,15 @@ import {
 // shapes, the same errors — an Error with `status`, or the TypeError of a PC that never answers —
 // over data kept in memory, seeded from mocks/ (October 2026, its statement waiting). A reload starts
 // it afresh. `mode` (EXPO_PUBLIC_FAKE_API): 'normal', 'slow' (3 s a call), 'offline' (every call
-// unreachable), 'fails' (every call a 500). `setMode` is for tests; the app has no switch.
-const DELAYS = { normal: 300, slow: 3000, offline: 1500, fails: 300 };
+// unreachable), 'saves-offline' (reads answer, every change unreachable — the outbox), 'fails' (every
+// call a 500). `setMode` is for tests; the app has no switch.
+const DELAYS = {
+  normal: 300,
+  slow: 3000,
+  offline: 1500,
+  'saves-offline': 300,
+  fails: 300,
+};
 const MATCHED_BY = [
   'amountAgorot',
   'direction',
@@ -106,14 +113,19 @@ export function createFakeFinanceApi({
   }
 
   // ---- each call ----
-  const respond = async (answer) => {
-    const ms = delayMs ?? DELAYS[mode];
+  const respond = async (answer, change = false) => {
+    const ms =
+      delayMs ?? (change && mode === 'saves-offline' ? 1500 : DELAYS[mode]);
     if (ms) await new Promise((resolve) => setTimeout(resolve, ms));
-    if (mode === 'offline') throw new TypeError('Network request failed');
+    if (mode === 'offline' || (change && mode === 'saves-offline')) {
+      throw new TypeError('Network request failed');
+    }
     if (mode === 'fails') throw httpError(500, 'Internal server error');
     const result = answer();
     return result === undefined ? undefined : copy(result);
   };
+  // A call that changes anything (POST, PATCH, DELETE).
+  const change = (answer) => respond(answer, true);
 
   const live = (id) => {
     const entry = entries.find((e) => e.id === id && !e.deletedAt);
@@ -251,7 +263,7 @@ export function createFakeFinanceApi({
       ),
 
     createEntry: (token, fields) =>
-      respond(() => {
+      change(() => {
         if (!fields.clientId) throw httpError(400, 'clientId is required');
         const sent = entries.find((e) => e.clientId === fields.clientId);
         if (sent) return shown(sent);
@@ -260,7 +272,7 @@ export function createFakeFinanceApi({
       }),
 
     updateEntry: (token, id, changes) =>
-      respond(() => {
+      change(() => {
         const entry = live(id);
         const { clientId, id: _, ...allowed } = changes;
         const edited = { ...entry, ...allowed };
@@ -280,7 +292,7 @@ export function createFakeFinanceApi({
       }),
 
     deleteEntry: (token, id) =>
-      respond(() => {
+      change(() => {
         const entry = live(id);
         unmatch(entry);
         entry.deletedAt = stamp();
@@ -288,7 +300,7 @@ export function createFakeFinanceApi({
 
     // ---- photos ----
     uploadAttachment: (token, entryId, photo) =>
-      respond(() => {
+      change(() => {
         const entry = live(entryId);
         const id = newId('attachment');
         photos.set(id, { uri: photo.uri });
@@ -303,7 +315,7 @@ export function createFakeFinanceApi({
     },
 
     deleteAttachment: (token, id) =>
-      respond(() => {
+      change(() => {
         const entry = entries.find((e) => e.attachmentIds.includes(id));
         if (!entry) throw httpError(404, 'Attachment not found');
         entry.attachmentIds = entry.attachmentIds.filter((a) => a !== id);
@@ -325,7 +337,7 @@ export function createFakeFinanceApi({
       }),
 
     createCard: (token, { cardLast4 } = {}) =>
-      respond(() => {
+      change(() => {
         if (!/^\d{4}$/.test(cardLast4 ?? '')) {
           throw httpError(400, 'cardLast4 is 4 digits');
         }
@@ -344,7 +356,7 @@ export function createFakeFinanceApi({
       }),
 
     updateCard: (token, id, { billingDay } = {}) =>
-      respond(() => {
+      change(() => {
         const card = cardOf(id);
         if (
           !Number.isInteger(billingDay) ||
@@ -358,7 +370,7 @@ export function createFakeFinanceApi({
       }),
 
     deleteCard: (token, id) =>
-      respond(() => {
+      change(() => {
         cards.splice(cards.indexOf(cardOf(id)), 1);
       }),
 
@@ -367,7 +379,7 @@ export function createFakeFinanceApi({
       respond(() => [...categories].sort((a, b) => a.sortOrder - b.sortOrder)),
 
     createCategory: (token, { name = '', icon }) =>
-      respond(() => {
+      change(() => {
         const problem = categoryProblem(name, icon, categories);
         if (problem) throw problem;
         const category = {
@@ -383,7 +395,7 @@ export function createFakeFinanceApi({
       }),
 
     updateCategory: (token, id, { name, icon, archived }) =>
-      respond(() => {
+      change(() => {
         const category = categories.find((c) => c.id === id);
         if (!category) throw httpError(404, 'Category not found');
         const others = categories.filter((c) => c.id !== id);
@@ -406,7 +418,7 @@ export function createFakeFinanceApi({
     // ---- the monthly check ----
     // Either kind is read as the example October statement's charges, afresh.
     uploadStatement: (token, statement) =>
-      respond(() => {
+      change(() => {
         if (!/^\d{4}$/.test(statement.cardLast4 ?? '')) {
           throw httpError(400, 'cardLast4 is 4 digits');
         }
@@ -456,7 +468,7 @@ export function createFakeFinanceApi({
     getStatement: (token, id) => respond(() => withCounts(statementOf(id))),
 
     retryStatement: (token, id) =>
-      respond(() => {
+      change(() => {
         const statement = statementOf(id);
         if (statement.error?.code !== 'llm_unreachable') {
           throw httpError(
@@ -493,7 +505,7 @@ export function createFakeFinanceApi({
       }),
 
     answerLine: (token, lineId, { clientId, description, categoryId }) =>
-      respond(() => {
+      change(() => {
         const sent = entries.find((e) => clientId && e.clientId === clientId);
         if (sent) {
           return {
@@ -530,7 +542,7 @@ export function createFakeFinanceApi({
       }),
 
     confirmLine: (token, lineId, entryId) =>
-      respond(() => {
+      change(() => {
         const line = lineToAnswer(lineId);
         const entry = live(entryId);
         const statement = statementOf(line.statementId);

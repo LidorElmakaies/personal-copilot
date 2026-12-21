@@ -7,10 +7,13 @@ import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { dayLabel, formatShekels, paidWithLabel } from '../utils/format';
 import PhotosField from './PhotosField';
+import RefusedNotice from './RefusedNotice';
 
 // Screen 3, one entry; its statement line only for a card entry or a matched one. Delete asks, then
 // "Are you sure?" (artboards 30–33); `onDelete()` may return a promise: the card waits on it (nothing
-// closes it), and on a rejection (`{ unreachable }`) stays with why.
+// closes it), and on a rejection (`{ unreachable }`) stays with why. Refused by the PC (`entry.refused`,
+// artboard 37): "not saved", and `RefusedNotice` with `refusedReason`, Edit it (`onEdit`) and Try again
+// (`onRetry`, `retrying`).
 export default function EntryDetails({
   entry,
   category,
@@ -22,6 +25,9 @@ export default function EntryDetails({
   onEdit,
   onDelete,
   onBack,
+  refusedReason,
+  onRetry,
+  retrying,
 }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();
@@ -76,12 +82,26 @@ export default function EntryDetails({
           {received && '+'}
           {formatShekels(entry.amountAgorot)}
         </Text>
-        {entry.notSent && (
-          <Badge color={colors.pending} bg={colors.pendingBg}>
-            {translate('finance.notSent')}
+        {entry.refused ? (
+          <Badge color={colors.error} bg={colors.errorBg}>
+            {translate('finance.notSaved')}
           </Badge>
+        ) : (
+          entry.notSent && (
+            <Badge color={colors.pending} bg={colors.pendingBg}>
+              {translate('finance.notSent')}
+            </Badge>
+          )
         )}
       </View>
+      {entry.refused && refusedReason && (
+        <RefusedNotice
+          reason={refusedReason}
+          onEdit={onEdit}
+          onRetry={onRetry}
+          retrying={retrying}
+        />
+      )}
       <GlowCard>
         <View style={styles.lines}>
           <Line label={translate('finance.date')}>

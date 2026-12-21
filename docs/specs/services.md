@@ -281,7 +281,11 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   is `EXPO_PUBLIC_FAKE_API`, `docs/frontend/environment.md`), loaded on opening, on ‹ ›, by pulling
   down and by Retry; the add sheet picks one of your cards there (or "+ Another card" adds one) and its Save
   creates the entry there (kept by the fake until the app
-  reloads; its photos aren't sent yet); the other screens still show `finance/mocks/` and keep their
+  reloads; its photos aren't sent yet). A Save, Edit or Delete the PC doesn't answer waits in an outbox kept on
+  the phone (`financeSlice`'s `outbox`, persisted), shown at once as "not sent", and is sent on start, back in the
+  foreground and every minute (`OutboxSender`) — once: one send at a time, a new entry with its `clientId`; the tab's
+  notice says the PC is out of reach, or counts what still waits; a change the PC refused (a 4xx) is "not saved" in
+  red with its own notice, and its entry says why with Edit it and Try again; the other screens still show `finance/mocks/` and keep their
   edits in their own state — nothing is saved on the PC. The tab: ‹ month › (none after the current one), the statement's
   banner (on the month it covers, while it has charges to answer), "Loading…" or why the month
   can't load (the PC out of reach, an error) with Retry, the "can't reach your PC" notice after a
