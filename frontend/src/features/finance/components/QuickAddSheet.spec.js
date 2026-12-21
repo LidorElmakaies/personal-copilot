@@ -271,6 +271,39 @@ describe('QuickAddSheet', () => {
     expect(shown()).toBe(2);
   });
 
+  it('adds what the real picker resolves, once it comes back', async () => {
+    let resolve;
+    const pickPhotos = jest.fn(() => new Promise((r) => (resolve = r)));
+    await renderSheet({ pickPhotos });
+    const shown = () => screen.queryAllByRole('imagebutton').length;
+    await fireEvent.press(screen.getByTestId('photos-add'));
+    // The press waits on the picker: resolved before it's awaited.
+    const pressed = fireEvent.press(screen.getByText('Gallery'));
+    expect(pickPhotos).toHaveBeenCalledWith('gallery');
+    expect(shown()).toBe(0);
+    resolve([
+      { id: 'p1', source: { uri: 'file:///a.jpg' } },
+      { id: 'p2', source: { uri: 'file:///b.jpg' } },
+    ]);
+    await pressed;
+    expect(shown()).toBe(2);
+  });
+
+  it('adds nothing when the picker is cancelled or the camera refused', async () => {
+    const pickPhotos = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce({ denied: true });
+    await renderSheet({ pickPhotos });
+    const shown = () => screen.queryAllByRole('imagebutton').length;
+    await fireEvent.press(screen.getByTestId('photos-add'));
+    await act(async () => fireEvent.press(screen.getByText('Gallery')));
+    await fireEvent.press(screen.getByTestId('photos-add'));
+    await act(async () => fireEvent.press(screen.getByText('Camera')));
+    expect(pickPhotos).toHaveBeenCalledTimes(2);
+    expect(shown()).toBe(0);
+  });
+
   it('pressing the add tile again closes the question', async () => {
     await renderSheet();
     await fireEvent.press(screen.getByTestId('photos-add'));

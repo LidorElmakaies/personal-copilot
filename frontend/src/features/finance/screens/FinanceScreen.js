@@ -21,18 +21,13 @@ import NoMatch from '../components/NoMatch';
 import QuickAddSheet from '../components/QuickAddSheet';
 import ReviewBanner from '../components/ReviewBanner';
 import SpentCard from '../components/SpentCard';
-import {
-  FINANCE_SETTINGS,
-  STATEMENT,
-  STATEMENT_LINES,
-  TODAY,
-  pickExamplePhotos,
-} from '../mocks';
+import { FINANCE_SETTINGS, STATEMENT, STATEMENT_LINES, TODAY } from '../mocks';
 import {
   addCard,
   createCategory,
   createEntry,
   loadFinance,
+  pickPhotos,
   refreshFinance,
   selectCards,
   selectCategories,
@@ -226,7 +221,7 @@ export default function FinanceScreen() {
         cards={cards}
         onAddCard={(last4) => dispatch(addCard(last4)).unwrap()}
         today={TODAY}
-        pickPhotos={pickExamplePhotos}
+        pickPhotos={(source) => dispatch(pickPhotos(source)).unwrap()}
         onSave={(fields) => dispatch(createEntry(fields)).unwrap()}
       />
       <FilterSheet

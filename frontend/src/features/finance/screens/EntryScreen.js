@@ -6,10 +6,11 @@ import BackButton from '../../../shared/components/base/buttons/BackButton';
 import AmbientBackground from '../../../shared/components/composite/AmbientBackground';
 import EntryDetails from '../components/EntryDetails';
 import QuickAddSheet from '../components/QuickAddSheet';
-import { photosOf, pickExamplePhotos, TODAY } from '../mocks';
+import { photosOf, TODAY } from '../mocks';
 import {
   addCard,
   deleteEntry,
+  pickPhotos,
   retryEntry,
   selectCards,
   selectCategories,
@@ -30,6 +31,7 @@ export default function EntryScreen({ id }) {
   const totals = useSelector(selectShownTotals);
   const cards = useSelector(selectCards);
   const sending = useSelector((s) => s.finance.sending);
+  const pick = (source) => dispatch(pickPhotos(source)).unwrap();
   const [editing, setEditing] = useState(false);
   const [photos, setPhotos] = useState(entry ? photosOf(entry) : []);
   // Deleted, it leaves the slice before the screen goes back: the last one shown stays meanwhile.
@@ -49,7 +51,7 @@ export default function EntryScreen({ id }) {
             statementMonth={Number(current.occurredOn.slice(5, 7))}
             photos={photos}
             onChangePhotos={setPhotos}
-            pickPhotos={pickExamplePhotos}
+            pickPhotos={pick}
             onEdit={() => setEditing(true)}
             onDelete={async () => {
               await dispatch(deleteEntry(id)).unwrap();
@@ -73,7 +75,7 @@ export default function EntryScreen({ id }) {
         cards={cards}
         onAddCard={(last4) => dispatch(addCard(last4)).unwrap()}
         today={TODAY}
-        pickPhotos={pickExamplePhotos}
+        pickPhotos={pick}
         entry={entry}
         entryPhotos={photos}
         onSave={async (fields, changedPhotos) => {

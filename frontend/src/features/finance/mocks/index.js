@@ -29,7 +29,8 @@ export const photosOf = (entry) =>
     id,
   }));
 
-// Stands in for the camera (one photo) and the gallery (two).
+// Stands in for the camera (one photo) and the gallery (two) in stories and specs; the app uses the
+// real pickers (financeSlice's pickPhotos).
 let picked = 0;
 export const pickExamplePhotos = (source) =>
   Array.from({ length: source === 'camera' ? 1 : 2 }, () => {

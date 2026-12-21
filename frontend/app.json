@@ -44,6 +44,7 @@
         }
       ],
       "expo-notifications",
+      ["expo-image-picker", { "microphonePermission": false }],
       "./plugins/withReleaseSigning",
       "./plugins/withFontScaleCap"
     ]

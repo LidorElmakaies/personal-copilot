@@ -4,10 +4,15 @@ import {
   createSlice,
   isFulfilled,
 } from '@reduxjs/toolkit';
+import {
+  CameraDeniedError,
+  pickPhotos as pickFromDevice,
+} from '../../../shared/device/photoPickerService';
 import { isUnreachable } from '../../../shared/http/apiError';
 import { TODAY } from '../mocks';
 import api from '../services/api';
 import { monthKey, monthOf } from '../utils/days';
+import { newClientId } from '../utils/entry';
 import {
   afterSent,
   clientIdOf,
@@ -35,6 +40,29 @@ const failure = (error) => ({
   message: error.message,
   unreachable: isUnreachable(error),
 });
+
+// Camera / Gallery under an entry's photos (`PhotosField`'s `pickPhotos`): resolves the picked photos as
+// `[{ id, source: { uri }, width, height }]` (`[]` when cancelled); rejects `{ denied: true }` when the
+// camera permission is refused. Nothing kept in the store — the sheet holds them until Save.
+export const pickPhotos = createAsyncThunk(
+  'finance/pickPhotos',
+  async (source, { rejectWithValue }) => {
+    try {
+      const picked = await pickFromDevice(source);
+      return picked.map(({ uri, width, height }) => ({
+        id: `photo-${newClientId()}`,
+        source: { uri },
+        width,
+        height,
+      }));
+    } catch (error) {
+      if (error instanceof CameraDeniedError) {
+        return rejectWithValue({ denied: true });
+      }
+      throw error;
+    }
+  },
+);
 
 export const fetchCategories = createAsyncThunk(
   'finance/fetchCategories',

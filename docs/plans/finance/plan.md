@@ -974,7 +974,16 @@ after adding the card back). Signed off the same day → L4.3. Frontend bumped t
 
 ## Stage L5: photos
 
-- [ ] **L5.1 Pickers** — camera and gallery (several at once) behind `src/shared/device/`.
+- [x] **L5.1 Pickers** — camera and gallery (several at once) behind `src/shared/device/`.
+  *Done 2026-12-21:* `shared/device/photoPickerService.js` over `expo-image-picker` (a native module: the APK and the
+  dev build need building again): the camera asks its permission first, the gallery is Android's photo picker (several,
+  in the order picked, no permission); full size, no EXIF asked for (L5.2 shrinks). `app.json`: its plugin with the
+  microphone blocked; the old storage permissions stay blocked. financeSlice's `pickPhotos(source)` thunk (nothing
+  stored) gives each its id; the tab, the entry screen and the statement's answer sheet use it — stories and specs keep
+  `pickExamplePhotos`. `PhotosField` waits on a promise; cancelled or the camera refused, nothing is added. 761 tests.
+  Open: a refused camera shows nothing — asked 2026-12-21 for a notice: artboards 34–35 (under Camera / Gallery, as
+  Home's candle reminder: "No access to the camera — allow it in Android's settings to take photos. Gallery still
+  works." and Open settings), waiting for sign-off. Installed on the phone as 0.7.0-test.5, not yet tried there.
 - [ ] **L5.2 Shrinking** — ~1600 px JPEG, EXIF (incl. GPS) removed, before anything else.
 - [ ] **L5.3 Queue** — photos ride the outbox after their entry; a progress ring per photo.
 

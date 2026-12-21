@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useDispatch } from 'react-redux';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -21,11 +22,11 @@ import {
   CATEGORIES,
   FINANCE_SETTINGS,
   OCTOBER_ENTRIES,
-  pickExamplePhotos,
   STATEMENT,
   STATEMENT_LINES,
   TODAY,
 } from '../mocks';
+import { pickPhotos } from '../store/financeSlice';
 import { categoriesBySpending, categoryTotals } from '../utils/spending';
 import {
   answerLine,
@@ -54,6 +55,7 @@ export default function StatementReviewScreen({
 }) {
   const { colors } = useAppTheme();
   const translate = useTranslate();
+  const dispatch = useDispatch();
   const plain = usePlainInHebrew();
   const [lines, setLines] = useState(initialLines);
   const { month, reported, toAnswer } = statementSummary(lines);
@@ -193,7 +195,7 @@ export default function StatementReviewScreen({
         categories={ordered}
         cards={STATEMENT_CARDS}
         today={TODAY}
-        pickPhotos={pickExamplePhotos}
+        pickPhotos={(source) => dispatch(pickPhotos(source)).unwrap()}
         onSkip={next}
         onSave={() => {
           setLines(answerLine(lines, charge.line.id));

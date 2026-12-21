@@ -154,7 +154,7 @@ feature's `components/` (listed under `composite/` below with its feature):
   its body scrolling under the keyboard and past 60% of the screen, empty each time it opens; only a tap on an empty
   spot or Back closes the keyboard; one category, required; a card must be one of `cards` (or the edited entry's own); `visible`, `onClose`, `categories`, `cards` (`[{ last4, issuer }]`), `onAddCard(last4)`, `today`, `pickPhotos`; `entry`/`entryPhotos` to edit one: filled in through `entry.js`'s `entryDraft`, saved through `entryFields`; the server removes the match when what it was matched by changes (README §4); `charge` `{ line, cardLast4, n, total }` and `onSkip` answer a statement's charge, from `statement.js`'s `chargeEntry`: `ChargeSummary`, what for (required here), category, photos, Save · next),
   `PhotosField` (from `PhotoStrip`, `PhotoViewer`, `PillButton` — the add tile asks "Camera / Gallery" under the strip;
-  `photos`, `onChange(photos)`, `pickPhotos(source)`, `onAsk`; `large`: screen 3's big photos and "+ Add photos"),
+  `photos`, `onChange(photos)`, `pickPhotos(source)` (returns the picked photos, or a promise of them — the screens pass financeSlice's `pickPhotos` thunk, `.unwrap()`ed; cancelled or refused, nothing is added), `onAsk`; `large`: screen 3's big photos and "+ Add photos"),
   `EntryDetails` (from `BackButton`, `GlowCard`, `PhotosField`, `ConfirmModal` — screen 3; `entry`, `category` (name), `today`,
   `statementMonth`, `photos`, `onChangePhotos`, `pickPhotos`, `onEdit`, `onDelete`, `onBack`, and for a refused entry
   `refusedReason`, `onRetry`, `retrying` (its `RefusedNotice` under the amount); Delete asks, then "Are you
@@ -318,7 +318,7 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 `OCTOBER_ENTRIES` (each with its `statementLine`; the fake API's seed), `TODAY` (`2026-10-27`, the canvas's
 "today" — still the tab's until B2), `STATEMENT` and its 42 `STATEMENT_LINES`, `STATEMENT_ERRORS`,
 `READING_STEPS` (the reading's example timing), `PASTE_SAMPLE`, `EXAMPLE_STATEMENT_FILE`, `FINANCE_SETTINGS`,
-`CARDS`/`STATEMENT_CARDS`, `photosOf(entry)` and `pickExamplePhotos(source)` (stand-ins for the camera and gallery).
+`CARDS`/`STATEMENT_CARDS`, `photosOf(entry)` and `pickExamplePhotos(source)` (stand-ins for the camera and gallery in stories and specs).
 `mocks.spec.js` pins every number the canvas shows; change the canvas and the spec together.
 
 ### The finance API, its fake and the slice (Phase L)
@@ -347,7 +347,7 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
   refresh })` (entries and summary together; one at a time per month), `loadFinance` (opening, Retry),
   `refreshFinance` (pull to refresh), `showMonth(month)` (‹ ›; what's there stays on screen while it
   reloads), `createEntry(fields)` (Quick add's Save: the entry joins its month at once, then that month is
-  asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet), `updateEntry({ id, changes })` (`EntryScreen`'s Edit: replaced at once — moved if its day left the month — then both months and your cards asked again), `deleteEntry(id)` (gone from its month at once, then the month asked again) — each of the three, when the PC doesn't answer, puts the change in the outbox and is fulfilled with `meta.queued` (an entry already waiting there changes only through it, so its changes keep their order); `sendOutbox` (the outbox oldest first, one send at a time; stops at an unreachable PC or a 5xx; a 404 of an edit or delete is done; another 4xx marks it `rejected`, not sent again until it's edited, deleted or retried; then the months that changed and your cards asked again); `retryEntry(id)` (Try again: the refused item cleared and the outbox sent); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
+  asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet), `updateEntry({ id, changes })` (`EntryScreen`'s Edit: replaced at once — moved if its day left the month — then both months and your cards asked again), `deleteEntry(id)` (gone from its month at once, then the month asked again) — each of the three, when the PC doesn't answer, puts the change in the outbox and is fulfilled with `meta.queued` (an entry already waiting there changes only through it, so its changes keep their order); `sendOutbox` (the outbox oldest first, one send at a time; stops at an unreachable PC or a 5xx; a 404 of an edit or delete is done; another 4xx marks it `rejected`, not sent again until it's edited, deleted or retried; then the months that changed and your cards asked again); `retryEntry(id)` (Try again: the refused item cleared and the outbox sent); `pickPhotos(source)` (Camera / Gallery: `shared/device/photoPickerService.js` over `expo-image-picker` — the camera asks its permission first, the gallery is Android's photo picker, several at once, no permission; resolves `[{ id, source: { uri }, width, height }]`, `[]` when cancelled, rejects `{ denied: true }` when the camera is refused; full size for now, nothing stored); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
   filter sheet and quick add at once; `CategoriesScreen` still edits example data until settings move, L7.1). Selectors:
   `selectShownMonth`, `selectMonthData` (the outbox laid over the server's month — `utils/outbox.js`'s `overlayMonth`; its
   summary counted from the entries by `monthSummary` only while something waiting changes it), `selectEntry(state, id)` (from the outbox, else whichever loaded month has it; a `local-<clientId>` id still finds it once sent), `selectCategories`, `selectCards` (`[{ last4, issuer }]`), `selectShownTotals` (`SpentCard`'s bars, from
@@ -368,8 +368,8 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 ## Services layer — where all I/O lives
 
 Every network call and every device API (location, scheduled local
-notifications and their permission, `AppState`, the file
-system and Android intents) lives in a plain module
+notifications and their permission, `AppState`, the camera and gallery
+(`photoPickerService`), the file system and Android intents) lives in a plain module
 in its feature's `services/`, or under `src/shared/` (`device/`, `http/`) when several
 features use it — never inline inside a thunk
 and never inside a component. Services

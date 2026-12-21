@@ -1,4 +1,8 @@
 import { configureStore } from '@reduxjs/toolkit';
+import {
+  CameraDeniedError,
+  pickPhotos as pickFromDevice,
+} from '../../../shared/device/photoPickerService';
 import api from '../services/api';
 import financeReducer, {
   addCard,
@@ -7,6 +11,7 @@ import financeReducer, {
   deleteEntry,
   fetchMonth,
   loadFinance,
+  pickPhotos,
   refreshFinance,
   retryEntry,
   selectCards,
@@ -32,6 +37,11 @@ jest.mock('../services/api', () => {
   );
   return { __esModule: true, default: createFakeFinanceApi({ delayMs: 0 }) };
 });
+
+jest.mock('../../../shared/device/photoPickerService', () => ({
+  ...jest.requireActual('../../../shared/device/photoPickerService'),
+  pickPhotos: jest.fn(),
+}));
 
 // The month asked again after a create isn't awaited by it.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -612,6 +622,49 @@ describe('finance slice', () => {
       await store.dispatch(sendOutbox());
       expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
+    });
+  });
+
+  describe('pickPhotos', () => {
+    it('gives each picked photo its own id and an image source', async () => {
+      pickFromDevice.mockResolvedValue([
+        { uri: 'file:///a.jpg', width: 4000, height: 3000 },
+        { uri: 'file:///b.jpg', width: 3000, height: 4000 },
+      ]);
+      const store = makeStore();
+      const before = store.getState();
+      const photos = await store.dispatch(pickPhotos('gallery')).unwrap();
+      expect(pickFromDevice).toHaveBeenCalledWith('gallery');
+      expect(photos).toEqual([
+        {
+          id: expect.stringMatching(/^photo-/),
+          source: { uri: 'file:///a.jpg' },
+          width: 4000,
+          height: 3000,
+        },
+        {
+          id: expect.stringMatching(/^photo-/),
+          source: { uri: 'file:///b.jpg' },
+          width: 3000,
+          height: 4000,
+        },
+      ]);
+      expect(photos[0].id).not.toBe(photos[1].id);
+      expect(store.getState()).toEqual(before);
+    });
+
+    it('resolves nothing when cancelled', async () => {
+      pickFromDevice.mockResolvedValue([]);
+      await expect(
+        makeStore().dispatch(pickPhotos('camera')).unwrap(),
+      ).resolves.toEqual([]);
+    });
+
+    it('rejects { denied: true } when the camera is refused', async () => {
+      pickFromDevice.mockRejectedValue(new CameraDeniedError('denied'));
+      await expect(
+        makeStore().dispatch(pickPhotos('camera')).unwrap(),
+      ).rejects.toEqual({ denied: true });
     });
   });
 });

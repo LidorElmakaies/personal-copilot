@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import GradientButton from '../../../shared/components/base/buttons/GradientButton';
 import PillButton from '../../../shared/components/base/buttons/PillButton';
@@ -33,9 +33,19 @@ export default function PhotosField({
     setAsking(!asking);
   };
   const remove = (id) => onChange(photos.filter((p) => p.id !== id));
-  const pick = (source) => {
+  // The photos when the picker comes back, not when it opened.
+  const latest = useRef(photos);
+  latest.current = photos;
+  // `pickPhotos` may return a promise (the real pickers); cancelled, or the camera refused: nothing added.
+  const pick = async (source) => {
     setAsking(false);
-    onChange([...photos, ...pickPhotos(source)]);
+    let picked;
+    try {
+      picked = await pickPhotos(source);
+    } catch {
+      return;
+    }
+    if (picked.length > 0) onChange([...latest.current, ...picked]);
   };
 
   return (

@@ -127,7 +127,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   in the app — `finance/services/`, `EXPO_PUBLIC_FAKE_API` — the other screens on example data from
   `src/features/finance/mocks/`, nothing saved on the PC, no backend yet; entry changes the PC didn't get wait in
   a persisted outbox, sent by `OutboxSender` on start, in the foreground and every minute: the month's entries with search, filters and sort, "Spent this
-  month", the add/edit sheet with photos, an entry's details, the monthly check of a card statement —
+  month", the add/edit sheet with photos (the real camera and gallery, `shared/device/photoPickerService.js`), an entry's details, the monthly check of a card statement —
   upload or paste, reading, the review, answering its charges, the month closed — and its settings
   and categories) and Settings
   (language English/Hebrew — Hebrew mirrors the app right to left after a restart — and the theme,
