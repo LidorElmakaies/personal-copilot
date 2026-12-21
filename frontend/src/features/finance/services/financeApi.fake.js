@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import { FAKE_API_MODE } from '../../../shared/config/fakeApi';
 import { sanitizeName } from '../../../shared/utils/validation';
 import {
@@ -21,7 +22,7 @@ import {
 } from '../utils/statement';
 
 // financeApi.js's functions answered on the phone (the plan's Phase L): the same arguments, the same
-// shapes, the same errors — an Error with `status`, or the TypeError of a PC that never answers —
+// shapes, the same errors — an Error with `status`, or the TypeError of a server that never answers —
 // over data kept in memory, seeded from mocks/ (October 2026, its statement waiting). A reload starts
 // it afresh. `mode` (EXPO_PUBLIC_FAKE_API): 'normal', 'slow' (3 s a call), 'offline' (every call
 // unreachable), 'saves-offline' (reads answer, every change unreachable — the outbox), 'fails' (every
@@ -45,6 +46,19 @@ const TO_ANSWER = new Set(['unmatched', 'suggested']);
 const READING = new Set(['received', 'parsing', 'matching']);
 const STATUSES = new Set([...READING, 'needs_review', 'closed', 'failed']);
 const READING_MS = READING_STEPS.reduce((sum, s) => sum + s.ms, 0);
+
+// How long a photo takes to go up, ticked in tenths (onProgress).
+const UPLOAD_MS = { normal: 2000, slow: 6000, fails: 300 };
+
+// What the fake keeps of an uploaded photo: its bytes, as a server would (the phone deletes its own copy
+// once sent); the uri itself when it can't be read (specs).
+async function stored(uri) {
+  try {
+    return { uri: `data:image/jpeg;base64,${await new File(uri).base64()}` };
+  } catch {
+    return { uri };
+  }
+}
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const httpError = (status, message) =>
@@ -299,14 +313,24 @@ export function createFakeFinanceApi({
       }),
 
     // ---- photos ----
-    uploadAttachment: (token, entryId, photo) =>
-      change(() => {
+    // Goes up in tenths first (onProgress) — unless the server can't be reached at all.
+    uploadAttachment: async (token, entryId, photo, onProgress) => {
+      if (mode !== 'offline' && mode !== 'saves-offline') {
+        const ms = delayMs ?? UPLOAD_MS[mode];
+        for (let tenth = 1; tenth <= 10; tenth += 1) {
+          if (ms) await new Promise((resolve) => setTimeout(resolve, ms / 10));
+          onProgress?.(tenth / 10);
+        }
+      }
+      const image = await stored(photo.uri);
+      return change(() => {
         const entry = live(entryId);
         const id = newId('attachment');
-        photos.set(id, { uri: photo.uri });
+        photos.set(id, image);
         entry.attachmentIds.push(id);
         return { id };
-      }),
+      });
+    },
 
     // The example receipt or the picked file itself: what an <Image> loads, as the real one's.
     attachmentImage: async (token, id) => {

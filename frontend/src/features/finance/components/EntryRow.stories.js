@@ -68,3 +68,20 @@ export const Hebrew = {
     category: 'סופר',
   },
 };
+// Photos still to go (artboard 37): "3 pics · 1 wait · 1 fail".
+export const PhotosStillToGo = {
+  args: {
+    entry: { ...groceries, photoCounts: { total: 3, waiting: 1, failed: 1 } },
+  },
+};
+export const HebrewPhotosStillToGo = {
+  parameters: { language: 'he' },
+  args: {
+    entry: {
+      ...groceries,
+      description: 'קניות שבועיות',
+      photoCounts: { total: 3, waiting: 1, failed: 1 },
+    },
+    category: 'סופר',
+  },
+};

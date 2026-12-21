@@ -68,13 +68,13 @@ describe('ConfirmModal', () => {
       onClose: () => {},
       title: 'Are you sure?',
       confirmLabel: 'Yes, delete',
-      error: "Can't reach your PC — not deleted. Try again",
+      error: "Can't reach the server — not deleted. Try again",
     });
     for (const text of [
       'Are you sure?',
       'Delete it?',
       'Yes, delete',
-      "Can't reach your PC — not deleted. Try again",
+      "Can't reach the server — not deleted. Try again",
     ]) {
       expect(screen.getByText(text)).toBeTruthy();
     }

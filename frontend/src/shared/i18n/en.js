@@ -36,6 +36,9 @@ export default {
   'photos.counter': '\u200E{n} / {total}',
   'photos.zoom': '\u200E{zoom}×',
   'photos.confirmRemove': 'Delete this photo?',
+  'photos.waiting': 'Waiting for the server',
+  'photos.refused': "The server didn't take this photo",
+  'photos.retry': 'Try again',
 
   // Durations — format.js's duration().
   'duration.hour': '1h',
@@ -221,13 +224,13 @@ export default {
   'finance.yesterday': 'Yesterday',
   'finance.notSent': 'not sent',
   'finance.notSaved': 'not saved',
-  'finance.refusedTitle': "Your PC didn't take this entry",
+  'finance.refusedTitle': "The server didn't take this entry",
   'finance.refusedCard':
     "Card ••{last4} isn't one of your cards anymore. Change how it was paid — or add the card back and try again.",
   'finance.refusedCategory':
     'The category {name} is archived. Choose another — or restore it and try again.',
   'finance.refusedOther':
-    "Your PC couldn't save it. Edit it, try again, or delete it.",
+    "The server couldn't save it. Edit it, try again, or delete it.",
   'finance.refusedEdit': 'Edit it',
   'finance.refusedRetry': 'Try again',
   'finance.matched': 'matched',
@@ -253,7 +256,7 @@ export default {
   'finance.cardRequired': 'Choose a card',
   'finance.cardAddFailed': "Couldn't add the card. Try again",
   'finance.futureDay': "The day can't be in the future",
-  'finance.saveUnreachable': "Can't reach your PC — not saved yet. Try again",
+  'finance.saveUnreachable': "Can't reach the server — not saved yet. Try again",
   'finance.saveFailed': "Couldn't save it. Try again",
   'finance.anotherCard': '+ Another card',
   'finance.issuerCard': '{issuer} ••{last4}',
@@ -291,7 +294,7 @@ export default {
     'Download the month’s statement from MAX’s website as Excel and choose that file, or paste its text.',
   'statementError.llm': "Couldn't reach the LLM",
   'statementError.llmText':
-    '{tried} Is FreeToken running on the PC? Your statement is kept.',
+    '{tried} Is FreeToken running on the server? Your statement is kept.',
   'statementError.unknown': 'Something went wrong',
   'statementError.unknownText':
     'The statement couldn’t be read. Nothing in your entries changed — try again.',
@@ -326,7 +329,7 @@ export default {
   'finance.deleteSureMessage':
     '“⁨{title}⁩” will be deleted. This can’t be undone.',
   'finance.deleteYes': 'Yes, delete',
-  'finance.deleteUnreachable': "Can't reach your PC — not deleted. Try again",
+  'finance.deleteUnreachable': "Can't reach the server — not deleted. Try again",
   'finance.deleteFailed': "Couldn't delete it. Try again",
   'financeSettings.title': 'Finance settings',
   'financeSettings.billingDay': '\u200E{card} · billing day',
@@ -435,12 +438,12 @@ export default {
   'count.categories.one': '1 category',
   'count.categories.other': '{n} categories',
   'finance.filters': 'All filters',
-  'finance.unreachable': "Can't reach your PC — you can still add",
-  'count.waitingForPC.one': '1 entry waiting for your PC',
-  'count.waitingForPC.other': '{n} entries waiting for your PC',
-  'count.refusedByPC.one': "1 entry your PC didn't take — open it to fix",
-  'count.refusedByPC.other':
-    "{n} entries your PC didn't take — open them to fix",
+  'finance.unreachable': "Can't reach the server — you can still add",
+  'count.waitingForServer.one': '1 entry waiting for the server',
+  'count.waitingForServer.other': '{n} entries waiting for the server',
+  'count.refusedByServer.one': "1 entry the server didn't take — open it to fix",
+  'count.refusedByServer.other':
+    "{n} entries the server didn't take — open them to fix",
   'count.alreadyReported.one': '1 already reported',
   'count.alreadyReported.other': '{n} already reported',
   'count.linesRead.one': '1 line read',
@@ -451,8 +454,12 @@ export default {
   'count.moreCategories.other': '+ {n} more categories',
   // A left-to-right mark first: the line stays an English one when a category is typed in Hebrew.
   'finance.details': '\u200E{details}',
-  'count.photos.one': '1 photo',
-  'count.photos.other': '{n} photos',
+  'count.photos.one': '1 pic',
+  'count.photos.other': '{n} pics',
+  'count.photosWaiting.one': '1 wait',
+  'count.photosWaiting.other': '{n} wait',
+  'count.photosFailed.one': '1 fail',
+  'count.photosFailed.other': '{n} fail',
   'paidWith.card': 'Card ••{last4}',
   'paidWith.cardShort': '••{last4}',
   'paidWith.bit': 'Bit',

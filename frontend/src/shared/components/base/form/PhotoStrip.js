@@ -1,14 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRef } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useIsRTL, useTranslate } from '../../../i18n/translate';
 import { useAppTheme } from '../../../theme/useAppTheme';
+import ProgressRing from '../feedback/ProgressRing';
 
 // Photos as thumbnails in one sideways row, each whole in its tile; one loading or broken shows an icon.
+// A photo's `state` veils it: 'waiting' (a clock), 'sending' (a ring filling with its `progress`, 0..1)
+// or 'refused' (Try again — `onRetry(id)`); large tiles say it in words too (artboards 36–37).
 export default function PhotoStrip({
   photos,
   onAdd,
   onRemove,
+  onRetry,
   onPressPhoto,
   large,
 }) {
@@ -52,7 +63,7 @@ export default function PhotoStrip({
       }}
       onContentSizeChange={onContentSizeChange}
     >
-      {photos.map(({ id, source }, i) => (
+      {photos.map(({ id, source, state, progress }, i) => (
         <View key={id} style={[styles.cell, large && styles.largeCell]}>
           <Pressable
             onPress={() => onPressPhoto(i)}
@@ -72,7 +83,21 @@ export default function PhotoStrip({
               color={colors.textFaint}
               style={styles.placeholder}
             />
-            <Image source={source} resizeMode="contain" style={styles.image} />
+            {source && (
+              <Image
+                source={source}
+                resizeMode="contain"
+                style={styles.image}
+              />
+            )}
+            {state && (
+              <Veil
+                state={state}
+                progress={progress}
+                large={large}
+                onRetry={onRetry && (() => onRetry(id))}
+              />
+            )}
           </Pressable>
           {onRemove && (
             <Pressable
@@ -87,13 +112,18 @@ export default function PhotoStrip({
               <View
                 style={[
                   styles.badge,
+                  large && styles.largeBadge,
                   {
                     backgroundColor: colors.panel,
                     borderColor: colors.cardBorder,
                   },
                 ]}
               >
-                <Ionicons name="close" size={14} color={colors.text} />
+                <Ionicons
+                  name="close"
+                  size={large ? 16 : 14}
+                  color={colors.text}
+                />
               </View>
             </Pressable>
           )}
@@ -116,6 +146,59 @@ export default function PhotoStrip({
         </Pressable>
       )}
     </ScrollView>
+  );
+}
+
+function Veil({ state, progress, large, onRetry }) {
+  const { colors } = useAppTheme();
+  const translate = useTranslate();
+  const color = {
+    waiting: colors.veilPending,
+    sending: colors.viewerAccent,
+    refused: colors.veilError,
+  }[state];
+  const caption = {
+    waiting: translate('photos.waiting'),
+    sending: `${Math.round((progress || 0) * 100)}%`,
+    refused: translate('photos.refused'),
+  }[state];
+  return (
+    <View
+      style={[styles.veil, { backgroundColor: colors.veil }]}
+      accessibilityLabel={caption}
+    >
+      {state === 'sending' ? (
+        <ProgressRing
+          progress={progress}
+          size={large ? 52 : 34}
+          stroke={large ? 4 : 3}
+          color={color}
+          trackColor={colors.veilTrack}
+        />
+      ) : (
+        <Ionicons
+          name={state === 'waiting' ? 'time-outline' : 'alert-circle-outline'}
+          size={large ? 32 : 24}
+          color={color}
+        />
+      )}
+      {large && <Text style={[styles.caption, { color }]}>{caption}</Text>}
+      {large && state === 'refused' && onRetry && (
+        <Pressable
+          onPress={onRetry}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.retry,
+            { borderColor: color },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.retryLabel, { color }]}>
+            {translate('photos.retry')}
+          </Text>
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -157,5 +240,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  largeBadge: { width: 28, height: 28, borderRadius: 14, margin: 4 },
+  veil: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    padding: 12,
+  },
+  caption: {
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 16,
+    textAlign: 'center',
+  },
+  retry: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    justifyContent: 'center',
+  },
+  retryLabel: { fontSize: 13, fontWeight: '700' },
   pressed: { opacity: 0.6 },
 });

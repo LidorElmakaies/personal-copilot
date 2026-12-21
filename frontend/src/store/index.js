@@ -81,7 +81,7 @@ const appUpdatePersistConfig = {
 const financePersistConfig = {
   key: 'finance',
   storage: AsyncStorage,
-  whitelist: ['outbox'], // entry changes the PC didn't get yet; the rest the API keeps
+  whitelist: ['outbox', 'photoQueue'], // changes the server didn't get yet; the rest the API keeps
 };
 
 const authPersistConfig = {

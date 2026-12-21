@@ -84,12 +84,12 @@ describe('NewCategorySheet', () => {
     expect(screen.queryByText(/already a category/)).toBeNull();
   });
 
-  it('a save that didn’t reach the PC stays open and says so', async () => {
+  it('a save that didn’t reach the server stays open and says so', async () => {
     await renderSheet(jest.fn().mockRejectedValue({ unreachable: true }));
     await name('Pets');
     await act(add);
     expect(
-      screen.getByText("Can't reach your PC — not saved yet. Try again"),
+      screen.getByText("Can't reach the server — not saved yet. Try again"),
     ).toBeTruthy();
     expect(screen.getByTestId('new-category-name').props.value).toBe('Pets');
   });

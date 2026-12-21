@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import GradientButton from '../../../shared/components/base/buttons/GradientButton';
 import PillButton from '../../../shared/components/base/buttons/PillButton';
 import PhotoStrip from '../../../shared/components/base/form/PhotoStrip';
+import ConfirmModal from '../../../shared/components/composite/ConfirmModal';
 import PhotoViewer from '../../../shared/components/composite/PhotoViewer';
 import { usePlainInHebrew, useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
@@ -14,13 +15,14 @@ const SOURCES = [
   { source: 'gallery', icon: 'images-outline' },
 ];
 
-// An entry's photos: the add sheet's strip (screen 2), or `large` (screen 3), where removing is only in
-// the gallery.
+// An entry's photos: the add sheet's strip (screen 2), or `large` (screen 3), where the X asks first
+// ("Delete this photo?") — sent or not — and a photo the server refused has Try again (`onRetry(id)`).
 export default function PhotosField({
   photos,
   onChange,
   pickPhotos,
   onAsk,
+  onRetry,
   large,
 }) {
   const { colors } = useAppTheme();
@@ -38,6 +40,7 @@ export default function PhotosField({
     setBlocked(false);
   };
   const remove = (id) => onChange(photos.filter((p) => p.id !== id));
+  const [removing, setRemoving] = useState(null);
   // The photos when the picker comes back, not when it opened.
   const latest = useRef(photos);
   latest.current = photos;
@@ -67,7 +70,8 @@ export default function PhotosField({
         <PhotoStrip
           photos={photos}
           onAdd={large ? undefined : toggle}
-          onRemove={large ? undefined : remove}
+          onRemove={large ? setRemoving : remove}
+          onRetry={onRetry}
           onPressPhoto={setOpened}
           large={large}
         />
@@ -94,6 +98,15 @@ export default function PhotosField({
         </View>
       )}
       {blocked && <CameraBlockedNotice />}
+      <ConfirmModal
+        visible={removing !== null}
+        message={translate('photos.confirmRemove')}
+        onConfirm={() => {
+          remove(removing);
+          setRemoving(null);
+        }}
+        onCancel={() => setRemoving(null)}
+      />
       <PhotoViewer
         photos={photos}
         index={opened}

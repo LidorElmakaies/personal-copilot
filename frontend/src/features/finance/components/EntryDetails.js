@@ -11,7 +11,7 @@ import RefusedNotice from './RefusedNotice';
 
 // Screen 3, one entry; its statement line only for a card entry or a matched one. Delete asks, then
 // "Are you sure?" (artboards 30–33); `onDelete()` may return a promise: the card waits on it (nothing
-// closes it), and on a rejection (`{ unreachable }`) stays with why. Refused by the PC (`entry.refused`,
+// closes it), and on a rejection (`{ unreachable }`) stays with why. Refused by the server (`entry.refused`,
 // artboard 37): "not saved", and `RefusedNotice` with `refusedReason`, Edit it (`onEdit`) and Try again
 // (`onRetry`, `retrying`).
 export default function EntryDetails({
@@ -22,6 +22,7 @@ export default function EntryDetails({
   photos,
   onChangePhotos,
   pickPhotos,
+  onRetryPhoto,
   onEdit,
   onDelete,
   onBack,
@@ -138,6 +139,7 @@ export default function EntryDetails({
         photos={photos}
         onChange={onChangePhotos}
         pickPhotos={pickPhotos}
+        onRetry={onRetryPhoto}
       />
       <Pressable
         onPress={() => setAsking('ask')}

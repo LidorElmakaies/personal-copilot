@@ -155,6 +155,29 @@ describe('the fake finance API', () => {
       await api.deleteAttachment(null, id);
       expect((await failure(api.attachmentImage(null, id))).status).toBe(404);
     });
+
+    it('goes up in tenths first; out of reach, it never starts', async () => {
+      const entry = await api.createEntry(null, NEW);
+      const progress = [];
+      await api.uploadAttachment(
+        null,
+        entry.id,
+        { uri: 'file:///r.jpg', name: 'r.jpg' },
+        (p) => progress.push(p),
+      );
+      expect(progress).toEqual([
+        0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1,
+      ]);
+      api.setMode('saves-offline');
+      const later = [];
+      const error = await failure(
+        api.uploadAttachment(null, entry.id, { uri: 'file:///r.jpg' }, (p) =>
+          later.push(p),
+        ),
+      );
+      expect(error).toBeInstanceOf(TypeError);
+      expect(later).toEqual([]);
+    });
   });
 
   describe('cards', () => {
@@ -446,7 +469,7 @@ describe('the fake finance API', () => {
   });
 
   describe('modes', () => {
-    it('"offline": every call fails as an unreachable PC does (a TypeError)', async () => {
+    it('"offline": every call fails as an unreachable server does (a TypeError)', async () => {
       api.setMode('offline');
       const error = await failure(api.listEntries(null, OCTOBER));
       expect(error).toBeInstanceOf(TypeError);

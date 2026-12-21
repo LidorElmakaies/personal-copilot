@@ -4,7 +4,7 @@ import GlowCard from '../../../shared/components/base/layout/GlowCard';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 
-// What screen 1 shows while a month has nothing to show yet: loading, or why it can't load — the PC out
+// What screen 1 shows while a month has nothing to show yet: loading, or why it can't load — the server out
 // of reach or an error — with Retry.
 export default function FinanceStatus({ state, unreachable = false, onRetry }) {
   const { colors } = useAppTheme();

@@ -1,9 +1,12 @@
 import { URLS } from '../../../shared/config/urls';
-import { authorizedFetch } from '../../../shared/http/httpClient';
+import {
+  authorizedFetch,
+  authorizedUpload,
+} from '../../../shared/http/httpClient';
 
 // Finance's routes through Gateway (the plan's README §6), one function each: the contract
 // financeApi.fake.js answers exactly like. No Redux — thunks pass the token. Errors are
-// authorizedFetch's: an Error with `status`, or a TypeError when the PC never answered
+// authorizedFetch's: an Error with `status`, or a TypeError when the server never answered
 // (`isUnreachable`). api.js picks this or the fake, area by area (Phase B).
 
 /**
@@ -111,18 +114,20 @@ export const deleteEntry = async (token, id) => {
 
 // ---- photos ----
 
-/** One photo, multipart (Gateway streams it). @param {PickedFile} photo @returns {Promise<{ id: string }>} */
-export const uploadAttachment = (token, entryId, photo) => {
+/** One photo, multipart (Gateway streams it); `onProgress(0..1)` as it goes. @param {PickedFile} photo @returns {Promise<{ id: string }>} */
+export const uploadAttachment = (token, entryId, photo, onProgress) => {
   const body = new FormData();
   body.append('file', {
     uri: photo.uri,
     name: photo.name,
     type: photo.mimeType ?? 'image/jpeg',
   });
-  return call(token, `/entries/${entryId}/attachments`, {
-    method: 'POST',
+  return authorizedUpload(
+    url(`/entries/${entryId}/attachments`),
+    token,
     body,
-  });
+    onProgress,
+  );
 };
 
 /** What an <Image> loads the photo from (`GET /finance/attachments/:id`, streamed). */

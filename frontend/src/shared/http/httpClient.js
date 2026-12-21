@@ -25,6 +25,40 @@ export async function authorizedFetch(url, token, options = {}) {
   return response;
 }
 
+// A multipart upload (FormData) as authorizedFetch, but over XMLHttpRequest, which reports how much is
+// sent: `onProgress(0..1)`. Resolves the answer's JSON; errors as authorizedFetch's (a TypeError when the
+// server never answered).
+export async function authorizedUpload(url, token, body, onProgress) {
+  if (isTokenExpired(token)) token = (await onUnauthorized(token)) ?? token;
+  let answer = await upload(url, token, body, onProgress);
+  if (answer.status === 401) {
+    const renewed = await onUnauthorized(token);
+    if (renewed) answer = await upload(url, renewed, body, onProgress);
+  }
+  const response = new Response(answer.text, { status: answer.status });
+  if (!response.ok) {
+    const error = new Error(await parseErrorMessage(response));
+    error.status = answer.status;
+    throw error;
+  }
+  return answer.text ? JSON.parse(answer.text) : null;
+}
+
+function upload(url, token, body, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress?.(e.loaded / e.total);
+    };
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
+    xhr.onerror = () => reject(new TypeError('Network request failed'));
+    xhr.ontimeout = xhr.onerror;
+    xhr.send(body);
+  });
+}
+
 // A JSON string body says so; FormData sets its own multipart type.
 function send(url, token, options) {
   return fetch(url, {

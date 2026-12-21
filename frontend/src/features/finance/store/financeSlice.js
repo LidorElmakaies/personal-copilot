@@ -8,7 +8,9 @@ import {
   CameraDeniedError,
   openSettings,
   pickPhotos as pickFromDevice,
+  shrinkPhoto,
 } from '../../../shared/device/photoPickerService';
+import { dropPhoto, keepPhoto } from '../../../shared/device/photoStore';
 import { isUnreachable } from '../../../shared/http/apiError';
 import { TODAY } from '../mocks';
 import api from '../services/api';
@@ -20,6 +22,7 @@ import {
   isLocalId,
   itemFor,
   localEntry,
+  localId,
   markRejected,
   overlayMonth,
   queueCreate,
@@ -29,12 +32,24 @@ import {
   shownEntry,
   toSend,
 } from '../utils/outbox';
+import {
+  entryPhotos,
+  markPhotoRejected,
+  nextToSend,
+  queueRemoval,
+  queueUpload,
+  renameEntry,
+  retryPhotoItem,
+  withoutItem,
+  withPhotoCounts,
+} from '../utils/photoQueue';
 import { summaryTotals } from '../utils/spending';
 
 // The Finance tab's data from the API (services/api.js — the fake in Phase L): the month shown, each
-// month's entries and summary, the categories. Only the outbox is persisted (utils/outbox.js: entry
-// changes the PC didn't get — the store's finance config); the rest the API keeps.
-// A failed call's `error` is `{ message, unreachable }` — unreachable: the PC never answered.
+// month's entries and summary, the categories. Only the outbox and the photo queue are persisted
+// (utils/outbox.js, utils/photoQueue.js: changes the server didn't get — the store's finance config); the
+// rest the API keeps.
+// A failed call's `error` is `{ message, unreachable }` — unreachable: the server never answered.
 
 const token = (getState) => getState().auth?.accessToken ?? null;
 const failure = (error) => ({
@@ -42,26 +57,38 @@ const failure = (error) => ({
   unreachable: isUnreachable(error),
 });
 
-// Camera / Gallery under an entry's photos (`PhotosField`'s `pickPhotos`): resolves the picked photos as
-// `[{ id, source: { uri }, width, height }]` (`[]` when cancelled); rejects `{ denied: true }` when the
-// camera permission is refused. Nothing kept in the store — the sheet holds them until Save.
+// Camera / Gallery under an entry's photos (`PhotosField`'s `pickPhotos`): each picked photo shrunk at
+// once (~1600 px JPEG, no EXIF — before anything else sees it), one at a time (each decode is large);
+// resolves `[{ id, source: { uri }, width, height }]` in the order picked (`[]` when cancelled; one that
+// couldn't be shrunk is left out); rejects `{ denied: true }` when the camera permission is refused.
+// Nothing kept in the store — the sheet holds them until Save.
 export const pickPhotos = createAsyncThunk(
   'finance/pickPhotos',
   async (source, { rejectWithValue }) => {
+    let picked;
     try {
-      const picked = await pickFromDevice(source);
-      return picked.map(({ uri, width, height }) => ({
-        id: `photo-${newClientId()}`,
-        source: { uri },
-        width,
-        height,
-      }));
+      picked = await pickFromDevice(source);
     } catch (error) {
       if (error instanceof CameraDeniedError) {
         return rejectWithValue({ denied: true });
       }
       throw error;
     }
+    const photos = [];
+    for (const { uri } of picked) {
+      try {
+        const shrunk = await shrinkPhoto(uri);
+        photos.push({
+          id: `photo-${newClientId()}`,
+          source: { uri: shrunk.uri },
+          width: shrunk.width,
+          height: shrunk.height,
+        });
+      } catch {
+        // Not readable as an image, or too large to decode: left out.
+      }
+    }
+    return photos;
   },
 );
 
@@ -151,7 +178,7 @@ export const fetchMonth = createAsyncThunk(
 
 // Quick add's Save: `fields` with the sheet's `clientId` (the same one sent twice makes one entry). The
 // entry joins its month at once if that month is here; then the month is asked again, so the totals are
-// the server's. The PC not answering: it waits in the outbox (fulfilled, `meta.queued`, `notSent`).
+// the server's. The server not answering: it waits in the outbox (fulfilled, `meta.queued`, `notSent`).
 // Rejects with `{ message, unreachable: false }` — the sheet stays open and says so.
 export const createEntry = createAsyncThunk(
   'finance/createEntry',
@@ -184,7 +211,7 @@ const refetchMonths = (dispatch, getState, months) =>
     .forEach((month) => dispatch(fetchMonth({ month })));
 
 // An entry with something already in the outbox (or not on the server yet) changes only through it, so
-// its changes reach the PC in order; then the outbox is sent.
+// its changes reach the server in order; then the outbox is sent.
 const waitsInOutbox = (getState, id) =>
   isLocalId(id) || !!itemFor(getState().finance.outbox, id);
 
@@ -231,6 +258,7 @@ export const deleteEntry = createAsyncThunk(
   'finance/deleteEntry',
   async (id, { getState, dispatch, rejectWithValue, fulfillWithValue }) => {
     const queue = (behind) => {
+      forgetPhotosOf(dispatch, getState, id);
       dispatch(deleteQueued({ id, behind }));
       return fulfillWithValue(id, { queued: true });
     };
@@ -246,13 +274,14 @@ export const deleteEntry = createAsyncThunk(
       if (!isUnreachable(error)) return rejectWithValue(failure(error));
       return queue(false);
     }
+    forgetPhotosOf(dispatch, getState, id);
     refetchMonths(dispatch, getState, [was]);
     dispatch(fetchCards());
     return id;
   },
 );
 
-// One outbox item to the PC: a create's or update's answer, or null (a delete).
+// One outbox item to the server: a create's or update's answer, or null (a delete).
 const sendItem = (getState, item) => {
   if (item.kind === 'create')
     return api.createEntry(token(getState), item.fields);
@@ -261,9 +290,9 @@ const sendItem = (getState, item) => {
   return api.deleteEntry(token(getState), item.key).then(() => null);
 };
 
-// The outbox to the PC (OutboxSender: on start, back in the foreground, every minute), oldest first, one
+// The outbox to the server (OutboxSender: on start, back in the foreground, every minute), oldest first, one
 // at a time — never twice: one send at a time, a create carries its clientId, an edit made while its item
-// was on its way is sent again (utils/outbox.js's `rev`). Stops at the first the PC doesn't answer, or a
+// was on its way is sent again (utils/outbox.js's `rev`). Stops at the first the server doesn't answer, or a
 // server error (5xx); a 404 of an edit or delete means the entry is gone — done; any other 4xx is refused
 // and waits for an edit or a delete. Then the months that changed, and your cards, are asked again.
 export const sendOutbox = createAsyncThunk(
@@ -306,6 +335,7 @@ export const sendOutbox = createAsyncThunk(
     }
     refetchMonths(dispatch, getState, months);
     if (sent > 0) dispatch(fetchCards());
+    dispatch(sendPhotos()); // a new entry's photos ride behind it
     return sent;
   },
   {
@@ -316,7 +346,155 @@ export const sendOutbox = createAsyncThunk(
   },
 );
 
-// Try again on an entry the PC refused (L4.3): it goes again as it is, now. Refused again, it stays so.
+// ---- photos (L5.3) ----
+
+// An entry's photos as shown — the queue's uploads only by id, so `entryId` may be `local-<clientId>`.
+const shownEntryId = (getState, entryId) =>
+  selectEntry(getState(), entryId)?.id ?? entryId;
+
+// A deleted entry's photos still to go: dropped, their kept files too.
+function forgetPhotosOf(dispatch, getState, id) {
+  const entryId = shownEntryId(getState, id);
+  getState()
+    .finance.photoQueue.filter(
+      (i) => i.entryId === entryId && i.kind === 'upload',
+    )
+    .forEach((i) => dropPhoto(i.uri).catch(() => {}));
+  dispatch(entryPhotosDropped(entryId));
+}
+
+// An entry's photos changed: `photos` is the list wanted, as PhotosField hands it (quick add's and the edit
+// sheet's Save, Camera / Gallery and the X on the entry screen). New ones are kept in the app's storage and
+// queued; a removed one of the server's is queued to delete, one not sent yet is simply dropped (one on
+// its way is deleted once it's there). Then the queue is sent.
+export const changePhotos = createAsyncThunk(
+  'finance/changePhotos',
+  async ({ entryId, photos }, { getState, dispatch }) => {
+    const id = shownEntryId(getState, entryId);
+    const shown = selectEntryPhotos(getState(), id);
+    const wanted = new Set(photos.map((p) => p.id));
+    const had = new Set(shown.map((p) => p.id));
+    for (const photo of shown.filter((p) => !wanted.has(p.id))) {
+      if (photo.attachmentId) {
+        dispatch(
+          photoRemovalQueued({ entryId: id, attachmentId: photo.attachmentId }),
+        );
+      } else {
+        const item = getState().finance.photoQueue.find(
+          (i) => i.id === photo.id,
+        );
+        dispatch(photoDropped(photo.id));
+        if (item) await dropPhoto(item.uri).catch(() => {});
+      }
+    }
+    for (const photo of photos.filter((p) => !had.has(p.id))) {
+      try {
+        const uri = await keepPhoto(photo.source.uri, `${photo.id}.jpg`);
+        dispatch(photoUploadQueued({ id: photo.id, entryId: id, uri }));
+      } catch {
+        // Its file is gone (the cache emptied meanwhile): nothing to send.
+      }
+    }
+    dispatch(sendPhotos());
+  },
+);
+
+// The photo queue to the server, oldest first, one at a time (each upload's progress shown), after
+// the outbox: an upload of an entry not on the server yet waits for it. Stops where sendOutbox stops;
+// a 404 (its entry or photo gone) is done; another 4xx refuses an upload (Try again, or its X) — a refused
+// delete is let go (the photo shows again). Then the months it changed are asked again.
+export const sendPhotos = createAsyncThunk(
+  'finance/sendPhotos',
+  async (_, { getState, dispatch }) => {
+    const tried = new Set();
+    const entryIds = new Set();
+    const queued = (item) =>
+      getState().finance.photoQueue.some((i) => i.id === item.id);
+    for (;;) {
+      const item = nextToSend(getState().finance.photoQueue, tried);
+      if (!item) break;
+      tried.add(item.id);
+      try {
+        if (item.kind === 'upload') {
+          dispatch(photoProgress({ id: item.id, progress: 0 }));
+          let percent = 0; // one dispatch a whole percent
+          const { id: attachmentId } = await api.uploadAttachment(
+            token(getState),
+            item.entryId,
+            { uri: item.uri, name: `${item.id}.jpg`, mimeType: 'image/jpeg' },
+            (progress) => {
+              if (Math.floor(progress * 100) === percent) return;
+              percent = Math.floor(progress * 100);
+              dispatch(photoProgress({ id: item.id, progress }));
+            },
+          );
+          // Its X was pressed on the way: deleted now it's there.
+          dispatch(
+            photoUploaded({ item, attachmentId, removed: !queued(item) }),
+          );
+          await dropPhoto(item.uri).catch(() => {});
+        } else {
+          await api.deleteAttachment(token(getState), item.attachmentId);
+          dispatch(photoRemoved(item));
+        }
+        entryIds.add(item.entryId);
+      } catch (error) {
+        dispatch(photoProgress(null));
+        if (item.kind === 'upload' && !queued(item)) continue; // removed on the way
+        if (isUnreachable(error)) {
+          dispatch(pcUnreached());
+          break;
+        }
+        if (!(error.status < 500)) break;
+        if (error.status === 404 || item.kind === 'delete') {
+          dispatch(photoDropped(item.id));
+          if (item.kind === 'upload') await dropPhoto(item.uri).catch(() => {});
+        } else {
+          dispatch(
+            photoRejected({
+              id: item.id,
+              rejected: { message: error.message, status: error.status },
+            }),
+          );
+        }
+      }
+    }
+    const months = [...entryIds].map((id) =>
+      monthHolding(getState().finance, id),
+    );
+    refetchMonths(dispatch, getState, months);
+  },
+  {
+    condition: (_, { getState }) => {
+      const { photoQueue, sendingPhotos } = getState().finance;
+      return !sendingPhotos && !!nextToSend(photoQueue, new Set());
+    },
+  },
+);
+
+// Try again on a photo the server refused.
+export const retryPhoto = (id) => (dispatch) => {
+  dispatch(photoRetried(id));
+  return dispatch(sendPhotos());
+};
+
+// The server's photos an <Image> shows (`attachmentImage`), each asked once.
+export const loadPhotoImages = createAsyncThunk(
+  'finance/loadPhotoImages',
+  async (ids, { getState, dispatch }) => {
+    for (const id of ids) {
+      if (getState().finance.images[id]) continue;
+      try {
+        const source = await api.attachmentImage(token(getState), id);
+        dispatch(photoImageLoaded({ id, source }));
+      } catch {
+        // Not there (any more): its tile keeps its icon.
+      }
+    }
+  },
+);
+
+// Try again on an entry the server refused (L4.3): it goes again as it is, now. Refused again, it stays so.
 export const retryEntry = (id) => (dispatch) => {
   dispatch(outboxRetried(id));
   return dispatch(sendOutbox());
@@ -371,6 +549,17 @@ function placeEntry(state, entry) {
   into?.entries?.push(entry);
 }
 
+// A photo now on the server (or gone from it): into (out of) its entry wherever it shows — a loaded month,
+// or the outbox's copy of it.
+function eachShownEntry(state, entryId, change) {
+  Object.values(state.months).forEach((month) =>
+    month.entries?.filter((e) => e.id === entryId).forEach(change),
+  );
+  state.outbox
+    .filter((i) => i.entry?.id === entryId)
+    .forEach((i) => change(i.entry));
+}
+
 const financeSlice = createSlice({
   name: 'finance',
   initialState: {
@@ -382,14 +571,18 @@ const financeSlice = createSlice({
     months: {},
     outbox: [], // persisted — utils/outbox.js
     sending: false,
-    // The PC didn't answer the last change or send (ConnectionNotice); any answer clears it.
+    photoQueue: [], // persisted — utils/photoQueue.js
+    sendingPhotos: false,
+    photoSending: null, // the upload on its way: { id, progress 0..1 }
+    images: {}, // the server's photos: attachment id → what an <Image> loads
+    // The server didn't answer the last change or send (ConnectionNotice); any answer clears it.
     unreachable: false,
   },
   reducers: {
     monthShown(state, action) {
       state.month = action.payload;
     },
-    // Queued after the PC didn't answer — or behind a change already waiting (`behind: true`).
+    // Queued after the server didn't answer — or behind a change already waiting (`behind: true`).
     createQueued(state, action) {
       state.outbox = queueCreate(state.outbox, action.payload);
       state.unreachable = true;
@@ -410,11 +603,18 @@ const financeSlice = createSlice({
     pcUnreached(state) {
       state.unreachable = true;
     },
-    // The PC took `sent`; `entry` is its answer (null: a delete, or an edit of one already gone).
+    // The server took `sent`; `entry` is its answer (null: a delete, or an edit of one already gone).
     outboxSent(state, action) {
       const { sent, entry } = action.payload;
       state.outbox = afterSent(state.outbox, sent, entry);
       state.unreachable = false;
+      if (sent.kind === 'create' && entry) {
+        state.photoQueue = renameEntry(
+          state.photoQueue,
+          localId(sent.key),
+          entry.id,
+        );
+      }
       if (sent.kind === 'create') addEntry(state, entry);
       else if (entry) placeEntry(state, entry);
       else removeEntry(state, sent.key);
@@ -423,6 +623,61 @@ const financeSlice = createSlice({
       const { sent, rejected } = action.payload;
       state.outbox = markRejected(state.outbox, sent, rejected);
       state.unreachable = false;
+    },
+    photoUploadQueued(state, action) {
+      state.photoQueue = queueUpload(state.photoQueue, action.payload);
+    },
+    photoRemovalQueued(state, action) {
+      state.photoQueue = queueRemoval(state.photoQueue, action.payload);
+    },
+    photoDropped(state, action) {
+      state.photoQueue = withoutItem(state.photoQueue, action.payload);
+      if (state.photoSending?.id === action.payload) state.photoSending = null;
+    },
+    entryPhotosDropped(state, action) {
+      state.photoQueue = state.photoQueue.filter(
+        (i) => i.entryId !== action.payload,
+      );
+    },
+    photoProgress(state, action) {
+      state.photoSending = action.payload;
+    },
+    // `removed`: its X was pressed on the way — its delete is queued instead.
+    photoUploaded(state, action) {
+      const { item, attachmentId, removed } = action.payload;
+      state.photoQueue = withoutItem(state.photoQueue, item.id);
+      state.photoSending = null;
+      state.unreachable = false;
+      eachShownEntry(state, item.entryId, (e) => {
+        if (!e.attachmentIds.includes(attachmentId))
+          e.attachmentIds.push(attachmentId);
+      });
+      if (removed) {
+        state.photoQueue = queueRemoval(state.photoQueue, {
+          entryId: item.entryId,
+          attachmentId,
+        });
+      }
+    },
+    photoRemoved(state, action) {
+      const { id, entryId, attachmentId } = action.payload;
+      state.photoQueue = withoutItem(state.photoQueue, id);
+      state.unreachable = false;
+      eachShownEntry(state, entryId, (e) => {
+        e.attachmentIds = e.attachmentIds.filter((a) => a !== attachmentId);
+      });
+      delete state.images[attachmentId];
+    },
+    photoRejected(state, action) {
+      const { id, rejected } = action.payload;
+      state.photoQueue = markPhotoRejected(state.photoQueue, id, rejected);
+      state.unreachable = false;
+    },
+    photoRetried(state, action) {
+      state.photoQueue = retryPhotoItem(state.photoQueue, action.payload);
+    },
+    photoImageLoaded(state, action) {
+      state.images[action.payload.id] = action.payload.source;
     },
   },
   extraReducers: (builder) => {
@@ -504,6 +759,17 @@ const financeSlice = createSlice({
       .addCase(sendOutbox.rejected, (state) => {
         state.sending = false;
       })
+      .addCase(sendPhotos.pending, (state) => {
+        state.sendingPhotos = true;
+      })
+      .addCase(sendPhotos.fulfilled, (state) => {
+        state.sendingPhotos = false;
+        state.photoSending = null;
+      })
+      .addCase(sendPhotos.rejected, (state) => {
+        state.sendingPhotos = false;
+        state.photoSending = null;
+      })
       .addCase(fetchMonth.rejected, (state, action) => {
         const month = state.months[action.meta.arg.month];
         if (!month) return;
@@ -511,7 +777,7 @@ const financeSlice = createSlice({
         month.error = action.payload ?? failure(action.error);
         month.refreshing = false;
       })
-      // The PC answered: it's reachable again.
+      // The server answered: it's reachable again.
       .addMatcher(
         isFulfilled(
           fetchMonth,
@@ -537,6 +803,16 @@ export const {
   outboxRejected,
   pcUnreached,
   outboxRetried,
+  photoUploadQueued,
+  photoRemovalQueued,
+  photoDropped,
+  entryPhotosDropped,
+  photoProgress,
+  photoUploaded,
+  photoRemoved,
+  photoRejected,
+  photoRetried,
+  photoImageLoaded,
 } = financeSlice.actions;
 export default financeSlice.reducer;
 
@@ -554,16 +830,21 @@ const NO_CARDS = [];
 
 export const selectShownMonth = (state) => state.finance.month;
 
-// A month as shown: the server's, with the outbox laid over it (utils/outbox.js's overlayMonth).
+// A month as shown: the server's, with the outbox laid over it (utils/outbox.js's overlayMonth), and each
+// entry with photos queued counting them (`photoCounts` — the row's "2 pics · 1 wait · 1 fail").
 export const selectMonthData = createSelector(
   [
     (state, month) => state.finance.months[month] ?? NO_MONTH,
     (state) => state.finance.outbox,
     (state) => state.finance.categories.items,
     (state, month) => month,
+    (state) => state.finance.photoQueue,
   ],
-  (data, outbox, categories, month) =>
-    overlayMonth(data, outbox, month, categories),
+  (data, outbox, categories, month, photoQueue) => {
+    const shown = overlayMonth(data, outbox, month, categories);
+    const entries = withPhotoCounts(shown.entries, photoQueue);
+    return entries === shown.entries ? shown : { ...shown, entries };
+  },
 );
 export const selectCategories = (state) =>
   state.finance.categories.items ?? NO_CATEGORIES;
@@ -586,7 +867,19 @@ export const selectEntry = (state, id) => {
   return month ? finance.months[month].entries.find((e) => e.id === id) : null;
 };
 
-// ConnectionNotice: whether the PC answers (the last change or send, and the shown month's last load), how
+// An entry's photos as shown (EntryScreen): the server's, then those from the phone with their state.
+export const selectEntryPhotos = createSelector(
+  [
+    (state, id) => selectEntry(state, id)?.id ?? id,
+    (state, id) => selectEntry(state, id)?.attachmentIds,
+    (state) => state.finance.photoQueue,
+    (state) => state.finance.photoSending,
+    (state) => state.finance.images,
+  ],
+  entryPhotos,
+);
+
+// ConnectionNotice: whether the server answers (the last change or send, and the shown month's last load), how
 // many entry changes still wait for it, and how many it refused (L4.3 — their own notice).
 export const selectReachable = (state) =>
   !state.finance.unreachable &&

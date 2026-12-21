@@ -1,6 +1,6 @@
 import { monthSummary } from './spending';
 
-// The outbox (L4): entry changes the PC didn't get, kept on the phone until it does. One item per entry —
+// The outbox (L4): entry changes the server didn't get, kept on the phone until it does. One item per entry —
 //   { kind: 'create', key: clientId, fields, entry }   a new entry (its id `local-<clientId>`)
 //   { kind: 'update', key: id, changes, entry }         an edit of one the server has
 //   { kind: 'delete', key: id }                         a delete of one the server has

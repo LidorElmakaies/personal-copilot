@@ -119,19 +119,19 @@ describe('FinanceScreen', () => {
     expect(screen.queryByText('Retry')).toBeNull();
   });
 
-  it('"offline": says the PC is out of reach', async () => {
+  it('"offline": says the server is out of reach', async () => {
     api.setMode('offline');
     await renderScreen();
     expect(
-      await screen.findByText("Can't reach your PC — you can still add"),
+      await screen.findByText("Can't reach the server — you can still add"),
     ).toBeTruthy();
     expect(screen.getByText('Retry')).toBeTruthy();
   });
 
-  it('a Save that waits: the notice says the PC is out of reach, then counts it, then goes', async () => {
+  it('a Save that waits: the notice says the server is out of reach, then counts it, then goes', async () => {
     const store = await renderScreen();
     await screen.findByTestId('spent');
-    expect(screen.queryByText(/waiting for your PC|Can't reach/)).toBeNull();
+    expect(screen.queryByText(/waiting for the server|Can't reach/)).toBeNull();
     api.setMode('offline');
     await act(() =>
       store.dispatch(
@@ -148,14 +148,14 @@ describe('FinanceScreen', () => {
       ),
     );
     expect(
-      await screen.findByText("Can't reach your PC — you can still add"),
+      await screen.findByText("Can't reach the server — you can still add"),
     ).toBeTruthy();
     api.setMode('normal');
-    await act(() => store.dispatch(refreshFinance())); // the PC answers again; it still waits
-    expect(await screen.findByText('1 entry waiting for your PC')).toBeTruthy();
+    await act(() => store.dispatch(refreshFinance())); // the server answers again; it still waits
+    expect(await screen.findByText('1 entry waiting for the server')).toBeTruthy();
     await act(() => store.dispatch(sendOutbox()));
     await waitFor(() =>
-      expect(screen.queryByText(/waiting for your PC|Can't reach/)).toBeNull(),
+      expect(screen.queryByText(/waiting for the server|Can't reach/)).toBeNull(),
     );
   });
 

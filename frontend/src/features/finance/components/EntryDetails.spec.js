@@ -147,7 +147,7 @@ describe('EntryDetails', () => {
   });
 
   it.each([
-    [{ unreachable: true }, "Can't reach your PC — not deleted. Try again"],
+    [{ unreachable: true }, "Can't reach the server — not deleted. Try again"],
     [{ unreachable: false }, "Couldn't delete it. Try again"],
   ])(
     'a delete that fails stays open and says why (%o)',
@@ -165,7 +165,7 @@ describe('EntryDetails', () => {
     },
   );
 
-  it('refused by the PC: "not saved", why, and Edit it and Try again (artboard 37)', async () => {
+  it('refused by the server: "not saved", why, and Edit it and Try again (artboard 37)', async () => {
     const onEdit = jest.fn();
     const onRetry = jest.fn();
     await renderDetails({
@@ -184,7 +184,7 @@ describe('EntryDetails', () => {
     });
     expect(screen.getByText('not saved')).toBeTruthy();
     expect(screen.queryByText('not sent')).toBeNull();
-    expect(screen.getByText("Your PC didn't take this entry")).toBeTruthy();
+    expect(screen.getByText("The server didn't take this entry")).toBeTruthy();
     expect(
       screen.getByText(/Card ••5520 isn't one of your cards/),
     ).toBeTruthy();
@@ -210,6 +210,6 @@ describe('EntryDetails', () => {
   it('only waiting: "not sent", no red box', async () => {
     await renderDetails({ entry: { ...groceries, notSent: true } });
     expect(screen.getByText('not sent')).toBeTruthy();
-    expect(screen.queryByText("Your PC didn't take this entry")).toBeNull();
+    expect(screen.queryByText("The server didn't take this entry")).toBeNull();
   });
 });

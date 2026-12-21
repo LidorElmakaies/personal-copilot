@@ -30,7 +30,7 @@ loaded months worked out by `selectDayReminders` (`customRemindersSlice`, over `
 `reminders/utils/schedulePlan.js`, scheduled via `shared/device/localNotificationsService.android.js`; re-run ~daily in the
 background by the `reminder-notifications` task, `shared/device/backgroundTaskService.android.js`,
 defined in `src/store/backgroundTasks.js`) + a Finance tab and the screens it opens (the tab's month, entries, totals and categories from
-`financeSlice` over the fake API, `finance/services/`; entry changes the PC didn't get wait in its persisted outbox,
+`financeSlice` over the fake API, `finance/services/`; entry changes the server didn't get wait in its persisted outbox,
 sent by the app-wide `OutboxSender`; the other screens still on example data from
 `finance/mocks/` — `docs/plans/finance/plan.md`) + a
 Settings tab (language, theme) + an auth-gated,
@@ -99,13 +99,13 @@ feature's `components/` (listed under `composite/` below with its feature):
   navigate); `AuthLinks` (in `features/account/components/`) is a link button between pages. Grouped into subfolders by purpose: `background/` (`Meteors`, `Stars` —
   animated background-effect primitives; `paused` stops them, `AmbientBackground` sets it while
   its screen isn't focused), `buttons/` (`BackButton`, `FloatingButton`, `GradientButton`, `PillButton`), `feedback/`
-  (`Alert`, `VersionInfo` — status/feedback indicators), `form/` (`InputField`, `PhotoStrip`, `SelectField`, `Stepper`,
+  (`Alert`, `ProgressRing`, `VersionInfo` — status/feedback indicators), `form/` (`InputField`, `PhotoStrip`, `SelectField`, `Stepper`,
   `Switch` — form input controls), `layout/` (`BottomSheet`, `CustomTabBar`, `GlowCard`, `PhotoPager`, `Row`, `SwipePager`, `TabPager` — layout/surface
   primitives). Props worth knowing: `AuthLinks`' `prompt`/`linkLabel`/`href` (login's and
   register's link to the other screen, plus "Continue without logging in"); `FloatingButton`'s `icon` (Ionicons name, default `add`) — the
   caller positions it via `style` (`position: 'absolute'` and its corner);
   `testID` on `GradientButton`, `FloatingButton`, `InputField` and `Stepper` (its buttons get `<testID>-fewer`/`-more`), and each `CustomTabBar` tab is `tab-<name>` — what the Maestro flows find;
-  `Alert`'s `variant` (`error` default, `warning`, `success`) and `title` (optional); `PhotoStrip`'s `photos` `[{ id, source }]`, `onAdd`, `onRemove(id)`, `onPressPhoto(index)` (64 dp thumbnails, each photo whole, in one sideways-scrolling row; no × or add tile without their handler; example photos: `assets/example-photos/`);
+  `Alert`'s `variant` (`error` default, `warning`, `success`) and `title` (optional); `PhotoStrip`'s `photos` `[{ id, source, state?, progress? }]`, `onAdd`, `onRemove(id)`, `onRetry(id)`, `onPressPhoto(index)` (64 dp thumbnails, or `large` 150×200 ones, each photo whole, in one sideways-scrolling row; no × or add tile without their handler; a `state` veils the photo — `waiting` a clock, `sending` a `ProgressRing` and its %, `refused` and, large, Try again; large tiles say it in words too; example photos: `assets/example-photos/`); `ProgressRing`'s `progress` (0..1), `size`, `stroke`, `color`, `trackColor` (a ring filling clockwise, drawn with Views — `react-native-svg` isn't in the app);
   `PhotoPager`'s `photos`, `shown`/`onShow(i)`, `onZoom(scale)`, `onClose`, `drag` (the gallery's photos: swipe, pinch or double tap to zoom, drag around, drag down to close; one gesture made once over all of them, arithmetic in `shared/utils/photoZoom.js`; its row is always left to right, the photos reversed in Hebrew);
   `Switch`'s `disabled` and
   `accessibilityLabel` (rendered with role `switch`); every control takes at least 44 dp to touch — one drawn smaller
@@ -128,7 +128,7 @@ feature's `components/` (listed under `composite/` below with its feature):
   the restart note; `value` `'en' | 'he'`, `onChange(code)`); finance: `FinanceHeader` (from `PillButton` — "Finance", ‹ month ›
   the Monthly check pill and the settings icon; `month` `{ year, month }`, `onPrevious`, `onNext` (none dims ›),
   `onMonthlyCheck`, `onSettings`), `FinanceEmpty` (from `GlowCard` — a month with no entries), `FinanceStatus` (from `GlowCard`, `GradientButton` —
-  what screen 1 shows while the month has nothing to show: loading, or the PC out of reach / an error with Retry;
+  what screen 1 shows while the month has nothing to show: loading, or the server out of reach / an error with Retry;
   `state` `'loading' | 'failed'`, `unreachable`, `onRetry`), `EntryRow` (one
   entry: what for, "category · paid with · N photos" — led by `day` when set — the "not sent" (orange) / "not saved" (red, `entry.refused`) / "matched"
   badges, the amount; `entry`, `category` (name), `day`, `onPress`), `EntryList` (from `GlowCard`, `EntryRow` —
@@ -142,26 +142,26 @@ feature's `components/` (listed under `composite/` below with its feature):
   `categoryTotals(entries, categories)`, biggest first, only categories with spending), `ReviewBanner`
   (the amber "October statement: 6 to answer" / "MAX ••4821 · 36 already reported" banner, pressable;
   `month`, `toAnswer`, `issuer`, `cardLast4`, `reported`, `onPress`; colors `pending`/`pendingBg`/
-  `pendingBorder`), `ConnectionNotice` (from `Alert`, warning — "Can't reach your PC — you can still
-  add" while `reachable` is false, else "N entries waiting for your PC" while `waiting` > 0, else
-  nothing; above it, while `refused` > 0, a red pressable "N entries your PC didn't take — open it to fix" → `onOpenRefused`),
+  `pendingBorder`), `ConnectionNotice` (from `Alert`, warning — "Can't reach the server — you can still
+  add" while `reachable` is false, else "N entries waiting for the server" while `waiting` > 0, else
+  nothing; above it, while `refused` > 0, a red pressable "N entries the server didn't take — open it to fix" → `onOpenRefused`),
   `CameraBlockedNotice` (artboards 34–35: the orange notice under Camera / Gallery once the camera was refused, as Home's
   notifications notice — "No access to the camera…" and Open settings, which dispatches `openCameraSettings`),
-  `RefusedNotice` (the entry's red box when the PC refused it, artboard 37: "Your PC didn't take this entry", why —
+  `RefusedNotice` (the entry's red box when the server refused it, artboard 37: "The server didn't take this entry", why —
   `reason` `{ key, params }` from `utils/refusal.js` — and **Edit it** (`onEdit`) / **Try again** (`onRetry`, a spinner
   while `retrying`)), `QuickAddSheet` (from `BottomSheet` with `dragFromHandle` — screen 2, the + opens it; its "New entry"
   title with `DateField` beside it (its `DayPicker` opens on top of the body), `DirectionPicker`, `AmountInput`, "What was it for?" (`InputField`, `typedDescription`), `CategoryChips`,
-  `PaidWithPicker` (Card to start), `CardChips` (only for Card: your cards, the last used picked to start, or "+ Another card" through `onAddCard` — no digits typed for a new entry), `PhotosField` and Save (`GradientButton`, under the scrolling body; calls `onSave(fields, photos)` — a new entry's fields carry the opening's `clientId` (`entry.js`'s `newClientId`); a returned promise is waited on (Save's spinner, a second tap ignored), then it closes, or on a rejection stays open with "Can't reach your PC — not saved yet" / "Couldn't save it" — or shows
+  `PaidWithPicker` (Card to start), `CardChips` (only for Card: your cards, the last used picked to start, or "+ Another card" through `onAddCard` — no digits typed for a new entry), `PhotosField` and Save (`GradientButton`, under the scrolling body; calls `onSave(fields, photos)` — a new entry's fields carry the opening's `clientId` (`entry.js`'s `newClientId`); a returned promise is waited on (Save's spinner, a second tap ignored), then it closes, or on a rejection stays open with "Can't reach the server — not saved yet" / "Couldn't save it" — or shows
   `finance/utils/entry.js`'s `entryProblem` in an `Alert` over it — the server's rules: an amount, a category, a card's 4 digits, no day after `today`; money received has no card, `RECEIVED_WITH`);
   its body scrolling under the keyboard and past 60% of the screen, empty each time it opens; only a tap on an empty
   spot or Back closes the keyboard; one category, required; a card must be one of `cards` (or the edited entry's own); `visible`, `onClose`, `categories`, `cards` (`[{ last4, issuer }]`), `onAddCard(last4)`, `today`, `pickPhotos`; `entry`/`entryPhotos` to edit one: filled in through `entry.js`'s `entryDraft`, saved through `entryFields`; the server removes the match when what it was matched by changes (README §4); `charge` `{ line, cardLast4, n, total }` and `onSkip` answer a statement's charge, from `statement.js`'s `chargeEntry`: `ChargeSummary`, what for (required here), category, photos, Save · next),
   `PhotosField` (from `PhotoStrip`, `PhotoViewer`, `PillButton` — the add tile asks "Camera / Gallery" under the strip;
-  `photos`, `onChange(photos)`, `pickPhotos(source)` (returns the picked photos, or a promise of them — the screens pass financeSlice's `pickPhotos` thunk, `.unwrap()`ed; cancelled, nothing is added; a rejection with `denied` — the camera refused — shows `CameraBlockedNotice` under Camera / Gallery until the next pick), `onAsk`; `large`: screen 3's big photos and "+ Add photos"),
+  `photos`, `onChange(photos)`, `onRetry(id)`, `pickPhotos(source)` (returns the picked photos, or a promise of them — the screens pass financeSlice's `pickPhotos` thunk, `.unwrap()`ed; cancelled, nothing is added; a rejection with `denied` — the camera refused — shows `CameraBlockedNotice` under Camera / Gallery until the next pick), `onAsk`; `large`: screen 3's big photos and "+ Add photos", whose × asks "Delete this photo?" first, sent or not),
   `EntryDetails` (from `BackButton`, `GlowCard`, `PhotosField`, `ConfirmModal` — screen 3; `entry`, `category` (name), `today`,
-  `statementMonth`, `photos`, `onChangePhotos`, `pickPhotos`, `onEdit`, `onDelete`, `onBack`, and for a refused entry
+  `statementMonth`, `photos`, `onChangePhotos`, `pickPhotos`, `onRetryPhoto(id)`, `onEdit`, `onDelete`, `onBack`, and for a refused entry
   `refusedReason`, `onRetry`, `retrying` (its `RefusedNotice` under the amount); Delete asks, then "Are you
   sure?" → "Yes, delete" (artboards 30–33), the X or a tap outside closing it; `onDelete()` may return a promise: the card
-  waits on it and on a rejection (`{ unreachable }`) stays with "Can't reach your PC — not deleted" / "Couldn't delete
+  waits on it and on a rejection (`{ unreachable }`) stays with "Can't reach the server — not deleted" / "Couldn't delete
   it"; `EntryScreen` is the root Stack's
   `app/finance-entry.js`, `?id=`, opened from the list),
   `DateField` (from `PillButton` — "Today" / "Yesterday" / "Oct 25"; `value`, `today`, `onPress`),
@@ -213,7 +213,7 @@ feature's `components/` (listed under `composite/` below with its feature):
   name) and one of `CATEGORY_ICONS`; Add off while `categoryNameProblem`; its body scrolls so Add stays
   above the keyboard; `visible`, `onClose`, `categories`, `onSave({ name, icon })` — a returned promise is waited on
   (Add's spinner, a second tap ignored); a rejection keeps it open: `status` 409 says the name is taken under it, else
-  "Can't reach your PC — not saved yet" / "Couldn't save it"; with `category`,
+  "Can't reach the server — not saved yet" / "Couldn't save it"; with `category`,
   and `onArchive`, it edits one, screen 24), `CategoryEditor` (from `GlowCard`, `NewCategorySheet`, `Alert` — screen 23: edit, add, archive, Restore;
   `categories`, `onChange`; `CategoriesScreen` is the root Stack's `app/finance-categories.js`, opened from the settings), `FilterSummary` (the tinted line over a
   filtered or re-sorted list: "Eating out · 8 entries · ₪640", the sort under it when one is chosen, Clear — nothing left:
@@ -330,7 +330,7 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
   `deleteAttachment`, `listCategories`, `createCategory`, `updateCategory`, `listCards`, `createCard`, `updateCard`, `deleteCard`, `uploadStatement`, `getStatement`,
   `listStatements`, `retryStatement`, `getToReview`, `answerLine`, `confirmLine`, `getSummary`), each `(token, …)` over
   `authorizedFetch`; the JSDoc at its top is the contract (`Entry`, `Category`, `Summary`, `Statement`,
-  `StatementLine`). Errors: an `Error` with `status`, or a `TypeError` when the PC never answered —
+  `StatementLine`). Errors: an `Error` with `status`, or a `TypeError` when the server never answered —
   `shared/http/apiError.js`'s `isUnreachable`.
 - `financeApi.fake.js` — the same functions answered on the phone over data in memory, seeded from
   `mocks/` (afresh on every reload), with the server's checks and errors (400 / 404 / 409, a
@@ -349,29 +349,44 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
   refresh })` (entries and summary together; one at a time per month), `loadFinance` (opening, Retry),
   `refreshFinance` (pull to refresh), `showMonth(month)` (‹ ›; what's there stays on screen while it
   reloads), `createEntry(fields)` (Quick add's Save: the entry joins its month at once, then that month is
-  asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet), `updateEntry({ id, changes })` (`EntryScreen`'s Edit: replaced at once — moved if its day left the month — then both months and your cards asked again), `deleteEntry(id)` (gone from its month at once, then the month asked again) — each of the three, when the PC doesn't answer, puts the change in the outbox and is fulfilled with `meta.queued` (an entry already waiting there changes only through it, so its changes keep their order); `sendOutbox` (the outbox oldest first, one send at a time; stops at an unreachable PC or a 5xx; a 404 of an edit or delete is done; another 4xx marks it `rejected`, not sent again until it's edited, deleted or retried; then the months that changed and your cards asked again); `retryEntry(id)` (Try again: the refused item cleared and the outbox sent); `pickPhotos(source)` (Camera / Gallery: `shared/device/photoPickerService.js` over `expo-image-picker` — the camera asks its permission first, the gallery is Android's photo picker, several at once, no permission; resolves `[{ id, source: { uri }, width, height }]`, `[]` when cancelled, rejects `{ denied: true }` when the camera is refused; full size for now, nothing stored); `openCameraSettings` (the app's page in Android's settings — `photoPickerService`'s `openSettings`); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
+  asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet), `updateEntry({ id, changes })` (`EntryScreen`'s Edit: replaced at once — moved if its day left the month — then both months and your cards asked again), `deleteEntry(id)` (gone from its month at once, then the month asked again) — each of the three, when the server doesn't answer, puts the change in the outbox and is fulfilled with `meta.queued` (an entry already waiting there changes only through it, so its changes keep their order); `sendOutbox` (the outbox oldest first, one send at a time; stops at an unreachable server or a 5xx; a 404 of an edit or delete is done; another 4xx marks it `rejected`, not sent again until it's edited, deleted or retried; then the months that changed and your cards asked again); `retryEntry(id)` (Try again: the refused item cleared and the outbox sent); `pickPhotos(source)` (Camera / Gallery: `shared/device/photoPickerService.js` over `expo-image-picker` — the camera asks its permission first, the gallery is Android's photo picker, several at once, no permission; resolves `[{ id, source: { uri }, width, height }]`, `[]` when cancelled, rejects `{ denied: true }` when the camera is refused; each photo shrunk at once, one at a time, before anything else sees it — `photoPickerService`'s `shrinkPhoto` over `expo-image-manipulator`: decoded upright (EXIF rotation applied), longest side to 1600 (`shared/utils/photoSize.js`'s `shrinkResize`, never enlarged), always saved again as an 80% JPEG, so no EXIF (location) is left; the picker's full-size copy in the cache deleted; one that can't be shrunk is left out; nothing stored); `openCameraSettings` (the app's page in Android's settings — `photoPickerService`'s `openSettings`); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
   filter sheet and quick add at once; `CategoriesScreen` still edits example data until settings move, L7.1). Selectors:
   `selectShownMonth`, `selectMonthData` (the outbox laid over the server's month — `utils/outbox.js`'s `overlayMonth`; its
   summary counted from the entries by `monthSummary` only while something waiting changes it), `selectEntry(state, id)` (from the outbox, else whichever loaded month has it; a `local-<clientId>` id still finds it once sent), `selectCategories`, `selectCards` (`[{ last4, issuer }]`), `selectShownTotals` (`SpentCard`'s bars, from
   `utils/spending.js`'s `summaryTotals`), `selectShownStatus` (`ready` / `loading` / `failed`), `selectReachable` (`ConnectionNotice`:
-  false once a change or send found the PC out of reach — the slice's `unreachable`, cleared by any answer — or the
+  false once a change or send found the server out of reach — the slice's `unreachable`, cleared by any answer — or the
   shown month's last load did), `selectWaitingCount` (outbox items not refused), `selectRefusedCount` (refused, not deletes), `selectFirstRefusedId`
   (what the red notice opens); a refused entry is shown with `refused: { message, status }` (`shownEntry`). Only `outbox` is persisted.
 - `utils/outbox.js` — the outbox's rules, pure: one item per entry (`create` — the new entry shown as `local-<clientId>`,
   `notSent` — `update`, `delete`); an edit of an unsent entry goes into its create, a delete drops it; `rev` grows with
   each change, so an item changed while it was being sent goes again (`afterSent`: a create edited meanwhile becomes an
   update of the server's entry, one deleted meanwhile its delete); `retryItem`; `overlayEntries` / `overlayMonth`.
-- `utils/refusal.js` — `refusalReason(entry, cards, categories)`: why the PC refused, from the phone's own lists (a card
+- `utils/refusal.js` — `refusalReason(entry, cards, categories)`: why the server refused, from the phone's own lists (a card
   no longer yours, an archived category, else "couldn't save it"), never the server's message.
-- `components/OutboxSender.js` — app-wide, no UI (`app/_layout.js`, inside `PersistGate`): `sendOutbox` on start, back in
-  the foreground, and every minute while the app is in front.
+- Photos (L5.3): `changePhotos({ entryId, photos })` — the list wanted, as `PhotosField` hands it (quick add's and the
+  edit sheet's Save, Camera / Gallery and the × on screen 3): a new one is copied into the app's storage
+  (`shared/device/photoStore.js`'s `keepPhoto`) and queued; a removed one of the server's is queued to delete, one not
+  sent yet is dropped with its file (one on its way is deleted once it's there). `sendPhotos` sends the persisted
+  `photoQueue` after the outbox (sendOutbox dispatches it when done), one at a time — `uploadAttachment` with its
+  progress (`photoSending`: `{ id, progress }`), the kept file deleted once sent; an upload of a `local-<clientId>`
+  entry waits for it and moves to its id when it's sent; stops where sendOutbox stops; a 404 is done; another 4xx
+  refuses an upload (`retryPhoto(id)`), a refused delete is let go. `loadPhotoImages(ids)` asks `attachmentImage` once
+  each (`images`). Deleting an entry drops its photos still to go. `selectEntryPhotos(state, id)` (`EntryScreen`): the
+  server's, less those being removed, then the queue's with their `state`; `selectMonthData`'s entries carry
+  `photoCounts` (`{ total, waiting, failed }` — `EntryRow`'s "3 pics · 1 wait · 1 fail", the wait orange, the fail
+  red) while the queue has any of theirs.
+- `utils/photoQueue.js` — the photo queue's rules, pure: `queueUpload`, `queueRemoval`, `nextToSend` (in order, not
+  refused, its entry on the server), `renameEntry`, `entryPhotos`, `photoCounts`, `withPhotoCounts`.
+- `components/OutboxSender.js` — app-wide, no UI (`app/_layout.js`, inside `PersistGate`): `sendOutbox` and
+  `sendPhotos` on start, back in the foreground, and every minute while the app is in front.
   `FinanceScreen` and `EntryScreen` read it; their stories set it with `parameters: { state }`.
 
 ## Services layer — where all I/O lives
 
 Every network call and every device API (location, scheduled local
 notifications and their permission, `AppState`, the camera and gallery
-(`photoPickerService`), the file system and Android intents) lives in a plain module
+(`photoPickerService`), the file system (`photoStore`) and Android intents, an upload with its progress
+(`httpClient`'s `authorizedUpload`, over `XMLHttpRequest`)) lives in a plain module
 in its feature's `services/`, or under `src/shared/` (`device/`, `http/`) when several
 features use it — never inline inside a thunk
 and never inside a component. Services

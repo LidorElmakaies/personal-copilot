@@ -13,6 +13,9 @@ signed off 2026-12-07.
 Artboards 36–37 (a change your PC refused: "not saved", its notice, the entry says why with Edit it and Try again — L4.3)
 signed off 2026-12-09; the demo row they sit in (34–37) came off the canvas once L4.3 was built (2026-12-09).
 Artboards 34–35 (the camera refused: a notice under Camera / Gallery with Open settings — L5.1) signed off 2026-12-21.
+Artboards 36–37 (photos on their way: a ring filling to the real %, waiting for the server, refused with Try again, an ×
+on each, the row's "3 pics · 1 wait · 1 fail" — L5.3) signed off 2026-12-21. Asked the same day: the app and the
+canvas say "the server", never "your PC" — it will be a server.
 
 ## How we work through this plan
 
@@ -138,7 +141,7 @@ existing kit (`frontend.md`'s "Build for reuse").
 | `CategoryBar` | Category name, amount, a bar | — | U3 |
 | `SpentCard` | The "Spent this month" panel card | `GlowCard`, `CategoryBar` | U3 |
 | `ReviewBanner` | "October statement: 6 to answer" | — | U4 |
-| `ConnectionNotice` | "Can't reach your PC" / "2 entries waiting for your PC" | `Alert` | U4 |
+| `ConnectionNotice` | "Can't reach the server" / "2 entries waiting for the server" | `Alert` | U4 |
 | `ListToolbar` | Search field, all-filters button over the entries | `InputField` | U4b |
 | `CategoryFilterChips` | All · each category · "+ New", one row, scrolls sideways | `PillButton` | U4b |
 | `FilterSummary` | "Eating out · 8 entries · ₪640", the sort, Clear | — | U4b |
@@ -396,12 +399,12 @@ spending (e.g. vs last month)?
   counts, Hebrew 6 and 1); a new `pendingBorder` color in both palettes; Hebrew "פירוט אוקטובר: 6
   חיובים ממתינים לתשובה" / "MAX ••4821 · 36 כבר דווחו" (the card an isolate). `onPress` is a prop —
   the tab wires it to screen 6 in U4.4. On the phone in Storybook: as on the canvas, no JS errors.
-- [x] **U4.2 `ConnectionNotice`** — two variants: "Can't reach your PC — you can still add" and "2
-  entries waiting for your PC".
+- [x] **U4.2 `ConnectionNotice`** — two variants: "Can't reach the server — you can still add" and "2
+  entries waiting for the server".
   *Done 2026-11-14:* `components/ConnectionNotice.js` (an `Alert`, warning) + `ConnectionNotice.spec.js`
   + stories. `reachable` and `waiting` pick the variant: unreachable wins (the "not sent" badges show
-  what waits), nothing when all is sent. Hebrew "אין חיבור למחשב — אפשר להמשיך להוסיף" / "2 רשומות
-  ממתינות למחשב". On the phone in Storybook: both variants in both languages, no JS errors.
+  what waits), nothing when all is sent. Hebrew "אין חיבור לשרת — אפשר להמשיך להוסיף" / "2 רשומות
+  ממתינות לשרת". On the phone in Storybook: both variants in both languages, no JS errors.
 - [x] **U4.3 The + button** — the existing `FloatingButton`, above the tab bar, opens screen 2
   (empty sheet for now).
   *Done 2026-11-14:* on `FinanceScreen` as on the Calendar tab (bottom 20, the side's 20 — the left
@@ -812,7 +815,7 @@ showing while it's on; a card can be removed (artboard 10).
   button to TalkBack. Every icon-only control has a label.
 - [x] **U14.4 The canvas matches the app** — any change made during Phase U is on the canvas too.
   *Done 2026-12-01:* every artboard read against the app. Brought up to date: 1 (the settings icon, U13.3; "matched"
-  badges, U2; "1 entry waiting for your PC", U4.2), 2 and 18 ("I spent / I received", U6.5; the date as a "Today"
+  badges, U2; "1 entry waiting for the server", U4.2), 2 and 18 ("I spent / I received", U6.5; the date as a "Today"
   pill with a calendar, U6.3). The rest match, but for example numbers and messages that only show on a mistake.
 
 **Try it:** a full pretend month — add 5 entries, open one, run the monthly check, answer, close —
@@ -869,7 +872,7 @@ little as it can (unlike reminders and the calendar) — what Finance saves on t
 - [x] **L2.2 Create** — Save calls the API with a `client_id`; the list and `SpentCard` update.
   *Done 2026-12-07:* `financeSlice`'s `createEntry`: the entry joins its month at once, then the month is asked again so
   the totals are the server's. The sheet makes one `clientId` per opening and waits on Save (spinner, a second tap ignored);
-  if it fails it stays open: "Can't reach your PC — not saved yet. Try again" / "Couldn't save it. Try again" (L4's outbox
+  if it fails it stays open: "Can't reach the server — not saved yet. Try again" / "Couldn't save it. Try again" (L4's outbox
   will take the offline case). Photos aren't sent until L5. 694 tests.
 - [x] **L2.3 Your cards** — quick add has no card-digits field: it picks one of your cards (the most recently used first,
   that one chosen to start) or adds one with "+ Another card" (artboards 28–29). Your cards are one list on the server
@@ -903,8 +906,8 @@ for quick add, settings and the check (README §5, L2.3, L7.1).
   `EntryScreen` reads the entry, categories and cards from the slice; Edit saves through `updateEntry` (the sheet's
   spinner and save messages as in L2); photos still on the screen only (L5). The match is the server's to remove:
   `utils/entry.js`'s `editedEntry` is gone (the fake's `updateEntry` does it, tested there). Delete (artboards 30–33):
-  asks, then "Are you sure?" → "Yes, delete"; the X or a tap outside closes it; it waits on the PC (nothing closes it) and
-  goes back once deleted, or stays with "Can't reach your PC — not deleted. Try again" / "Couldn't delete it. Try again".
+  asks, then "Are you sure?" → "Yes, delete"; the X or a tap outside closes it; it waits on the server (nothing closes it) and
+  goes back once deleted, or stays with "Can't reach the server — not deleted. Try again" / "Couldn't delete it. Try again".
   `ConfirmModal` gained `onClose` (the X, no No), `busy`, `error`, `confirmVariant` — its other users unchanged. The
   review list itself is still example data until L6. 717 tests.
 
@@ -919,15 +922,15 @@ the same day). Only Finance's Delete uses it; Log Out, delete account and the re
 - [x] **L4.1 The queue** — persisted; new, edited and deleted entries wait there while the API is
   unreachable; sent on app start, back to foreground, and every minute while open; never twice.
   *Done 2026-12-09:* `utils/outbox.js` (the rules, pure) and `financeSlice`'s `outbox` (the only part persisted — the
-  store's `finance` config). Save, Edit and Delete still ask the PC first (the sheet waits as in L2/L3); only when it
+  store's `finance` config). Save, Edit and Delete still ask the server first (the sheet waits as in L2/L3); only when it
   doesn't answer does the change wait in the outbox — the thunk is fulfilled, the sheet closes, the entry shows at once
   with "not sent" (`local-<clientId>` until sent) and counts in "Spent this month" (that month's summary counted on the
   phone by the server's own `monthSummary` while something waiting changes it). A 500 still says "Couldn't save it".
   One item per entry: an edit of an unsent entry goes into its create, a delete drops it unsent; an entry already
-  waiting changes only through the outbox, so its changes reach the PC in order. Never twice: one send at a time, a
+  waiting changes only through the outbox, so its changes reach the server in order. Never twice: one send at a time, a
   create carries its `clientId`, and a `rev` per item — one changed while it was on its way is sent again (a create
   edited meanwhile becomes an edit of the entry the server made, one deleted meanwhile its delete). `sendOutbox`: oldest
-  first; stops at an unreachable PC or a 5xx; a 404 of an edit or delete is done; any other 4xx (e.g. a card removed
+  first; stops at an unreachable server or a 5xx; a 404 of an edit or delete is done; any other 4xx (e.g. a card removed
   meanwhile) marks it refused — it stays, not sent again until it's edited or deleted (how it shows: L4.2).
   `OutboxSender` (app-wide, `app/_layout.js`, inside `PersistGate`) sends on start, back in the foreground, and every
   minute while in front. The fake gained `saves-offline` (reads answer, every change unreachable): with `offline` the
@@ -935,9 +938,9 @@ the same day). Only Finance's Delete uses it; Log Out, delete account and the re
 - [x] **L4.2 The UI follows** — "not sent" badges, `ConnectionNotice` with the count.
   *Done 2026-12-09:* no new UI — U2's badge and U4.2's two notices, wired. The badge comes with the waiting entry
   (`notSent`, on the row and the entry screen). `ConnectionNotice` gets `selectReachable` (false once a change or a send
-  found the PC out of reach, or the month's last load did; any answer clears it — the slice's `unreachable`) and
-  `selectWaitingCount` (every item, refused ones too): "Can't reach your PC — you can still add", or, the PC back with
-  something still to go, "N entries waiting for your PC". The overlay keeps the server's order — each day newest first,
+  found the server out of reach, or the month's last load did; any answer clears it — the slice's `unreachable`) and
+  `selectWaitingCount` (every item, refused ones too): "Can't reach the server — you can still add", or, the server back with
+  something still to go, "N entries waiting for the server". The overlay keeps the server's order — each day newest first,
   an edited entry in its place (found on the phone: a waiting entry was listed under the day's older ones). New stories:
   the tab's `SavedUnreachable`, `Waiting`, `HebrewWaiting`; the entry screen's `NotSent`, `HebrewNotSent`. 742 tests.
   On the phone (the dev build, 2026-12-09): in "saves-offline", Coffee ₪25 added → closed at once, "not sent" on top
@@ -946,10 +949,10 @@ the same day). Only Finance's Delete uses it; Log Out, delete account and the re
   Open: a change the server refused (4xx) shows just "not sent", like one still waiting — saying why is new UI (canvas
   first); asked 2026-12-09 → L4.3.
 
-- [x] **L4.3 A change your PC refused** (artboards 36–37, added 2026-12-09) — a refused outbox item (a 4xx: e.g. its card
+- [x] **L4.3 A change the server refused** (artboards 36–37, added 2026-12-09) — a refused outbox item (a 4xx: e.g. its card
   was removed meanwhile) no longer looks like one still waiting: a red "not saved" badge on its row and on the entry,
-  and its own red notice on the tab, "1 entry your PC didn't take — open it to fix", which opens it. The entry shows a
-  red box, "Your PC didn't take this entry", why in plain words (a known refusal — a card no longer yours, an archived
+  and its own red notice on the tab, "1 entry the server didn't take — open it to fix", which opens it. The entry shows a
+  red box, "The server didn't take this entry", why in plain words (a known refusal — a card no longer yours, an archived
   category — gets its own sentence; anything else "Your PC couldn't save it."), and **Edit it** and **Try again**:
   Edit sends it again with the change; Try again sends it as it is (after fixing the cause elsewhere, e.g. adding the
   card back) — refused again, it stays as it is, with the reason. Delete stays at the bottom. It still counts in "Spent
@@ -987,8 +990,31 @@ after adding the card back). Signed off the same day → L4.3. Frontend bumped t
   Gallery still works." and Open settings (`openCameraSettings`, the app's page in Android's settings); gone with the
   next pick or the sheet. Stories: `CameraBlockedNotice`'s, `PhotosField`'s `CameraRefused` / `HebrewCameraRefused`.
   764 tests. Installed on the phone as 0.7.0-test.5, not yet tried there.
-- [ ] **L5.2 Shrinking** — ~1600 px JPEG, EXIF (incl. GPS) removed, before anything else.
-- [ ] **L5.3 Queue** — photos ride the outbox after their entry; a progress ring per photo.
+- [x] **L5.2 Shrinking** — ~1600 px JPEG, EXIF (incl. GPS) removed, before anything else.
+  *Done 2026-12-21:* `photoPickerService`'s `shrinkPhoto` over `expo-image-manipulator` (another native module: a new
+  build): decoded upright (Glide applies the EXIF rotation), the longest side to 1600 (`shared/utils/photoSize.js`'s
+  `shrinkResize`, never enlarged), saved again as an 80% JPEG even when already small — Android's `Bitmap.compress`
+  writes no EXIF, so the location goes. The picker's full-size copy in the app's cache is deleted (only there); the
+  decoded images are released at once. `pickPhotos` shrinks each as it's picked, one at a time (each full-size decode
+  is ~48 MB for 12 MP), before the sheet sees it; one that can't be shrunk is left out, the rest kept. 775 tests.
+  Open: a 200 MP photo decodes at full size (~800 MB) and is likely left out — rare, the camera saves 12 MP by
+  default. On the phone (the dev build, 2026-12-21): a photo added in the sheet came out 1200×1600, 184 KB, with no
+  EXIF block at all (only the colour profile) — read from the dev build's cache over adb (`run-as`; the release APK's
+  files can't be); the picker's `ImagePicker/` copy was gone.
+- [x] **L5.3 Queue** — photos ride the outbox after their entry; a progress ring per photo.
+  *Done 2026-12-21* (artboards 36–37): a persisted `photoQueue` in financeSlice (`utils/photoQueue.js`), apart from the
+  outbox: `changePhotos` takes the list wanted — a new photo is copied into the app's storage
+  (`shared/device/photoStore.js`; the cache may be emptied) and queued, the × on a sent one queues its delete, on one
+  not sent yet drops it with its file, on one on its way deletes it once there. `sendPhotos` goes after the outbox, one
+  at a time: an upload of a new entry waits for the entry and then goes to its id; the kept file is deleted once sent.
+  The real upload reports its progress (`httpClient`'s `authorizedUpload`, over `XMLHttpRequest`); the fake goes up in
+  tenths. On screen 3 each photo from the phone shows `waiting` (a clock, "Waiting for the server"), `sending` (a
+  `ProgressRing` filling, its real %) or `refused` ("The server didn't take this photo", Try again); the large photos
+  got an × that asks "Delete this photo?" first. The row: "3 pics · 1 wait · 1 fail" (wait orange, fail red).
+  The server's photos come from `attachmentImage` (`loadPhotoImages`); `photosOf` is left for the screens still on
+  example data. Stories: `PhotoStrip`'s `States` / `StatesSmall` / `HebrewStates` / `Sending` (the ring filling),
+  `EntryRow`'s and `FinanceScreen`'s `PhotosStillToGo` (+ Hebrew), `EntryScreen`'s `PhotosSending` / `PhotosWaiting`
+  (+ Hebrew). 804 tests. Not yet tried on the phone.
 
 **Try it:** add 3 photos (camera + gallery); check one's size and that it has no location (Claude
 reads the file); offline → they wait.

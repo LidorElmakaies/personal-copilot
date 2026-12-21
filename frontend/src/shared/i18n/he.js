@@ -35,6 +35,9 @@ export default {
   'photos.counter': '\u200E{n} / {total}',
   'photos.zoom': '\u200E{zoom}×',
   'photos.confirmRemove': 'למחוק את התמונה?',
+  'photos.waiting': 'ממתינה לשרת',
+  'photos.refused': 'השרת לא קיבל את התמונה',
+  'photos.retry': 'נסו שוב',
 
   // Durations — format.js's duration().
   'duration.hour': 'שעה',
@@ -218,13 +221,13 @@ export default {
   'finance.yesterday': 'אתמול',
   'finance.notSent': 'לא נשלח',
   'finance.notSaved': 'לא נשמר',
-  'finance.refusedTitle': 'המחשב לא קיבל את הרשומה',
+  'finance.refusedTitle': 'השרת לא קיבל את הרשומה',
   'finance.refusedCard':
     'כרטיס ••{last4} כבר לא ברשימת הכרטיסים שלך. אפשר לשנות את אמצעי התשלום — או להוסיף את הכרטיס בחזרה ולנסות שוב.',
   'finance.refusedCategory':
     'הקטגוריה {name} בארכיון. אפשר לבחור אחרת — או לשחזר אותה ולנסות שוב.',
   'finance.refusedOther':
-    'המחשב לא הצליח לשמור אותה. אפשר לערוך, לנסות שוב או למחוק.',
+    'השרת לא הצליח לשמור אותה. אפשר לערוך, לנסות שוב או למחוק.',
   'finance.refusedEdit': 'עריכה',
   'finance.refusedRetry': 'נסו שוב',
   'finance.matched': 'הותאם',
@@ -250,7 +253,7 @@ export default {
   'finance.cardRequired': 'צריך לבחור כרטיס',
   'finance.cardAddFailed': 'לא ניתן להוסיף את הכרטיס. נסו שוב',
   'finance.futureDay': 'התאריך לא יכול להיות בעתיד',
-  'finance.saveUnreachable': 'אין חיבור למחשב — עדיין לא נשמר. נסו שוב',
+  'finance.saveUnreachable': 'אין חיבור לשרת — עדיין לא נשמר. נסו שוב',
   'finance.saveFailed': 'לא ניתן לשמור. נסו שוב',
   'finance.anotherCard': '+ כרטיס אחר',
   'finance.issuerCard': '⁦{issuer} ••{last4}⁩',
@@ -286,7 +289,7 @@ export default {
   'statementError.notMaxText':
     'הורידו את פירוט החודש מהאתר של MAX כקובץ אקסל ובחרו אותו, או הדביקו את הטקסט.',
   'statementError.llm': 'לא ניתן להתחבר למודל השפה',
-  'statementError.llmText': '{tried} האם FreeToken פועל במחשב? הפירוט נשמר.',
+  'statementError.llmText': '{tried} האם FreeToken פועל בשרת? הפירוט נשמר.',
   'statementError.unknown': 'משהו השתבש',
   'statementError.unknownText':
     'לא הצלחנו לקרוא את הפירוט. שום דבר בהוצאות שלך לא השתנה — נסו שוב.',
@@ -319,7 +322,7 @@ export default {
   'finance.deleteSureTitle': 'בטוח?',
   'finance.deleteSureMessage': 'הרשומה "⁨{title}⁩" תימחק. אי אפשר לבטל את זה.',
   'finance.deleteYes': 'כן, למחוק',
-  'finance.deleteUnreachable': 'אין חיבור למחשב — לא נמחק. נסו שוב',
+  'finance.deleteUnreachable': 'אין חיבור לשרת — לא נמחק. נסו שוב',
   'finance.deleteFailed': 'לא ניתן למחוק. נסו שוב',
   'financeSettings.title': 'הגדרות כספים',
   'financeSettings.billingDay': '\u200F{card} · יום חיוב',
@@ -427,11 +430,11 @@ export default {
   'count.categories.one': 'קטגוריה אחת',
   'count.categories.other': '{n} קטגוריות',
   'finance.filters': 'כל המסננים',
-  'finance.unreachable': 'אין חיבור למחשב — אפשר להמשיך להוסיף',
-  'count.waitingForPC.one': 'רשומה אחת ממתינה למחשב',
-  'count.waitingForPC.other': '{n} רשומות ממתינות למחשב',
-  'count.refusedByPC.one': 'המחשב לא קיבל רשומה אחת — אפשר לפתוח ולתקן',
-  'count.refusedByPC.other': 'המחשב לא קיבל {n} רשומות — אפשר לפתוח ולתקן',
+  'finance.unreachable': 'אין חיבור לשרת — אפשר להמשיך להוסיף',
+  'count.waitingForServer.one': 'רשומה אחת ממתינה לשרת',
+  'count.waitingForServer.other': '{n} רשומות ממתינות לשרת',
+  'count.refusedByServer.one': 'השרת לא קיבל רשומה אחת — אפשר לפתוח ולתקן',
+  'count.refusedByServer.other': 'השרת לא קיבל {n} רשומות — אפשר לפתוח ולתקן',
   'count.alreadyReported.one': 'אחד כבר דווח',
   'count.alreadyReported.other': '{n} כבר דווחו',
   'count.linesRead.one': 'שורה אחת נקראה',
@@ -442,8 +445,12 @@ export default {
   'count.moreCategories.other': '+ עוד {n} קטגוריות',
   // A right-to-left mark first: the line stays a Hebrew one when a category is typed in English.
   'finance.details': '\u200F{details}',
-  'count.photos.one': 'תמונה אחת',
+  'count.photos.one': '1 תמונה',
   'count.photos.other': '{n} תמונות',
+  'count.photosWaiting.one': '1 ממתינה',
+  'count.photosWaiting.other': '{n} ממתינות',
+  'count.photosFailed.one': '1 נכשלה',
+  'count.photosFailed.other': '{n} נכשלו',
   // ••4821 kept left to right inside the Hebrew line (an isolate), as on the canvas.
   'paidWith.card': 'כרטיס \u2066••{last4}\u2069',
   'paidWith.cardShort': '⁦••{last4}⁩',

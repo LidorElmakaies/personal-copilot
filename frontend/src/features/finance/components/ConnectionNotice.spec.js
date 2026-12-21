@@ -24,21 +24,21 @@ async function renderIn(language, props) {
 }
 
 describe('ConnectionNotice', () => {
-  it('says the PC is unreachable, even with entries waiting', async () => {
+  it('says the server is unreachable, even with entries waiting', async () => {
     await renderIn('en', { reachable: false, waiting: 2 });
     expect(
-      screen.getByText("Can't reach your PC — you can still add"),
+      screen.getByText("Can't reach the server — you can still add"),
     ).toBeTruthy();
   });
 
-  it('counts the entries waiting once the PC is reachable', async () => {
+  it('counts the entries waiting once the server is reachable', async () => {
     await renderIn('en', { reachable: true, waiting: 2 });
-    expect(screen.getByText('2 entries waiting for your PC')).toBeTruthy();
+    expect(screen.getByText('2 entries waiting for the server')).toBeTruthy();
   });
 
   it('says it in Hebrew, one entry in the singular', async () => {
     await renderIn('he', { reachable: true, waiting: 1 });
-    expect(screen.getByText('רשומה אחת ממתינה למחשב')).toBeTruthy();
+    expect(screen.getByText('רשומה אחת ממתינה לשרת')).toBeTruthy();
   });
 
   it('shows nothing when reachable with nothing waiting', async () => {
@@ -46,7 +46,7 @@ describe('ConnectionNotice', () => {
     expect(screen.toJSON()).toBeNull();
   });
 
-  it('the entries the PC refused: their own notice, which opens one; with the waiting one too', async () => {
+  it('the entries the server refused: their own notice, which opens one; with the waiting one too', async () => {
     const onOpenRefused = jest.fn();
     await renderIn('en', {
       reachable: true,
@@ -54,9 +54,9 @@ describe('ConnectionNotice', () => {
       refused: 1,
       onOpenRefused,
     });
-    expect(screen.getByText('2 entries waiting for your PC')).toBeTruthy();
+    expect(screen.getByText('2 entries waiting for the server')).toBeTruthy();
     await fireEvent.press(
-      screen.getByText("1 entry your PC didn't take — open it to fix"),
+      screen.getByText("1 entry the server didn't take — open it to fix"),
     );
     expect(onOpenRefused).toHaveBeenCalled();
   });
@@ -64,7 +64,7 @@ describe('ConnectionNotice', () => {
   it('refused only, in Hebrew, two of them', async () => {
     await renderIn('he', { reachable: true, waiting: 0, refused: 2 });
     expect(
-      screen.getByText('המחשב לא קיבל 2 רשומות — אפשר לפתוח ולתקן'),
+      screen.getByText('השרת לא קיבל 2 רשומות — אפשר לפתוח ולתקן'),
     ).toBeTruthy();
   });
 });

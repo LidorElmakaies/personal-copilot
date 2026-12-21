@@ -1,4 +1,4 @@
-// Why the PC refused a waiting entry (L4.3), told from what the phone knows — its cards and categories —
+// Why the server refused a waiting entry (L4.3), told from what the phone knows — its cards and categories —
 // not from the server's message: `{ key, params }` for translate(). A card no longer yours, a category
 // archived; anything else the general one.
 export function refusalReason(entry, cards, categories) {

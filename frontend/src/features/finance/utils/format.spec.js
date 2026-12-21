@@ -133,10 +133,10 @@ describe('entryDetails', () => {
   // The category is the user's, in an isolate (\u2068…\u2069): its own direction in either line.
   it('joins the category, how it was paid and the photos', () => {
     expect(entryDetails(en, entry('card', 2), 'Groceries')).toBe(
-      '\u200E\u2068Groceries\u2069 · Card ••4821 · 2 photos',
+      '\u200E\u2068Groceries\u2069 · Card ••4821 · 2 pics',
     );
     expect(entryDetails(en, entry('paybox', 1), 'Gifts')).toBe(
-      '\u200E\u2068Gifts\u2069 · PayBox · 1 photo',
+      '\u200E\u2068Gifts\u2069 · PayBox · 1 pic',
     );
     expect(entryDetails(en, entry('cash'), 'Groceries')).toBe(
       '\u200E\u2068Groceries\u2069 · Cash',
@@ -149,7 +149,7 @@ describe('entryDetails', () => {
     );
     // A card is only its digits there, to fit beside a badge.
     expect(entryDetails(en, entry('card', 2), 'Groceries', 'Today')).toBe(
-      '‎Today · ⁨Groceries⁩ · ••4821 · 2 photos',
+      '‎Today · ⁨Groceries⁩ · ••4821 · 2 pics',
     );
     expect(entryDetails(he, entry('card'), 'סופר', 'היום')).toBe(
       '‏היום · ⁨סופר⁩ · ⁦••4821⁩',
@@ -167,7 +167,7 @@ describe('entryDetails', () => {
 
   it('in Hebrew keeps the card digits left to right', () => {
     expect(entryDetails(he, entry('card', 1), 'סופר')).toBe(
-      '\u200F\u2068סופר\u2069 · כרטיס \u2066••4821\u2069 · תמונה אחת',
+      '\u200F\u2068סופר\u2069 · כרטיס \u2066••4821\u2069 · 1 תמונה',
     );
     expect(entryDetails(he, entry('bit'), 'אוכל בחוץ')).toBe(
       '\u200F\u2068אוכל בחוץ\u2069 · ביט',

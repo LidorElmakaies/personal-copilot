@@ -5,8 +5,8 @@ import { count } from '../../../shared/i18n/format';
 import { useIsRTL, useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 
-// Screen 1's notes on the PC link: unreachable, or entries still waiting to be sent; and, on its own, the
-// entries the PC refused (`refused`, artboard 36), which `onOpenRefused` opens. Both can show.
+// Screen 1's notes on the server link: unreachable, or entries still waiting to be sent; and, on its own, the
+// entries the server refused (`refused`, artboard 36), which `onOpenRefused` opens. Both can show.
 export default function ConnectionNotice({
   reachable,
   waiting = 0,
@@ -36,7 +36,7 @@ export default function ConnectionNotice({
           ]}
         >
           <Text style={[styles.refusedText, { color: colors.error }]}>
-            {count(translate, 'count.refusedByPC', refused)}
+            {count(translate, 'count.refusedByServer', refused)}
           </Text>
           <Ionicons
             name="chevron-forward"
@@ -49,7 +49,7 @@ export default function ConnectionNotice({
       {link && (
         <Alert variant="warning">
           {reachable
-            ? count(translate, 'count.waitingForPC', waiting)
+            ? count(translate, 'count.waitingForServer', waiting)
             : translate('finance.unreachable')}
         </Alert>
       )}

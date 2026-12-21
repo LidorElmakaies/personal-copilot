@@ -79,12 +79,13 @@ export const cardName = (translate, { issuer, cardLast4 }) =>
 export const paidWithName = (translate, paidWith) =>
   translate(paidWith === 'card' ? 'finance.card' : `paidWith.${paidWith}`);
 
-// An entry's line under what it was for: "Groceries · Card ••4821 · 2 photos"; `day` (a dayLabel, for
+// An entry's line under what it was for: "Groceries · Card ••4821 · 2 pics" (all its photos, those still to
+// go too — `photoCounts`, utils/photoQueue.js; EntryRow adds "· 1 wait · 1 fail"); `day` (a dayLabel, for
 // the list sorted by amount) leads it and shortens a card to its digits, so the line fits beside a badge:
 // "Oct 14 · Groceries · ••4821". `category` (its name), in either language, is
 // a first-strong isolate — see frontend.md's "A line takes its direction…".
 export function entryDetails(translate, entry, category, day) {
-  const photos = entry.attachmentIds.length;
+  const photos = entry.photoCounts?.total ?? entry.attachmentIds.length;
   const parts = [
     day,
     isolate(category),

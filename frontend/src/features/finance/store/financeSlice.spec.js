@@ -2,21 +2,27 @@ import { configureStore } from '@reduxjs/toolkit';
 import {
   CameraDeniedError,
   pickPhotos as pickFromDevice,
+  shrinkPhoto,
 } from '../../../shared/device/photoPickerService';
+import { dropPhoto, keepPhoto } from '../../../shared/device/photoStore';
 import api from '../services/api';
 import financeReducer, {
   addCard,
+  changePhotos,
   createCategory,
   createEntry,
   deleteEntry,
   fetchMonth,
   loadFinance,
+  loadPhotoImages,
   pickPhotos,
   refreshFinance,
   retryEntry,
+  retryPhoto,
   selectCards,
   selectCategories,
   selectEntry,
+  selectEntryPhotos,
   selectFirstRefusedId,
   selectMonthData,
   selectReachable,
@@ -26,6 +32,7 @@ import financeReducer, {
   selectShownTotals,
   selectWaitingCount,
   sendOutbox,
+  sendPhotos,
   showMonth,
   updateEntry,
 } from './financeSlice';
@@ -41,6 +48,13 @@ jest.mock('../services/api', () => {
 jest.mock('../../../shared/device/photoPickerService', () => ({
   ...jest.requireActual('../../../shared/device/photoPickerService'),
   pickPhotos: jest.fn(),
+  shrinkPhoto: jest.fn(),
+}));
+
+// Photos kept in the app's storage: under their own name.
+jest.mock('../../../shared/device/photoStore', () => ({
+  keepPhoto: jest.fn((uri, name) => Promise.resolve(`file:///kept/${name}`)),
+  dropPhoto: jest.fn(() => Promise.resolve()),
 }));
 
 // The month asked again after a create isn't awaited by it.
@@ -396,7 +410,7 @@ describe('finance slice', () => {
       await settle();
     };
 
-    it('a Save that can’t reach the PC waits there: shown at once, not sent, in the total', async () => {
+    it('a Save that can’t reach the server waits there: shown at once, not sent, in the total', async () => {
       await store.dispatch(loadFinance());
       const before = october().summary.spentAgorot;
       api.setMode('offline');
@@ -412,7 +426,7 @@ describe('finance slice', () => {
       });
     });
 
-    it('sent once the PC answers: one entry on the server, the outbox empty', async () => {
+    it('sent once the server answers: one entry on the server, the outbox empty', async () => {
       await store.dispatch(loadFinance());
       api.setMode('offline');
       await store.dispatch(createEntry(bread('l4-b')));
@@ -465,7 +479,7 @@ describe('finance slice', () => {
       expect(await onServer('l4-e')).toEqual([]);
     });
 
-    it('an edit and a delete of saved entries wait, show at once, then reach the PC', async () => {
+    it('an edit and a delete of saved entries wait, show at once, then reach the server', async () => {
       const kept = await added('l4-f');
       const gone = await added('l4-g');
       const before = spent();
@@ -489,7 +503,7 @@ describe('finance slice', () => {
       expect(spent()).toBe(before - 4000 - 5000);
     });
 
-    it('once an entry waits, its next edit waits behind it even with the PC back', async () => {
+    it('once an entry waits, its next edit waits behind it even with the server back', async () => {
       const entry = await added('l4-h');
       api.setMode('offline');
       await store.dispatch(
@@ -544,7 +558,7 @@ describe('finance slice', () => {
       expect(await onServer('l4-j')).toHaveLength(1);
     });
 
-    it('a waiting delete of one already gone on the PC is done (404)', async () => {
+    it('a waiting delete of one already gone on the server is done (404)', async () => {
       const entry = await added('l4-k');
       api.setMode('offline');
       await store.dispatch(deleteEntry(entry.id));
@@ -554,7 +568,7 @@ describe('finance slice', () => {
       expect(outbox()).toEqual([]);
     });
 
-    it('the PC out of reach while saving: not reachable, one waiting; any answer makes it reachable', async () => {
+    it('the server out of reach while saving: not reachable, one waiting; any answer makes it reachable', async () => {
       await store.dispatch(loadFinance());
       expect(selectReachable(store.getState())).toBe(true);
       api.setMode('offline');
@@ -571,7 +585,7 @@ describe('finance slice', () => {
       expect(selectWaitingCount(store.getState())).toBe(0);
     });
 
-    it('an edit behind one already waiting doesn’t say the PC is out of reach', async () => {
+    it('an edit behind one already waiting doesn’t say the server is out of reach', async () => {
       const entry = await added('l4-n');
       api.setMode('offline');
       await store.dispatch(
@@ -626,31 +640,80 @@ describe('finance slice', () => {
   });
 
   describe('pickPhotos', () => {
-    it('gives each picked photo its own id and an image source', async () => {
+    // As the device does it: a 1600 px JPEG of each, under a new name.
+    const shrinkTo = (uri) =>
+      Promise.resolve({
+        uri: uri.replace('.jpg', '-small.jpg'),
+        width: 1600,
+        height: 1200,
+      });
+
+    it('shrinks each picked photo, in the order picked, and gives each its own id', async () => {
       pickFromDevice.mockResolvedValue([
         { uri: 'file:///a.jpg', width: 4000, height: 3000 },
         { uri: 'file:///b.jpg', width: 3000, height: 4000 },
       ]);
+      shrinkPhoto.mockImplementation(shrinkTo);
       const store = makeStore();
       const before = store.getState();
       const photos = await store.dispatch(pickPhotos('gallery')).unwrap();
       expect(pickFromDevice).toHaveBeenCalledWith('gallery');
+      expect(shrinkPhoto.mock.calls).toEqual([
+        ['file:///a.jpg'],
+        ['file:///b.jpg'],
+      ]);
       expect(photos).toEqual([
         {
           id: expect.stringMatching(/^photo-/),
-          source: { uri: 'file:///a.jpg' },
-          width: 4000,
-          height: 3000,
+          source: { uri: 'file:///a-small.jpg' },
+          width: 1600,
+          height: 1200,
         },
         {
           id: expect.stringMatching(/^photo-/),
-          source: { uri: 'file:///b.jpg' },
-          width: 3000,
-          height: 4000,
+          source: { uri: 'file:///b-small.jpg' },
+          width: 1600,
+          height: 1200,
         },
       ]);
       expect(photos[0].id).not.toBe(photos[1].id);
       expect(store.getState()).toEqual(before);
+    });
+
+    it('shrinks one at a time', async () => {
+      pickFromDevice.mockResolvedValue([
+        { uri: 'file:///a.jpg' },
+        { uri: 'file:///b.jpg' },
+      ]);
+      let running = 0;
+      let most = 0;
+      shrinkPhoto.mockImplementation(async (uri) => {
+        running += 1;
+        most = Math.max(most, running);
+        await settle();
+        running -= 1;
+        return shrinkTo(uri);
+      });
+      await makeStore().dispatch(pickPhotos('gallery')).unwrap();
+      expect(most).toBe(1);
+    });
+
+    it('leaves out a photo that could not be shrunk, keeps the rest', async () => {
+      pickFromDevice.mockResolvedValue([
+        { uri: 'file:///a.jpg' },
+        { uri: 'file:///huge.jpg' },
+        { uri: 'file:///c.jpg' },
+      ]);
+      shrinkPhoto.mockImplementation((uri) =>
+        uri.includes('huge')
+          ? Promise.reject(new Error('Out of memory'))
+          : shrinkTo(uri),
+      );
+      const photos = await makeStore().dispatch(pickPhotos('gallery')).unwrap();
+      expect(photos.map((p) => p.source.uri)).toEqual([
+        'file:///a-small.jpg',
+        'file:///c-small.jpg',
+      ]);
     });
 
     it('resolves nothing when cancelled', async () => {
@@ -662,9 +725,209 @@ describe('finance slice', () => {
 
     it('rejects { denied: true } when the camera is refused', async () => {
       pickFromDevice.mockRejectedValue(new CameraDeniedError('denied'));
+      shrinkPhoto.mockClear();
       await expect(
         makeStore().dispatch(pickPhotos('camera')).unwrap(),
       ).rejects.toEqual({ denied: true });
+      expect(shrinkPhoto).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the photo queue', () => {
+    const queue = () => store.getState().finance.photoQueue;
+    const photo = (n) => ({
+      id: `photo-q${n}`,
+      source: { uri: `file:///cache/q${n}.jpg` },
+    });
+    const groceries = async () =>
+      (await api.listEntries(null, '2026-10')).find(
+        (e) => e.description === 'Weekly groceries',
+      );
+    const shown = (id) => selectEntryPhotos(store.getState(), id);
+    const add = async (entryId, photos) => {
+      await store.dispatch(
+        changePhotos({ entryId, photos: [...shown(entryId), ...photos] }),
+      );
+      await settle();
+    };
+
+    beforeEach(() => {
+      keepPhoto.mockClear();
+      dropPhoto.mockClear();
+    });
+
+    it('a new photo is kept, queued, sent with its progress, and then is one of the server’s', async () => {
+      await store.dispatch(loadFinance());
+      const { id, attachmentIds } = await groceries();
+      const progress = [];
+      const unsubscribe = store.subscribe(() => {
+        const sending = store.getState().finance.photoSending;
+        if (sending && sending.progress !== progress.at(-1))
+          progress.push(sending.progress);
+      });
+      await add(id, [photo(1)]);
+      unsubscribe();
+      expect(keepPhoto).toHaveBeenCalledWith(
+        'file:///cache/q1.jpg',
+        'photo-q1.jpg',
+      );
+      expect(progress).toEqual([
+        0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1,
+      ]);
+      expect(queue()).toEqual([]);
+      expect(dropPhoto).toHaveBeenCalledWith('file:///kept/photo-q1.jpg');
+      const after = await groceries();
+      expect(after.attachmentIds).toHaveLength(attachmentIds.length + 1);
+      expect(shown(id).map((p) => p.attachmentId)).toEqual(after.attachmentIds);
+    });
+
+    it('waits while the server is out of reach — "waiting", counted on its row — and goes once it answers', async () => {
+      await store.dispatch(loadFinance());
+      const { id } = await groceries();
+      api.setMode('offline');
+      await add(id, [photo(2)]);
+      expect(store.getState().finance.unreachable).toBe(true);
+      expect(shown(id).at(-1)).toMatchObject({
+        id: 'photo-q2',
+        source: { uri: 'file:///kept/photo-q2.jpg' },
+        state: 'waiting',
+      });
+      const row = selectMonthData(store.getState(), '2026-10').entries.find(
+        (e) => e.id === id,
+      );
+      expect(row.photoCounts).toEqual({
+        total: row.attachmentIds.length + 1,
+        waiting: 1,
+        failed: 0,
+      });
+      api.setMode('normal');
+      await store.dispatch(sendPhotos());
+      await settle();
+      expect(queue()).toEqual([]);
+      expect(shown(id).every((p) => !p.state)).toBe(true);
+    });
+
+    it('a new entry’s photos wait for the entry, then ride behind it to its new id', async () => {
+      await store.dispatch(loadFinance());
+      api.setMode('offline');
+      const entry = await store
+        .dispatch(createEntry(bread('l5-photo')))
+        .unwrap();
+      await add(entry.id, [photo(3)]);
+      expect(queue()).toMatchObject([
+        { id: 'photo-q3', entryId: 'local-l5-photo' },
+      ]);
+      api.setMode('normal');
+      await store.dispatch(sendOutbox());
+      await settle();
+      await settle();
+      expect(queue()).toEqual([]);
+      const [sent] = (await api.listEntries(null, '2026-10')).filter(
+        (e) => e.clientId === 'l5-photo',
+      );
+      expect(sent.attachmentIds).toHaveLength(1);
+    });
+
+    it('refused (a 4xx): "refused" until Try again', async () => {
+      await store.dispatch(loadFinance());
+      const { id } = await groceries();
+      const upload = jest
+        .spyOn(api, 'uploadAttachment')
+        .mockRejectedValueOnce(
+          Object.assign(new Error('Too large'), { status: 413 }),
+        );
+      await add(id, [photo(4)]);
+      expect(shown(id).at(-1)).toMatchObject({ state: 'refused' });
+      expect(queue()[0].rejected).toEqual({
+        message: 'Too large',
+        status: 413,
+      });
+      upload.mockRestore();
+      await store.dispatch(retryPhoto('photo-q4'));
+      await settle();
+      expect(queue()).toEqual([]);
+    });
+
+    it('the X: one of the server’s is deleted there; one not sent yet is dropped with its file', async () => {
+      await store.dispatch(loadFinance());
+      const { id, attachmentIds } = await groceries();
+      api.setMode('offline');
+      await add(id, [photo(5)]);
+      const [first] = shown(id);
+      await store.dispatch(
+        changePhotos({
+          entryId: id,
+          photos: shown(id).filter(
+            (p) => p.id !== first.id && p.id !== 'photo-q5',
+          ),
+        }),
+      );
+      expect(dropPhoto).toHaveBeenCalledWith('file:///kept/photo-q5.jpg');
+      expect(queue()).toMatchObject([
+        { kind: 'delete', attachmentId: first.attachmentId },
+      ]);
+      expect(shown(id).map((p) => p.id)).not.toContain(first.id);
+      api.setMode('normal');
+      await store.dispatch(sendPhotos());
+      await settle();
+      expect(queue()).toEqual([]);
+      expect((await groceries()).attachmentIds).toEqual(
+        attachmentIds.filter((a) => a !== first.attachmentId),
+      );
+    });
+
+    it('the X on one on its way: deleted on the server once it’s there', async () => {
+      await store.dispatch(loadFinance());
+      const { id, attachmentIds } = await groceries();
+      // Hold the upload until the X is pressed.
+      const real = api.uploadAttachment;
+      let release;
+      api.uploadAttachment = (...args) =>
+        new Promise((resolve, reject) => {
+          release = () => real(...args).then(resolve, reject);
+        });
+      const sending = store.dispatch(
+        changePhotos({ entryId: id, photos: [...shown(id), photo(6)] }),
+      );
+      await settle();
+      expect(shown(id).at(-1)).toMatchObject({ state: 'sending' });
+      await store.dispatch(
+        changePhotos({
+          entryId: id,
+          photos: shown(id).filter((p) => p.id !== 'photo-q6'),
+        }),
+      );
+      release();
+      api.uploadAttachment = real;
+      await sending;
+      await settle();
+      await store.dispatch(sendPhotos());
+      await settle();
+      expect(queue()).toEqual([]);
+      expect((await groceries()).attachmentIds).toEqual(attachmentIds);
+    });
+
+    it('deleting the entry drops its photos still to go', async () => {
+      await store.dispatch(loadFinance());
+      api.setMode('offline');
+      const entry = await store
+        .dispatch(createEntry(bread('l5-gone')))
+        .unwrap();
+      await add(entry.id, [photo(7)]);
+      await store.dispatch(deleteEntry(entry.id));
+      expect(queue()).toEqual([]);
+      expect(dropPhoto).toHaveBeenCalledWith('file:///kept/photo-q7.jpg');
+    });
+
+    it('loads what an <Image> shows of the server’s photos, once each', async () => {
+      await store.dispatch(loadFinance());
+      const { id, attachmentIds } = await groceries();
+      const image = jest.spyOn(api, 'attachmentImage');
+      await store.dispatch(loadPhotoImages(attachmentIds));
+      await store.dispatch(loadPhotoImages(attachmentIds));
+      expect(image).toHaveBeenCalledTimes(attachmentIds.length);
+      expect(shown(id).every((p) => p.source)).toBe(true);
+      image.mockRestore();
     });
   });
 });

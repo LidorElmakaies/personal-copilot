@@ -12,7 +12,7 @@ const entry = (own) => ({
   ...own,
 });
 
-describe('why the PC refused an entry', () => {
+describe('why the server refused an entry', () => {
   it('a card no longer yours', () => {
     expect(
       refusalReason(

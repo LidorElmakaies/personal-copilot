@@ -191,7 +191,7 @@ describe('QuickAddSheet', () => {
     await fillIn();
     await act(save);
     expect(
-      screen.getByText("Can't reach your PC — not saved yet. Try again"),
+      screen.getByText("Can't reach the server — not saved yet. Try again"),
     ).toBeTruthy();
     await act(save);
     expect(screen.getByText("Couldn't save it. Try again")).toBeTruthy();

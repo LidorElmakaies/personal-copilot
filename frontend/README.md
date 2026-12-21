@@ -4,7 +4,7 @@ Expo/React Native app, built as an Android APK — optional login/register (the 
 tab (clock, dates, Shabbat times for the device's location, and a candle-lighting reminder bell),
 a Calendar tab (the Jewish-calendar month; the user's own reminders on it, added and
 edited in a bottom sheet — both kinds of reminder kept on the phone, no login needed), a Finance tab (daily entries and the monthly card-statement check — the tab's month from
-the fake API in the app, the other screens on example data, nothing saved on the PC yet — `docs/plans/finance/`) and a Settings
+the fake API in the app, the other screens on example data, nothing saved on the server yet — `docs/plans/finance/`) and a Settings
 tab (language — Hebrew mirrors the app right to left after a restart — and theme). The
 bar holds only those four: an auth-gated Account tab (notifications, email/password, profile,
 logout, delete account) and an admins-only Admin tab of service status are hidden (`hidden: true`

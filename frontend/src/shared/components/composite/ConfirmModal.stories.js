@@ -37,7 +37,7 @@ export const Busy = {
   argTypes: { onClose: { action: 'closed' } },
 };
 export const Failed = {
-  args: { ...sure, error: "Can't reach your PC — not deleted. Try again" },
+  args: { ...sure, error: "Can't reach the server — not deleted. Try again" },
   argTypes: { onClose: { action: 'closed' } },
 };
 export const HebrewAreYouSure = {
@@ -47,7 +47,7 @@ export const HebrewAreYouSure = {
     message: 'הרשומה "קניות שבועיות" תימחק. אי אפשר לבטל את זה.',
     confirmLabel: 'כן, למחוק',
     confirmVariant: 'danger',
-    error: 'אין חיבור למחשב — לא נמחק. נסו שוב',
+    error: 'אין חיבור לשרת — לא נמחק. נסו שוב',
   },
   argTypes: { onClose: { action: 'closed' } },
 };

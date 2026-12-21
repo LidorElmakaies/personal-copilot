@@ -17,8 +17,8 @@ environment to read later. `node devops/android/apk.js build` sets them for the 
   registry's `latest.json`. Unset in a dev server ("dev").
 - **`EXPO_PUBLIC_FAKE_API`** — how the Finance tab's fake API (the Finance plan's Phase L —
   `finance/services/financeApi.fake.js`, read through `src/shared/config/fakeApi.js`) answers: `slow`
-  (3 s a call — the loading states), `offline` (every call as if the PC never answered — the tab can't
-  load), `saves-offline` (reads answer, every change as if the PC never answered — Finance's outbox),
+  (3 s a call — the loading states), `offline` (every call as if the server never answered — the tab can't
+  load), `saves-offline` (reads answer, every change as if the server never answered — Finance's outbox),
   `fails` (every call a server error); unset or anything else, `normal` — every APK. Set it for a dev server
   with `--clear` (it's baked into the cached bundle), e.g. `EXPO_PUBLIC_FAKE_API=offline APP_VARIANT=dev …
   npx expo start … --clear`; back to normal the same way without it.

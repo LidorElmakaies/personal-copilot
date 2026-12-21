@@ -24,6 +24,7 @@ import SpentCard from '../components/SpentCard';
 import { FINANCE_SETTINGS, STATEMENT, STATEMENT_LINES, TODAY } from '../mocks';
 import {
   addCard,
+  changePhotos,
   createCategory,
   createEntry,
   loadFinance,
@@ -61,7 +62,7 @@ const NO_ENTRIES = [];
 
 // The Finance tab, screen 1: the shown month from the finance slice (the API — the fake in Phase L),
 // loaded on opening, on ‹ ›, by pulling down and by Retry; Quick add's Save creates through it
-// (its photos wait for L5; the PC out of reach, it waits in the outbox — the notice says so, or counts
+// (its photos queued behind it — changePhotos; the server out of reach, it waits in the outbox — the notice says so, or counts
 // what waits; one it refused has its own notice, which opens it — L4.3), its cards are yours from it and "+ Another card" adds one. The statement banner is still example data
 // (L6). The list's search, filters and sort are the shown month's: they clear on another month or
 // leaving the tab.
@@ -222,7 +223,11 @@ export default function FinanceScreen() {
         onAddCard={(last4) => dispatch(addCard(last4)).unwrap()}
         today={TODAY}
         pickPhotos={(source) => dispatch(pickPhotos(source)).unwrap()}
-        onSave={(fields) => dispatch(createEntry(fields)).unwrap()}
+        onSave={async (fields, photos) => {
+          const entry = await dispatch(createEntry(fields)).unwrap();
+          if (photos?.length > 0)
+            dispatch(changePhotos({ entryId: entry.id, photos }));
+        }}
       />
       <FilterSheet
         visible={filtering}

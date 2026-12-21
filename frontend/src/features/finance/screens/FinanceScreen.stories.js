@@ -1,6 +1,7 @@
 import { RequireAuthNotice } from '../../account';
-import { CATEGORIES, OCTOBER_ENTRIES, STATEMENT_CARDS } from '../mocks';
+import { CATEGORIES, OCTOBER_ENTRIES, STATEMENT_CARDS, TODAY } from '../mocks';
 import { markRejected, queueCreate } from '../utils/outbox';
+import { markPhotoRejected, queueUpload } from '../utils/photoQueue';
 import { monthSummary } from '../utils/spending';
 import FinanceScreen from './FinanceScreen';
 
@@ -30,6 +31,10 @@ const finance = (
     months: month ? { '2026-10': month } : {},
     cards: { status: 'succeeded', error: null, items: CARDS },
     sending: false,
+    photoQueue: [],
+    sendingPhotos: false,
+    photoSending: null,
+    images: {},
     ...outbox,
   },
 });
@@ -71,7 +76,7 @@ export const Loading = {
     ),
   },
 };
-// Nothing loaded: the PC out of reach ("offline"), or an error ("fails") — both with Retry.
+// Nothing loaded: the server out of reach ("offline"), or an error ("fails") — both with Retry.
 export const Unreachable = {
   parameters: {
     state: finance({ ...nothing, status: 'failed', error: offline }),
@@ -96,7 +101,7 @@ export const HebrewRefreshUnreachable = {
     state: finance(october({ status: 'failed', error: offline })),
   },
 };
-// A Save the PC didn't get: "not sent" on its row, and the notice says you can still add — or, the PC
+// A Save the server didn't get: "not sent" on its row, and the notice says you can still add — or, the server
 // answering again, counts what waits.
 export const SavedUnreachable = {
   parameters: {
@@ -114,7 +119,7 @@ export const HebrewWaiting = {
     state: finance(sentOctober(), undefined, danaWaits(false)),
   },
 };
-// The PC refused a Save (artboard 36): Coffee by a card no longer yours — "not saved", and its own notice.
+// The server refused a Save (artboard 36): Coffee by a card no longer yours — "not saved", and its own notice.
 const coffeeRefused = () => {
   const outbox = queueCreate([], {
     clientId: 'coffee',
@@ -155,7 +160,34 @@ export const LoggedOut = {
   render: () => (
     <RequireAuthNotice
       title="Finance"
-      message="Your entries and receipts are kept on your PC, so they survive reinstalling the app. Log in to use them."
+      message="Your entries and receipts are kept on the server, so they survive reinstalling the app. Log in to use them."
     />
   ),
+};
+
+// Photos still to go on today's groceries (artboard 37): its row says "3 pics · 1 wait · 1 fail".
+const GROCERIES = OCTOBER_ENTRIES.find(
+  (e) => e.description === 'Weekly groceries' && e.occurredOn === TODAY,
+).id;
+const photosToGo = {
+  outbox: [],
+  unreachable: true,
+  photoQueue: markPhotoRejected(
+    ['photo-w', 'photo-r'].reduce(
+      (q, id) =>
+        queueUpload(q, { id, entryId: GROCERIES, uri: `file:///${id}.jpg` }),
+      [],
+    ),
+    'photo-r',
+    { message: 'File too large', status: 413 },
+  ),
+};
+export const PhotosStillToGo = {
+  parameters: { state: finance(sentOctober(), undefined, photosToGo) },
+};
+export const HebrewPhotosStillToGo = {
+  parameters: {
+    language: 'he',
+    state: finance(sentOctober(), undefined, photosToGo),
+  },
 };

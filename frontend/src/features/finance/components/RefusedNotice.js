@@ -9,7 +9,7 @@ import GradientButton from '../../../shared/components/base/buttons/GradientButt
 import { usePlainInHebrew, useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 
-// Artboard 37: an entry the PC refused — why (`reason`: `{ key, params }`, utils/refusal.js), Edit it, and
+// Artboard 37: an entry the server refused — why (`reason`: `{ key, params }`, utils/refusal.js), Edit it, and
 // Try again (sends it as it is; `retrying` while it's on its way, a second tap ignored).
 export default function RefusedNotice({ reason, onEdit, onRetry, retrying }) {
   const { colors } = useAppTheme();

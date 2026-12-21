@@ -51,4 +51,40 @@ describe('PhotoStrip', () => {
     expect(screen.getAllByRole('image')).toHaveLength(3);
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('veils a photo by its state: waiting, sending with its %, refused with Try again (large)', async () => {
+    const onRetry = jest.fn();
+    await renderStrip({
+      large: true,
+      onRetry,
+      photos: [
+        { id: 'w', source: null, state: 'waiting' },
+        { id: 's', source: null, state: 'sending', progress: 0.42 },
+        { id: 'r', source: null, state: 'refused' },
+      ],
+    });
+    expect(screen.getByText('Waiting for the server')).toBeTruthy();
+    expect(screen.getByText('42%')).toBeTruthy();
+    expect(
+      screen.getByRole('progressbar').props.accessibilityValue,
+    ).toMatchObject({ now: 42 });
+    expect(screen.getByText("The server didn't take this photo")).toBeTruthy();
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(onRetry.mock.calls).toEqual([['r']]);
+  });
+
+  it('small tiles show the state without words', async () => {
+    await renderStrip({
+      photos: [{ id: 'w', source: null, state: 'waiting' }],
+    });
+    expect(screen.queryByText('Waiting for the server')).toBeNull();
+    expect(screen.getByLabelText('Waiting for the server')).toBeTruthy();
+  });
+
+  it('large tiles have the × too', async () => {
+    const onRemove = jest.fn();
+    await renderStrip({ large: true, onRemove });
+    await fireEvent.press(screen.getByLabelText('Remove photo 3'));
+    expect(onRemove.mock.calls).toEqual([['c']]);
+  });
 });

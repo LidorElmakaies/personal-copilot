@@ -277,20 +277,22 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
 - `(tabs)/finance` (`src/features/finance/`) — no session required. The tab's month (entries,
   totals) and the categories come from `financeSlice` over the fake API (`finance/services/`: the
   routes of the plan's design README §6 answered in the app from example data — October 2026 as on
-  the design canvas linked from `docs/plans/finance/plan.md` — nothing reaches the PC; how it behaves
+  the design canvas linked from `docs/plans/finance/plan.md` — nothing reaches the server; how it behaves
   is `EXPO_PUBLIC_FAKE_API`, `docs/frontend/environment.md`), loaded on opening, on ‹ ›, by pulling
   down and by Retry; the add sheet picks one of your cards there (or "+ Another card" adds one) and its Save
   creates the entry there (kept by the fake until the app
   reloads; its photos — from the phone's camera or gallery (`expo-image-picker`; the camera permission is asked on
-  first use — refused, a notice under Camera / Gallery opens Android's settings — the microphone blocked) — aren't sent
-  yet). A Save, Edit or Delete the PC doesn't answer waits in an outbox kept on
+  first use — refused, a notice under Camera / Gallery opens Android's settings — the microphone blocked; each shrunk
+  at once to a ~1600 px JPEG with no EXIF, so no location) — are kept in the app's storage and sent after their entry,
+  one at a time with a ring filling to its %: waiting for the server, or refused with Try again; their × deletes one, sent
+  or not; the list row counts them, "3 pics · 1 wait · 1 fail"). A Save, Edit or Delete the server doesn't answer waits in an outbox kept on
   the phone (`financeSlice`'s `outbox`, persisted), shown at once as "not sent", and is sent on start, back in the
   foreground and every minute (`OutboxSender`) — once: one send at a time, a new entry with its `clientId`; the tab's
-  notice says the PC is out of reach, or counts what still waits; a change the PC refused (a 4xx) is "not saved" in
+  notice says the server is out of reach, or counts what still waits; a change the server refused (a 4xx) is "not saved" in
   red with its own notice, and its entry says why with Edit it and Try again; the other screens still show `finance/mocks/` and keep their
-  edits in their own state — nothing is saved on the PC. The tab: ‹ month › (none after the current one), the statement's
+  edits in their own state — nothing is saved on the server. The tab: ‹ month › (none after the current one), the statement's
   banner (on the month it covers, while it has charges to answer), "Loading…" or why the month
-  can't load (the PC out of reach, an error) with Retry, the "can't reach your PC" notice after a
+  can't load (the server out of reach, an error) with Retry, the "can't reach the server" notice after a
   failed refresh, "Spent this month" by category, and the month's entries with
   search, category chips, a filter sheet and a sort (cleared on another month or leaving the
   tab); the + opens the add sheet. Screens on the root `Stack`, each a route file rendering

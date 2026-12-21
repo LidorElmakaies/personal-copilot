@@ -37,6 +37,11 @@ export const dark = {
   viewerText: '#e8ecf0',
   viewerMuted: '#a3abb5',
   viewerAccent: '#4fe3ff',
+  // A photo's veil while it waits, sends or was refused (PhotoStrip): dark over the photo in both themes.
+  veil: 'rgba(10,12,15,0.62)',
+  veilPending: '#ffb84f',
+  veilError: '#ff6b5b',
+  veilTrack: 'rgba(255,255,255,0.18)',
   spaceGradient: ['#0a0c0f', '#0d0f1c', '#0a0c0f'],
   // Per-particle palette (Stars.js/Meteors.js) — a single flat white reads duller than real
   // starlight, which varies blue-white to gold.
@@ -92,6 +97,11 @@ export const light = {
   viewerText: '#e8ecf0',
   viewerMuted: '#a3abb5',
   viewerAccent: '#4fe3ff',
+  // A photo's veil while it waits, sends or was refused (PhotoStrip): dark over the photo in both themes.
+  veil: 'rgba(10,12,15,0.62)',
+  veilPending: '#ffb84f',
+  veilError: '#ff6b5b',
+  veilTrack: 'rgba(255,255,255,0.18)',
   spaceGradient: ['#eef1f4', '#eaf0f6', '#eef1f4'],
   // Darker/more saturated than the dark-mode set — needs real contrast against a near-white bg or
   // it vanishes (Stars.js/Meteors.js's higher light-mode opacity is the other half of that fix).
