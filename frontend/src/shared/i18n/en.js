@@ -26,6 +26,8 @@ export default {
   'photos.title': 'Photos',
   'photos.camera': 'Camera',
   'photos.gallery': 'Gallery',
+  'photos.cameraBlocked':
+    "No access to the camera — allow it in Android's settings to take photos. Gallery still works.",
   'photos.photo': 'Photo {n}',
   'photos.titleCount': 'Photos · {n}',
   'photos.addButton': '+ Add photos',

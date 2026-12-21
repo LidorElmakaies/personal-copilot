@@ -7,6 +7,7 @@ import PhotoStrip from '../../../shared/components/base/form/PhotoStrip';
 import PhotoViewer from '../../../shared/components/composite/PhotoViewer';
 import { usePlainInHebrew, useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
+import CameraBlockedNotice from './CameraBlockedNotice';
 
 const SOURCES = [
   { source: 'camera', icon: 'camera-outline' },
@@ -28,21 +29,28 @@ export default function PhotosField({
   const [asking, setAsking] = useState(false);
   const [opened, setOpened] = useState(null);
 
+  // The camera was refused: the notice under Camera / Gallery until the next pick.
+  const [blocked, setBlocked] = useState(false);
+
   const toggle = () => {
     if (!asking) onAsk?.();
     setAsking(!asking);
+    setBlocked(false);
   };
   const remove = (id) => onChange(photos.filter((p) => p.id !== id));
   // The photos when the picker comes back, not when it opened.
   const latest = useRef(photos);
   latest.current = photos;
-  // `pickPhotos` may return a promise (the real pickers); cancelled, or the camera refused: nothing added.
+  // `pickPhotos` may return a promise (the real pickers); cancelled, or the camera refused (a rejection
+  // with `denied`: the notice): nothing added.
   const pick = async (source) => {
     setAsking(false);
+    setBlocked(false);
     let picked;
     try {
       picked = await pickPhotos(source);
-    } catch {
+    } catch (error) {
+      if (error?.denied) setBlocked(true);
       return;
     }
     if (picked.length > 0) onChange([...latest.current, ...picked]);
@@ -85,6 +93,7 @@ export default function PhotosField({
           ))}
         </View>
       )}
+      {blocked && <CameraBlockedNotice />}
       <PhotoViewer
         photos={photos}
         index={opened}

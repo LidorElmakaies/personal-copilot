@@ -24,6 +24,11 @@ jest.mock('../../../shared/components/base/layout/BottomSheet', () => {
   const { View: MockView } = jest.requireActual('react-native');
   return ({ children }) => <MockView>{children}</MockView>;
 });
+// The refused camera's Open settings.
+const mockOpenSettings = jest.fn(async () => {});
+jest.mock('../../../shared/device/photoPickerService', () => ({
+  openSettings: () => mockOpenSettings(),
+}));
 // Its gestures are native; it has its own spec.
 jest.mock('../../../shared/components/composite/PhotoViewer', () => () => null);
 jest.mock('../../../shared/components/base/buttons/GradientButton', () => {
@@ -302,6 +307,40 @@ describe('QuickAddSheet', () => {
     await act(async () => fireEvent.press(screen.getByText('Camera')));
     expect(pickPhotos).toHaveBeenCalledTimes(2);
     expect(shown()).toBe(0);
+  });
+
+  const blockedText = /No access to the camera/;
+
+  it('a cancel says nothing; a refused camera shows the notice, and Open settings opens them', async () => {
+    const pickPhotos = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce({ denied: true });
+    await renderSheet({ pickPhotos });
+    await fireEvent.press(screen.getByTestId('photos-add'));
+    await act(async () => fireEvent.press(screen.getByText('Camera')));
+    expect(screen.queryByText(blockedText)).toBeNull();
+    await fireEvent.press(screen.getByTestId('photos-add'));
+    await act(async () => fireEvent.press(screen.getByText('Camera')));
+    expect(screen.getByText(blockedText)).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByText('Open settings')));
+    expect(mockOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('the notice goes with the next pick', async () => {
+    const pickPhotos = jest
+      .fn()
+      .mockRejectedValueOnce({ denied: true })
+      .mockResolvedValueOnce([{ id: 'p1', source: { uri: 'file:///a.jpg' } }]);
+    await renderSheet({ pickPhotos });
+    await fireEvent.press(screen.getByTestId('photos-add'));
+    await act(async () => fireEvent.press(screen.getByText('Camera')));
+    expect(screen.getByText(blockedText)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('photos-add'));
+    expect(screen.queryByText(blockedText)).toBeNull();
+    await act(async () => fireEvent.press(screen.getByText('Gallery')));
+    expect(screen.queryAllByRole('imagebutton')).toHaveLength(1);
+    expect(screen.queryByText(blockedText)).toBeNull();
   });
 
   it('pressing the add tile again closes the question', async () => {

@@ -282,7 +282,8 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   down and by Retry; the add sheet picks one of your cards there (or "+ Another card" adds one) and its Save
   creates the entry there (kept by the fake until the app
   reloads; its photos — from the phone's camera or gallery (`expo-image-picker`; the camera permission is asked on
-  first use, the microphone blocked) — aren't sent yet). A Save, Edit or Delete the PC doesn't answer waits in an outbox kept on
+  first use — refused, a notice under Camera / Gallery opens Android's settings — the microphone blocked) — aren't sent
+  yet). A Save, Edit or Delete the PC doesn't answer waits in an outbox kept on
   the phone (`financeSlice`'s `outbox`, persisted), shown at once as "not sent", and is sent on start, back in the
   foreground and every minute (`OutboxSender`) — once: one send at a time, a new entry with its `clientId`; the tab's
   notice says the PC is out of reach, or counts what still waits; a change the PC refused (a 4xx) is "not saved" in

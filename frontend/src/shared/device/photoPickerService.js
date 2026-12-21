@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { Linking } from 'react-native';
 
 // The camera and the gallery, no Redux knowledge — called only from thunks.
 export class CameraDeniedError extends Error {}
@@ -26,4 +27,9 @@ export async function pickPhotos(source) {
     width,
     height,
   }));
+}
+
+// The app's page in Android's settings, where a refused camera is allowed again.
+export function openSettings() {
+  return Linking.openSettings();
 }

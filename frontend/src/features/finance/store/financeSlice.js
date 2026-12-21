@@ -6,6 +6,7 @@ import {
 } from '@reduxjs/toolkit';
 import {
   CameraDeniedError,
+  openSettings,
   pickPhotos as pickFromDevice,
 } from '../../../shared/device/photoPickerService';
 import { isUnreachable } from '../../../shared/http/apiError';
@@ -61,6 +62,14 @@ export const pickPhotos = createAsyncThunk(
       }
       throw error;
     }
+  },
+);
+
+// The refused camera's notice: Open settings (artboards 34–35).
+export const openCameraSettings = createAsyncThunk(
+  'finance/openCameraSettings',
+  async () => {
+    await openSettings();
   },
 );
 

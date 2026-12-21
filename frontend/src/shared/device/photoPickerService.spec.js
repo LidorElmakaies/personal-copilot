@@ -2,7 +2,12 @@
 // CameraDeniedError, the camera never opened); the gallery picks several, with no permission; a
 // cancel is `[]`; only uri, width and height come back.
 import * as ImagePicker from 'expo-image-picker';
-import { CameraDeniedError, pickPhotos } from './photoPickerService';
+import { Linking } from 'react-native';
+import {
+  CameraDeniedError,
+  openSettings,
+  pickPhotos,
+} from './photoPickerService';
 
 jest.mock('expo-image-picker', () => ({
   requestCameraPermissionsAsync: jest.fn(),
@@ -77,5 +82,16 @@ describe('pickPhotos', () => {
       assets: null,
     });
     await expect(pickPhotos('gallery')).resolves.toEqual([]);
+  });
+});
+
+describe('openSettings', () => {
+  it("opens the app's page in Android's settings", async () => {
+    const spy = jest
+      .spyOn(Linking, 'openSettings')
+      .mockResolvedValue(undefined);
+    await openSettings();
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
   });
 });

@@ -25,6 +25,8 @@ export default {
   'photos.title': 'תמונות',
   'photos.camera': 'מצלמה',
   'photos.gallery': 'גלריה',
+  'photos.cameraBlocked':
+    'אין גישה למצלמה — אפשר להפעיל אותה בהגדרות של אנדרואיד כדי לצלם. הגלריה עדיין עובדת.',
   'photos.photo': 'תמונה {n}',
   'photos.titleCount': 'תמונות · {n}',
   'photos.addButton': '+ הוספת תמונות',

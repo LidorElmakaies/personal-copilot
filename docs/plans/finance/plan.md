@@ -12,6 +12,7 @@ Artboards 30–33 (Delete: the X or a tap outside closes it, "Are you sure?", wa
 signed off 2026-12-07.
 Artboards 36–37 (a change your PC refused: "not saved", its notice, the entry says why with Edit it and Try again — L4.3)
 signed off 2026-12-09; the demo row they sit in (34–37) came off the canvas once L4.3 was built (2026-12-09).
+Artboards 34–35 (the camera refused: a notice under Camera / Gallery with Open settings — L5.1) signed off 2026-12-21.
 
 ## How we work through this plan
 
@@ -981,9 +982,11 @@ after adding the card back). Signed off the same day → L4.3. Frontend bumped t
   microphone blocked; the old storage permissions stay blocked. financeSlice's `pickPhotos(source)` thunk (nothing
   stored) gives each its id; the tab, the entry screen and the statement's answer sheet use it — stories and specs keep
   `pickExamplePhotos`. `PhotosField` waits on a promise; cancelled or the camera refused, nothing is added. 761 tests.
-  Open: a refused camera shows nothing — asked 2026-12-21 for a notice: artboards 34–35 (under Camera / Gallery, as
-  Home's candle reminder: "No access to the camera — allow it in Android's settings to take photos. Gallery still
-  works." and Open settings), waiting for sign-off. Installed on the phone as 0.7.0-test.5, not yet tried there.
+  A refused camera (asked 2026-12-21; artboards 34–35, signed off the same day): `CameraBlockedNotice` under Camera /
+  Gallery, as Home's candle reminder — "No access to the camera — allow it in Android's settings to take photos.
+  Gallery still works." and Open settings (`openCameraSettings`, the app's page in Android's settings); gone with the
+  next pick or the sheet. Stories: `CameraBlockedNotice`'s, `PhotosField`'s `CameraRefused` / `HebrewCameraRefused`.
+  764 tests. Installed on the phone as 0.7.0-test.5, not yet tried there.
 - [ ] **L5.2 Shrinking** — ~1600 px JPEG, EXIF (incl. GPS) removed, before anything else.
 - [ ] **L5.3 Queue** — photos ride the outbox after their entry; a progress ring per photo.
 
