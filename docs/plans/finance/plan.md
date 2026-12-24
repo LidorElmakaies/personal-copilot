@@ -1123,6 +1123,7 @@ the real one**. Tests run against both, so the fake can't drift from the server.
   the `CONTRACT` row and over-the-wire service, Admin and ping tests. In Docker: no or a bad token → `401`, a fresh
   account's → `200` (the account deleted after). 142 backend tests.
 - [ ] **B0.4 Test tools** — the test account; `scripts/finance-dev.js reset|seed` and its tests.
+  *Moved after Stage BK (the user, 2026-12-24: "I want my gateway done") — BK is worked now, then B0.4 and on.*
 
 **Try it** (on the PC, with Claude): after a PC restart everything is healthy; `/finance/ping`
 → `401` without a token, `200` with the test account's; nothing listens on a host port except
@@ -1132,6 +1133,8 @@ runs by default), `docs/finance/environment.md`, `backend/apps/finance/README.md
 **Feedback:** —
 
 ## Stage BK: KrakenD replaces the NestJS Gateway *(added 2026-12-24)*
+
+*Worked before B0.4* — the user moved it ahead of the rest of Phase B (2026-12-24).
 
 Gateway only forwards requests, checks tokens and rate-limits, so we stop maintaining it as code.
 The user chose [KrakenD CE](https://github.com/krakend/krakend-ce) (Apache 2.0, the official
@@ -1175,6 +1178,15 @@ The user chose [KrakenD CE](https://github.com/krakend/krakend-ce) (Apache 2.0, 
     - a real token → `200` with the right `userId`;
     - a forged `X-User-Id` from the client is replaced, never passed on.
   - A `/finance/*` route added without auth must fail a test.
+  *Done 2026-12-24:*
+  - `devops/krakend/` holds `krakend.json` (config format 4, which KrakenD 3.x requires), `entrypoint.sh` (writes the
+    JWK from `JWT_SECRET` at start), its compose file (`krakend:3.0.7`, the newest official tag; `127.0.0.1:8010`) and
+    a README.
+  - Checked in Docker: no token, a garbage token, the wrong secret, an expired token and `alg: none` all → `401`; a real
+    token → `200` with its `userId`; a forged `X-User-Id` with a real token is replaced by the token's `sub`; a forged
+    one with no token → `401`. Users' tokens have no `kid` and need none. The throwaway accounts were deleted.
+  - `krakend.test.js` (host): with `auth/validator` removed from the route, two of its five tests fail.
+  - A new `.gitattributes` keeps `*.sh` LF on a Windows checkout, so the script still runs in the container.
 - [ ] **BK.2 Every route.**
   - Each `PROXY_ROUTES` row becomes an endpoint with `no-op` encoding, so status codes and bodies
     pass through.
@@ -1183,6 +1195,27 @@ The user chose [KrakenD CE](https://github.com/krakend/krakend-ce) (Apache 2.0, 
   - In Docker: the limiter keys on the real client IP, `429` after the sixth login in a minute, and an
     unlisted route → `404`.
   - Check what the dormant login and account screens do with KrakenD's empty-body `401` and `429`.
+  *Done 2026-12-24:*
+  - All 10 `PROXY_ROUTES` rows are in `krakend.json`, each with `Content-Type` (and `X-User-Id` behind the token) in
+    `input_headers`; the GET routes also pass every query string on (`input_query_strings: ["*"]`).
+  - Rate limits: `client_max_rate` 5 or 100 per minute, `strategy: ip`. The `trusted_proxies` match
+    `TRUST_PROXY`.
+  - Found: without `client_capacity` (now equal to the rate), the 2nd login in a minute got a `429`.
+  - Checked in Docker through `127.0.0.1:8010`:
+    - every route works, including register, login, refresh, logout, the profile, `/finance/ping` and the account
+      delete with its body;
+    - the services' errors come through unchanged;
+    - the 6th login in a minute from one client → `429`, also when the client puts a fake address at the left of
+      `X-Forwarded-For`, while another client still gets through;
+    - an unlisted path → `404`.
+  - Differences from Gateway:
+    - a known path with the wrong method → `405` (Gateway: `404`);
+    - Finance stopped → `500` (Gateway: `502`);
+    - KrakenD's own `401` and `429` have no body. The app is fine: its 401 handling reads only the status, and
+      `parseErrorMessage` falls back to `HTTP 429`. That text only shows on the dormant login screen. **B1:** give
+      `429` a friendly message.
+  - `krakend.test.js` adds two tests: each route's tier and capacity, and the trusted proxies (7 tests in all).
+  - The throwaway account was deleted; Finance was stopped for the check and is healthy again.
 - [ ] **BK.3 Admin's status.** Suggested: KrakenD's `/admin/status` sends one request to each
   service's `/health` and merges the answers, one group per service. Only tokens with
   `role: admin` get through (`roles_key`/`roles`). A service that doesn't answer is missing from the

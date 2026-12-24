@@ -1,0 +1,23 @@
+services:
+  krakend:
+    extends:
+      file: ../common.yml
+      service: _defaults
+    image: krakend:3.0.7
+    # Only JWT_SECRET: KrakenD doesn't need the rest of backend/.env.
+    env_file: !reset []
+    environment:
+      - JWT_SECRET=${JWT_SECRET}
+    entrypoint: ["/bin/sh", "/etc/krakend/entrypoint.sh"]
+    command: ["krakend", "run", "-c", "/etc/krakend/krakend.json"]
+    volumes:
+      - ./krakend.json:/etc/krakend/krakend.json:ro
+      - ./entrypoint.sh:/etc/krakend/entrypoint.sh:ro
+    # Stage BK.1: next to the NestJS Gateway (8000) on a test port, 127.0.0.1 only; BK.5 moves it to 8000.
+    ports:
+      - "127.0.0.1:8010:8080"
+    depends_on:
+      finance:
+        condition: service_healthy
+    networks:
+      - personal-copilot
