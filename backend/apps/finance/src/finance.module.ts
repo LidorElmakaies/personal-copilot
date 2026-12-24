@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HealthController } from './api/controllers/health.controller';
+import { PingController } from './api/controllers/ping.controller';
 import { FINANCE_MIGRATIONS } from './infrastructure/postgres/migrations';
 
 @Module({
@@ -24,6 +25,6 @@ import { FINANCE_MIGRATIONS } from './infrastructure/postgres/migrations';
       inject: [ConfigService],
     }),
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, PingController],
 })
 export class FinanceModule {}

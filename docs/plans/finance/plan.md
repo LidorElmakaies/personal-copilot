@@ -210,6 +210,7 @@ only render them.
 | L7 | The real reminders and settings | 10 |
 | **Phase B — the server** | | |
 | B0 | Server groundwork (nothing new on the phone) | — |
+| BK | KrakenD replaces the NestJS Gateway (Admin's status list changes shape) | — |
 | B1 | Real login for the Finance tab | 9 |
 | B2 | Categories and entries on the server | 1, 2, 3 |
 | B3 | Totals from the server | 1 |
@@ -1115,8 +1116,12 @@ the real one**. Tests run against both, so the fake can't drift from the server.
   TypeORM on schema `finance` (made by `postgres-init`) with `FINANCE_MIGRATIONS` run on boot — none yet — and never
   `synchronize` (money records: migrations only, unlike Users). Healthy in Docker; `finance` `0.1.0-test.1`. Docs:
   `services.md#finance`, the topology node, `docs/finance/environment.md`, its README, CLAUDE.md.
-- [ ] **B0.3 Gateway wiring** — a `GET /finance/ping` row (`auth: 'user'`), `finance` in Admin's
+- [x] **B0.3 Gateway wiring** — a `GET /finance/ping` row (`auth: 'user'`), `finance` in Admin's
   status, contract rows in `proxy.api.spec.ts`.
+  *Done 2026-12-24:* the row, a `finance` service client (`FINANCE_SERVICE_URL`, `http://finance:8002` in Docker; Gateway
+  waits for Finance healthy), Finance's `PingController` (`{ ok: true, userId }`), `finance` probed by `/admin/status`;
+  the `CONTRACT` row and over-the-wire service, Admin and ping tests. In Docker: no or a bad token → `401`, a fresh
+  account's → `200` (the account deleted after). 142 backend tests.
 - [ ] **B0.4 Test tools** — the test account; `scripts/finance-dev.js reset|seed` and its tests.
 
 **Try it** (on the PC, with Claude): after a PC restart everything is healthy; `/finance/ping`
@@ -1124,6 +1129,94 @@ the real one**. Tests run against both, so the fake can't drift from the server.
 Gateway (`127.0.0.1`) and `apk`.
 **Docs:** `docs/specs/services.md` (finance), `architecture.md` (the node), CLAUDE.md (the backend
 runs by default), `docs/finance/environment.md`, `backend/apps/finance/README.md`.
+**Feedback:** —
+
+## Stage BK: KrakenD replaces the NestJS Gateway *(added 2026-12-24)*
+
+Gateway only forwards requests, checks tokens and rate-limits, so we stop maintaining it as code.
+The user chose [KrakenD CE](https://github.com/krakend/krakend-ce) (Apache 2.0, the official
+`krakend` Docker image), configured by one JSON file. Every request still goes through Gateway on
+`127.0.0.1:8000`, behind `tailscale serve`, so the phone and `serve.js` keep the same URL.
+
+**What KrakenD CE does on its own** (checked against its docs on 2026-12-24):
+- **Token check:** `auth/validator` checks the HS256 access token that Users signs.
+- **The user id:** `propagate_claims` turns the token's `sub` into `X-User-Id`.
+- **Header allowlist:** a header reaches a service only if `input_headers` lists it.
+- **Rate limits per client IP:** `qos/ratelimit/router`, with `strategy: "ip"`.
+- **Real client IP:** the router's `trusted_proxies` and `forwarded_by_client_ip` settings.
+- **Unknown routes:** anything not listed returns `404`.
+- **Status checks:** `/__health`.
+- **Telemetry:** `telemetry/opentelemetry` sends to the Collector.
+
+**What changes from today:**
+- **No limit across all routes per IP.** CE limits per endpoint and per IP; its service-wide limit is
+  Enterprise-only. The 100 per minute becomes 100 per minute on each route. The strict tier stays
+  5 per minute on `/auth/register`, `/login`, `/refresh` and `/account`.
+- **No request-size limit in Gateway.** `max_payload` is Enterprise-only. Each Nest service keeps
+  its own body limit (Express's 100 kB JSON default). Photos and statement files will need their own
+  limit when B4 and B6 add them.
+- **The token key needs a file.** KrakenD reads the HS256 key from a JWK file, not from an
+  environment variable. That file is built from `JWT_SECRET` when the container starts and is never
+  in git.
+- **KrakenD's own errors look different.** Its `401` and `429` have no body. Services' answers pass
+  through unchanged (`no-op` encoding). Check whether the dormant login screens read Gateway's error
+  body.
+- **Admin's status needs a new home.** KrakenD can't probe services and report up or down the way
+  `/admin/status` does now.
+
+- [ ] **BK.1 KrakenD next to Gateway.**
+  - `devops/krakend/`: its compose file, with the image pinned to an exact CE 3.0.x tag (check
+    Docker Hub first). For the test only it's published on `127.0.0.1:8010`; the NestJS Gateway
+    keeps `8000`.
+  - One route, `GET /finance/ping`, with the JWK built from `JWT_SECRET` and `sub` copied into
+    `X-User-Id`.
+  - Proved in Docker:
+    - no token, a bad token or an expired token → `401`;
+    - a real token → `200` with the right `userId`;
+    - a forged `X-User-Id` from the client is replaced, never passed on.
+  - A `/finance/*` route added without auth must fail a test.
+- [ ] **BK.2 Every route.**
+  - Each `PROXY_ROUTES` row becomes an endpoint with `no-op` encoding, so status codes and bodies
+    pass through.
+  - The two rate-limit tiers above, and `trusted_proxies` limited to loopback and Docker's bridge
+    (today's `TRUST_PROXY`).
+  - In Docker: the limiter keys on the real client IP, `429` after the sixth login in a minute, and an
+    unlisted route → `404`.
+  - Check what the dormant login and account screens do with KrakenD's empty-body `401` and `429`.
+- [ ] **BK.3 Admin's status.** Suggested: KrakenD's `/admin/status` sends one request to each
+  service's `/health` and merges the answers, one group per service. Only tokens with
+  `role: admin` get through (`roles_key`/`roles`). A service that doesn't answer is missing from the
+  result, and the app shows it as down. `adminService.js` and `SystemStatus` read the new shape;
+  KrakenD's own row shows its pinned version.
+  The fallback, if that's awkward: the probe moves into Users behind `AdminGuard`.
+- [ ] **BK.4 Tests.** These replace `backend/apps/gateway/test/`:
+  - On the host, plain `node --test`: a `CONTRACT` table checked against `krakend.json`. Every
+    route, its method, its auth and its rate tier; no extra endpoint; every `auth: user` route has
+    the validator and `X-User-Id`; no `auth: none` route lists `X-User-Id`.
+  - `krakend check` (config lint) runs in the pinned image.
+  - Opt-in, like the smoke tests: the BK.1 and BK.2 behaviour over the wire, with KrakenD in Docker
+    and stub services.
+- [ ] **BK.5 The switch.**
+  - KrakenD takes `127.0.0.1:8000` and the compose service name `gateway`, so `serve.js` and the app
+    are unchanged. It waits for Users and Finance to be healthy.
+  - `backend/apps/gateway` goes: its code, Dockerfile, the `nest-cli.json` entry and the
+    `build:gateway` script. Its old image and container are removed.
+  - The `gateway` entry in `versions.json` now versions the KrakenD config. Ask the user how to bump
+    it; this suggests a major.
+  - `auth-kernel`'s JWT guards stay for now, because the services still use `ForwardedUserId`.
+- [ ] **BK.6 Docs.**
+  - CLAUDE.md: the gateway bullet, the key constraints (`TRUST_PROXY` → `trusted_proxies`), and the
+    `ask-my-crawl` note, since this is now a deliberate difference.
+  - `services.md#gateway`, `architecture.md`'s topology, and `docs/gateway/environment.md`.
+  - `backend.md` and `devops.md`: how to add a route; the services keep trusting only `X-User-Id`
+    from Gateway.
+  - `docs-check.js`'s maps.
+
+**Try it** (on the PC, with Claude):
+- the BK.1 and BK.2 checks against `127.0.0.1:8000`;
+- `/finance/ping` from the phone over `https://<pc>.ts.net:8443`;
+- the Admin tab lists Gateway, Users and Finance, and shows Finance down while it's stopped.
+**Docs:** BK.6.
 **Feedback:** —
 
 ## Stage B1: real login for the Finance tab

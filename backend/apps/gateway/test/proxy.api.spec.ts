@@ -23,6 +23,7 @@ const CONTRACT: readonly ProxyRoute[] = [
   { method: 'GET', path: '/users/me', service: 'users', auth: 'user' },
   { method: 'PATCH', path: '/users/me', service: 'users', auth: 'user' },
   { method: 'PUT', path: '/users/me/location', service: 'users', auth: 'user' },
+  { method: 'GET', path: '/finance/ping', service: 'finance', auth: 'user' },
 ];
 const rows = (routes: readonly ProxyRoute[]) =>
   routes.map((route) => [`${route.method} ${route.path}`, route] as const);
@@ -214,7 +215,7 @@ describe('proxy (gateway) → internal services, over the wire', () => {
     headers: IncomingHttpHeaders;
     body: string;
   };
-  const services = ['users'] as const;
+  const services = ['users', 'finance'] as const;
   const upstreams: Server[] = [];
   let received: Received[];
   let app: INestApplication;

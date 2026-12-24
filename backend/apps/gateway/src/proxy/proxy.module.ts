@@ -8,7 +8,7 @@ import type { ServiceClients } from './application/interfaces/service-client.int
 import { createServiceHttpClient } from './infrastructure/service-http.client';
 import { PROXY_SERVICE, SERVICE_CLIENTS } from '../tokens';
 
-// Forwards PROXY_ROUTES (proxy.routes.ts) to the Users Service.
+// Forwards PROXY_ROUTES (proxy.routes.ts) to the Users and Finance services.
 @Module({
   imports: [HttpModule, AuthKernelModule],
   controllers: [ProxyController],
@@ -25,6 +25,12 @@ import { PROXY_SERVICE, SERVICE_CLIENTS } from '../tokens';
           config,
           'USERS_SERVICE_URL',
           'users_service',
+        ),
+        finance: createServiceHttpClient(
+          http,
+          config,
+          'FINANCE_SERVICE_URL',
+          'finance_service',
         ),
       }),
       inject: [HttpService, ConfigService],

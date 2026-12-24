@@ -17,25 +17,28 @@ The only backend service reachable from outside the Docker network, through `tai
   way — see [users](#users)).
 - `GET /users/me`, `PATCH /users/me`, `PUT /users/me/location` (`JwtAuthGuard`) → Users Service's
   routes of the same name. Body relayed untouched.
-- Every forwarded route above (`/auth/*`, `/users/me*`) is one row of `PROXY_ROUTES` (`src/proxy/proxy.routes.ts`): method, path (the same on Gateway and the
+- `GET /finance/ping` (`JwtAuthGuard`) → the Finance Service's route of the same name: `{ ok: true, userId }` — the
+  signed-in path to Finance, proved (Finance plan B0.3). Finance's real routes join it from B2.
+- Every forwarded route above (`/auth/*`, `/users/me*`, `/finance/*`) is one row of `PROXY_ROUTES` (`src/proxy/proxy.routes.ts`): method, path (the same on Gateway and the
   service; a `:param` is filled in from the request, URL-encoded so it stays one path segment, and
   a `GET`'s query string is passed on as sent — `api/forwarded-path.ts`), target service, `auth: 'user'` (`JwtAuthGuard` + `X-User-Id`) or `'none'`, and
   `throttle: 'strict'` where it applies. `ProxyController` turns each row into its own Nest route,
   so anything unlisted is a `404` — never a wildcard. `ProxyService` sends it through that service's
-  `ServiceHttpClient` (base URL from `USERS_SERVICE_URL`); an unreachable service answers
-  `502 { error: { code: 'users_service_unreachable', message } }`. Adding a route is one row there,
+  `ServiceHttpClient` (base URL from `USERS_SERVICE_URL` / `FINANCE_SERVICE_URL`); an unreachable service answers
+  `502 { error: { code: 'users_service_unreachable' | 'finance_service_unreachable', message } }`. Adding a route is one row there,
   plus the same row in `test/proxy.api.spec.ts`'s `CONTRACT`.
 - **User identity for internal services:** a guarded route forwards only the token's user id, in
   an `X-User-Id` header Gateway sets itself (`USER_ID_HEADER` in `@app/auth-kernel`). Client
   headers are never passed through, so a client can't supply its own. The internal service reads
   it with `@ForwardedUserId()` (401 if absent) and trusts it because only Gateway can reach it.
 - `GET /admin/status` (`AdminGuard`, `src/admin/`) — **answered by Gateway itself**: its own
-  [`buildInfo`](#libsbuild-info) read in-process, plus the Users Service's `/health` (the same
-  `USERS_SERVICE_URL` the proxy uses), asked with a timeout (`ADMIN_STATUS_TIMEOUT_MS`, default 2000). No answer, a non-200 or a body without
+  [`buildInfo`](#libsbuild-info) read in-process, plus the Users and Finance services' `/health` (the same
+  `*_SERVICE_URL` the proxy uses), asked with a timeout (`ADMIN_STATUS_TIMEOUT_MS`, default 2000). No answer, a non-200 or a body without
   `status: 'ok'` → `down`, never an error. `Cache-Control: no-store`. Gateway first:
   ```json
   [{ "service": "gateway", "status": "up", "version": "0.1.0", "builtAt": "…", "startedAt": "…", "latencyMs": null },
-   { "service": "users", "status": "down", "version": null, "builtAt": null, "startedAt": null, "latencyMs": null }]
+   { "service": "users", "status": "down", "version": null, "builtAt": null, "startedAt": null, "latencyMs": null },
+   { "service": "finance", "status": "up", "version": "0.1.0", "builtAt": "…", "startedAt": "…", "latencyMs": 4 }]
   ```
 - Rate limiting (`@nestjs/throttler`): a global limit (`THROTTLE_TTL_MS`/`THROTTLE_LIMIT`, default
   60 s/100) on every route, plus a strict one (`AUTH_THROTTLE_TTL_MS`/`AUTH_THROTTLE_LIMIT`,
@@ -132,8 +135,9 @@ issues a new pair, so a stolen-and-replayed refresh token only ever works once.
 
 HTTP, internal-only (only Gateway calls it; never published to the host), schema `finance` in the shared
 database, `http://finance:8002` on the Docker network. The Finance feature's server (`docs/plans/finance/`):
-a skeleton so far — no routes but `GET /health` (compose healthcheck: `{ status: 'ok', ...buildInfo }`, like
-Users'), no tables. Its tables change only through migrations, run on boot (`FINANCE_MIGRATIONS`, recorded in
+a skeleton so far, no tables: `GET /health` (compose healthcheck and Admin's status: `{ status: 'ok', ...buildInfo }`,
+like Users') and `GET /finance/ping` (behind Gateway's `JwtAuthGuard`: `{ ok: true, userId }` from `@ForwardedUserId()`,
+401 without it). Its tables change only through migrations, run on boot (`FINANCE_MIGRATIONS`, recorded in
 `finance.migrations`), never TypeORM's `synchronize` — `backend/apps/finance/README.md`. The app's Finance
 screens still talk to the fake API in the app (`#frontend`) until Phase B switches each area over.
 

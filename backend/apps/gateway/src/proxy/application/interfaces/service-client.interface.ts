@@ -20,6 +20,6 @@ export interface IServiceClient {
   forward(request: ProxyRequest): Promise<ProxyResponse>;
 }
 
-export type InternalService = 'users';
+export type InternalService = 'users' | 'finance';
 
 export type ServiceClients = Record<InternalService, IServiceClient>;

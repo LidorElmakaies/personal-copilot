@@ -26,7 +26,7 @@ export async function bootProxy(
       .fn()
       .mockResolvedValue(options.reply ?? { status: 200, body: { ok: true } }),
   });
-  const clients = { users: fake() };
+  const clients = { users: fake(), finance: fake() };
   let builder = Test.createTestingModule({
     imports: [
       ConfigModule.forRoot({
@@ -35,6 +35,7 @@ export async function bootProxy(
         load: [
           () => ({
             USERS_SERVICE_URL: 'x',
+            FINANCE_SERVICE_URL: 'x',
             ...options.urls,
             JWT_SECRET: TEST_JWT_SECRET,
           }),

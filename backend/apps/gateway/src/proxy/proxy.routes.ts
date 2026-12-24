@@ -15,4 +15,6 @@ export const PROXY_ROUTES: readonly ProxyRoute[] = [
   { method: 'GET', path: '/users/me', service: 'users', auth: 'user' },
   { method: 'PATCH', path: '/users/me', service: 'users', auth: 'user' },
   { method: 'PUT', path: '/users/me/location', service: 'users', auth: 'user' },
+
+  { method: 'GET', path: '/finance/ping', service: 'finance', auth: 'user' },
 ];

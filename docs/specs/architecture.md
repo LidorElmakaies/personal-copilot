@@ -30,6 +30,7 @@ flowchart LR
     Apk -->|"serves /apk/ (read-only)"| ApkRegistry
     Gateway -->|"HTTP (+ X-User-Id on /users/me*)"| Users
     Users --> Postgres
+    Gateway -->|"HTTP (+ X-User-Id on /finance/*)"| Finance
     Finance --> Postgres
 ```
 
@@ -47,7 +48,7 @@ notifications. What the PC serves it is `apk`, a Caddy container published on
 `GATEWAY_PUBLIC_URL` is set. Gateway's `:8000` is
 bound to `127.0.0.1`, so nothing reaches it without going through `tailscale serve`. `users` is
 internal-only: accounts, tokens and profiles, behind Gateway's `/auth/*` and `/users/me*`. `finance` is
-internal-only too, schema `finance`: so far only its `/health` (Finance plan Phase B; Gateway reaches it from B0.3).
+internal-only too, schema `finance`, behind Gateway's `/finance/*` — so far only `GET /finance/ping` (Finance plan Phase B).
 
 Gateway rate-limits globally (`@nestjs/throttler`, `THROTTLE_TTL_MS`/`THROTTLE_LIMIT`) plus a
 tighter per-route limit on `/auth/register`, `/auth/login`, `/auth/refresh` and `/auth/account`

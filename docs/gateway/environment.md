@@ -14,6 +14,9 @@ Shared by every backend app (OpenTelemetry): [docs/backend/environment.md](../ba
   `GET /admin/status` asks Users' `/health`. `http://localhost:8001` locally; `http://users:8001`
   in Docker (set in `devops/gateway/docker-compose.yml`'s `environment:`, since it needs the Docker
   network hostname, not `docker.env`'s shared values). Gateway fails fast at boot if it's unset.
+- **`FINANCE_SERVICE_URL`** — the same for Finance (`/finance/*`, Finance's `/health`): `http://localhost:8002`
+  locally, `http://finance:8002` in Docker (`devops/gateway/docker-compose.yml`). Gateway fails fast at boot if it's
+  unset.
 - **`ADMIN_STATUS_TIMEOUT_MS`** — how long `GET /admin/status` waits for each `/health` before
   calling that service `down` (default `2000`).
 - **`THROTTLE_TTL_MS` / `THROTTLE_LIMIT`** — global rate limit, all routes.

@@ -158,9 +158,9 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   `AUTH_THROTTLE_LIMIT`, 60 s/5) on `/auth/register`, `/login`, `/refresh` and `/account`. Modules:
   - `src/proxy/` — every route forwarded to an internal service is one row of `PROXY_ROUTES`
     (`proxy.routes.ts`): method, path, target service, `auth: 'user'` (`JwtAuthGuard`, the user id
-    forwarded as `X-User-Id`) or `'none'`, `throttle`. Unlisted → `404`. All to Users: `/auth/*`,
-    `/users/me*`.
-  - `src/admin/` — `GET /admin/status` (`AdminGuard`): Gateway's and Users' versions and up/down.
+    forwarded as `X-User-Id`) or `'none'`, `throttle`. Unlisted → `404`. To Users: `/auth/*`,
+    `/users/me*`; to Finance: `GET /finance/ping` (`auth: 'user'`).
+  - `src/admin/` — `GET /admin/status` (`AdminGuard`): Gateway's, Users' and Finance's versions and up/down.
 - **users** (`backend/apps/users`) — runs with the stack. Internal-only, schema `users`.
   Register/login/refresh/logout return only tokens: a 15-min access token carrying
   `{ sub, role, email }` (no `/me`) and a 30-day rotating refresh token. `POST`/`DELETE
@@ -171,7 +171,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   `backend/apps/users/README.md`.
 - **finance** (`backend/apps/finance`) — runs with the stack, internal-only, schema `finance`; the
   Finance plan's server (Phase B), a skeleton so far: `/health`, no tables, migrations only (never
-  `synchronize`) run on boot — `backend/apps/finance/README.md`. Gateway doesn't reach it yet (B0.3).
+  `synchronize`) run on boot — `backend/apps/finance/README.md`. Through Gateway: `GET /finance/ping`.
 
 ## First run
 

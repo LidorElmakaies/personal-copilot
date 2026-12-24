@@ -26,6 +26,7 @@ describe('GET /admin/status (gateway)', () => {
   let app: INestApplication;
   let base: string;
   const servers: Server[] = [];
+  let financeUrl: string;
 
   beforeAll(async () => {
     const users = await healthServer((res) => {
@@ -41,6 +42,20 @@ describe('GET /admin/status (gateway)', () => {
       );
     });
     servers.push(users.server);
+    const finance = await healthServer((res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          status: 'ok',
+          service: 'finance',
+          version: '0.1.0',
+          builtAt: '2026-12-24T19:00:00Z',
+          startedAt: '2026-12-24T19:01:00.000Z',
+        }),
+      );
+    });
+    servers.push(finance.server);
+    financeUrl = finance.url;
 
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -50,6 +65,7 @@ describe('GET /admin/status (gateway)', () => {
           load: [
             () => ({
               USERS_SERVICE_URL: users.url,
+              FINANCE_SERVICE_URL: finance.url,
               ADMIN_STATUS_TIMEOUT_MS: 150,
               JWT_SECRET: TEST_JWT_SECRET,
             }),
@@ -76,13 +92,13 @@ describe('GET /admin/status (gateway)', () => {
   const get = (headers: Record<string, string> = {}) =>
     fetch(`${base}/admin/status`, { headers });
 
-  it('reports Gateway itself plus the Users Service', async () => {
+  it('reports Gateway itself plus the Users and Finance services', async () => {
     const res = await get({ authorization: `Bearer ${token('admin')}` });
 
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
     const body = (await res.json()) as Record<string, unknown>[];
-    expect(body.map((s) => s.service)).toEqual(['gateway', 'users']);
+    expect(body.map((s) => s.service)).toEqual(['gateway', 'users', 'finance']);
     expect(body[0]).toMatchObject({ status: 'up', latencyMs: null });
     expect(body[1]).toMatchObject({
       service: 'users',
@@ -92,6 +108,11 @@ describe('GET /admin/status (gateway)', () => {
       startedAt: '2026-10-06T08:00:00.000Z',
     });
     expect(typeof body[1].latencyMs).toBe('number');
+    expect(body[2]).toMatchObject({
+      service: 'finance',
+      status: 'up',
+      version: '0.1.0',
+    });
   });
 
   it.each([
@@ -127,6 +148,7 @@ describe('GET /admin/status (gateway)', () => {
           load: [
             () => ({
               USERS_SERVICE_URL: url,
+              FINANCE_SERVICE_URL: financeUrl,
               ADMIN_STATUS_TIMEOUT_MS: 150,
               JWT_SECRET: TEST_JWT_SECRET,
             }),
@@ -152,6 +174,7 @@ describe('GET /admin/status (gateway)', () => {
           startedAt: null,
           latencyMs: null,
         },
+        expect.objectContaining({ service: 'finance', status: 'up' }),
       ]);
     } finally {
       await other.close();

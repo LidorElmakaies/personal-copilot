@@ -15,6 +15,7 @@ services:
       - OTEL_SERVICE_NAME=gateway
       - JWT_SECRET=${JWT_SECRET}
       - USERS_SERVICE_URL=http://users:8001
+      - FINANCE_SERVICE_URL=http://finance:8002
     # The only service published to the host (see
     # .claude/memory/feedback_gateway_only_service_access.md) — on 127.0.0.1 only: phones reach it
     # through tailscale serve, a local proxy. That's what lets
@@ -23,6 +24,8 @@ services:
       - "127.0.0.1:8000:8000"
     depends_on:
       users:
+        condition: service_healthy
+      finance:
         condition: service_healthy
     networks:
       - personal-copilot
