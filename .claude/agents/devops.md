@@ -12,11 +12,10 @@ covered below.
 ## What you're deploying
 
 Two independent Compose projects, joined by a shared `observability` Docker network:
-- `devops/` — the app stack. `docker compose up -d` starts only `apk` (`devops/apk/`:
+- `devops/` — the app stack; `docker compose up -d --build` starts all of it. `apk` (`devops/apk/`:
   `caddy:2-alpine` serving `devops/data/apk` read-only at `/apk/`, `/` and `/apk` redirecting
   there; published on `127.0.0.1:8081` — a static file server, not a backend service; root
-  `CLAUDE.md`'s "Key constraints"). The dormant backend is `profiles: ["backend"]`, started only by
-  `docker compose --profile backend up -d --build`: `gateway` (the only *backend* service published
+  `CLAUDE.md`'s "Key constraints"), and the backend: `gateway` (the only *backend* service published
   to the host, port 8000, on `127.0.0.1` only), `users` (internal-only, no published port,
   healthcheck on `/health`), `postgres` (one instance, one database, a schema per table-owning
   service — today only `users` — created by the one-shot `postgres-init`).
@@ -44,13 +43,12 @@ Two independent Compose projects, joined by a shared `observability` Docker netw
 
 ### Startup order
 ```bash
-cd devops && docker compose up -d                       # the APK registry only
-cd devops/observability && docker compose up -d          # only before the backend profile
-cd devops && docker compose --profile backend up -d --build
+cd devops/observability && docker compose up -d          # first, every time
+cd devops && docker compose up -d --build
 ```
-`devops/docker-compose.yml` references `observability` as `external: true`, and only the backend
-services join it — `--profile backend` fails outright ("network observability not found") if the
-telemetry stack has never been started. `apk` alone doesn't need it.
+`devops/docker-compose.yml` references `observability` as `external: true`, and the backend
+services join it — `docker compose up` in `devops/` fails outright ("network observability not
+found") if the telemetry stack has never been started. `apk` itself doesn't join it.
 
 ## Non-negotiables
 
@@ -67,10 +65,11 @@ telemetry stack has never been started. `apk` alone doesn't need it.
   to `users`, or any future internal service, without asking first — see
   `.claude/memory/feedback_gateway_only_service_access.md`. `apk`'s published port (8081, on
   `127.0.0.1`) is the one intentional exception — a static file server, not a backend service.
-- Grafana is published directly (`3001:3000`, plain admin/admin), unlike `ask-my-crawl`'s
-  JWT-gated admin-only proxy — a deliberate simplification since this stack sits behind Tailscale
-  for a single user. Revisit (add real auth) before this project ever has more than one user or
-  leaves the Tailnet.
+- Every observability port is published on `127.0.0.1` only (since Finance B0, 2026-12-24 — never
+  `0.0.0.0`, which put them on the LAN): Grafana `127.0.0.1:3001` (plain admin/admin, opened on this PC),
+  the Collector's 4317/4318 for a local non-Docker run. The backend reaches them over the `observability`
+  network. No JWT gate like `ask-my-crawl`'s admin-only proxy — revisit (add real auth) before Grafana is
+  ever reachable from beyond this PC.
 - **Every backend service's `build:` gets `additional_contexts: version: ../../version`**. Its
   Dockerfile reads the repo's `version/versions.json` from that context (a backend image keeps only
   its own entry, so another service's bump doesn't rebuild it). Standalone `docker build` needs
@@ -88,8 +87,8 @@ Hand off to the `docs` agent before considering an infra change finished: it syn
 
 ## Clean up after yourself
 
-CLAUDE.md's rule, here: leave the stack in its documented state — only `apk` running unless the
-task says otherwise; remove containers, images, networks and volumes you created for a check; after
+CLAUDE.md's rule, here: leave the stack in its documented state — `apk`, `gateway`, `users` and
+`postgres` running, and the observability stack, unless the task says otherwise; remove containers, images, networks and volumes you created for a check; after
 deleting a service, `docker compose up -d --remove-orphans` and remove its image. Another project's
 containers, images or volumes (other compose projects on this PC) are never yours to remove.
 

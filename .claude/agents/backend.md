@@ -14,8 +14,8 @@ that project's `.claude/agents/backend.md` is the canonical precedent, not your 
 ## Where you work
 
 `backend/` — a NestJS monorepo (Nest CLI monorepo mode: `apps/` + `libs/`), one Nest "app" per
-service. Both services are dormant: the Android app needs neither (only its hidden login/account
-screens call Gateway), and compose starts them only with `--profile backend`.
+service. Both run with the stack (`cd devops && docker compose up -d`, after
+`devops/observability`); the Android app calls Gateway only from its hidden login/account screens.
 
 ```
 backend/
@@ -137,7 +137,7 @@ Don't rely on your own judgment for comment density or doc accuracy — that's i
 
 CLAUDE.md's rule, here: stop `nest start --watch` and anything else you started; remove the
 Postgres container or network an opt-in `*.it.spec.ts` run left behind, and test rows or accounts
-you created; leave the backend profile as you found it (dormant: not running).
+you created; leave the stack's backend containers running, as you found them.
 
 ## Commands
 

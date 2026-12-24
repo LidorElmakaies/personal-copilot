@@ -1,5 +1,5 @@
 {
   "frontend": "0.7.0-test.8",
-  "gateway": "0.4.1",
-  "users": "0.3.1"
+  "gateway": "0.4.2-test.1",
+  "users": "0.3.2-test.1"
 }

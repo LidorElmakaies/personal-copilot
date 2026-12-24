@@ -1101,8 +1101,13 @@ the real one**. Tests run against both, so the fake can't drift from the server.
 
 ## Stage B0: server groundwork
 
-- [ ] **B0.1 The backend runs by default** — `devops/docker-compose.yml`: Gateway, Users and
+- [x] **B0.1 The backend runs by default** — `devops/docker-compose.yml`: Gateway, Users and
   Postgres start with a plain `up -d` (no `backend` profile), after the observability stack.
+  *Done 2026-12-24:* `profiles: ["backend"]` removed from gateway, users, postgres and postgres-init; observability up
+  first, then `cd devops && docker compose up -d --build` starts apk, Gateway (`127.0.0.1:8000`), Users and Postgres (both
+  healthy). Every doc that said "`--profile backend`" or "starts only `apk`" follows. Found: the observability stack
+  publishes Grafana, the Collector, Loki, Tempo and Prometheus on `0.0.0.0` — against this stage's "Try it"; the user
+  asked for every one on `127.0.0.1` (Grafana: `http://localhost:3001` on this PC).
 - [ ] **B0.2 `backend/apps/finance` skeleton** — Users' layering, `build-info` + `otel`, `/health`,
   TypeORM with the `finance` schema, migrations on boot. `devops/finance/docker-compose.yml`, **no
   published port**. A `finance` component in `version/versions.json`.

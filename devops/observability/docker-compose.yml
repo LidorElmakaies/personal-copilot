@@ -4,11 +4,13 @@ services:
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
       - ./otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    # Every port on 127.0.0.1 only: the backend reaches these over the `observability` network; the host's
+    # are for a local (non-Docker) run and Grafana on this PC — never the LAN.
     ports:
-      - "4317:4317"    # OTLP gRPC receiver (apps send here)
-      - "4318:4318"    # OTLP HTTP receiver (apps send here)
-      - "8889:8889"    # Prometheus scrape endpoint
-      - "13133:13133"  # Health check
+      - "127.0.0.1:4317:4317"    # OTLP gRPC receiver (apps send here)
+      - "127.0.0.1:4318:4318"    # OTLP HTTP receiver (apps send here)
+      - "127.0.0.1:8889:8889"    # Prometheus scrape endpoint
+      - "127.0.0.1:13133:13133"  # Health check
     depends_on:
       - loki
       - tempo
@@ -26,7 +28,7 @@ services:
       - ./loki/config.yaml:/etc/loki/config.yaml:ro
       - ./data/loki:/loki
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
     restart: unless-stopped
     networks:
       - observability
@@ -48,7 +50,7 @@ services:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./data/prometheus:/prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     restart: unless-stopped
     networks:
       - observability
@@ -64,7 +66,7 @@ services:
       - ./tempo/config.yaml:/etc/tempo/config.yaml:ro
       - ./data/tempo:/var/tempo
     ports:
-      - "3200:3200"
+      - "127.0.0.1:3200:3200"
     restart: unless-stopped
     networks:
       - observability
@@ -77,9 +79,9 @@ services:
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./data/grafana:/var/lib/grafana
-    # Published directly — see root CLAUDE.md's Observability section for why.
+    # On this PC only (127.0.0.1) — see root CLAUDE.md's Observability section.
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin

@@ -9,16 +9,17 @@ date), kept on the phone and fired as local notifications (exact alarms, no serv
 English or Hebrew (right to left), picked in Settings. A Finance tab (daily spending entries, a
 monthly check of the card statement and a reminder on each card's statement day) runs on a fake API in the app, with
 example data and no finance backend yet ([docs/plans/finance/](docs/plans/finance/)). A NestJS
-backend for optional login (Gateway + Users Service) stays in the repo, dormant.
+backend for optional login (Gateway + Users Service) runs with the stack, used only by the app's
+hidden login/account screens.
 
 See [CLAUDE.md](CLAUDE.md) for architecture, setup, and how this repo is organized —
 [docs/specs/](docs/specs/) for the service contracts. To start the stack, follow CLAUDE.md's
-"First run": it needs `devops/.env`, and `backend/.env` too for the dormant backend.
+"First run": it needs `devops/.env` and `backend/.env`, and `devops/observability` up first.
 
 ## Phone access (Tailscale HTTPS)
 
 The phone reaches the PC over [Tailscale](https://tailscale.com), on HTTPS — Android blocks plain
-HTTP, so the APK download page, the app's update check and (when running) Gateway all go through
+HTTP, so the APK download page, the app's update check and Gateway all go through
 `tailscale serve`.
 
 One-time setup on this PC:
@@ -36,7 +37,8 @@ Then:
 
 ```bash
 node devops/tailscale/serve.js     # prints https://<pc>.ts.net/apk/ and the Gateway URL (:8443)
-cd devops && docker compose up -d  # the APK registry
+cd devops/observability && docker compose up -d   # first: the backend joins its network
+cd devops && docker compose up -d --build          # the APK registry + the backend
 ```
 
 Set the printed registry URL as `APK_REGISTRY_URL` in `devops/.env` (or the Gateway URL as

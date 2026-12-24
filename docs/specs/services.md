@@ -2,8 +2,8 @@
 
 Two NestJS apps in `backend/apps/` (`gateway`, `users`), shared libs in `backend/libs/`, the
 Android app (`frontend/`, with its calendar maths in `frontend/src/lib/jewish-calendar/`) and
-`apk`, the static APK registry. Both backend services are dormant — `profiles: ["backend"]` in
-compose, called only by the app's hidden login/account screens (see [frontend](#frontend)). See
+`apk`, the static APK registry. Both backend services run with the rest of the compose
+stack, called only by the app's hidden login/account screens (see [frontend](#frontend)). See
 `architecture.md` for the topology diagram.
 
 ## gateway

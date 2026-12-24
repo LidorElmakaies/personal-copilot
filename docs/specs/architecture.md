@@ -13,7 +13,7 @@ flowchart LR
         TsServe["tailscale serve\nHTTPS :443 / :8443"]
         Apk["apk\n127.0.0.1:8081 (Caddy, /apk/)"]
         ApkRegistry[("devops/data/apk\nAPK registry: latest.json, APKs")]
-        subgraph Backend["profile backend (dormant)"]
+        subgraph Backend["backend"]
             Gateway["gateway\n127.0.0.1:8000"]
             subgraph Docker["Docker network: personal-copilot"]
                 Users["users"]
@@ -33,16 +33,16 @@ flowchart LR
 
 The app needs no backend: it computes the calendar on the phone
 (`frontend/src/lib/jewish-calendar/`), keeps its reminders there and fires them as local
-notifications. What the PC serves it by default is `apk`, a Caddy container published on
+notifications. What the PC serves it is `apk`, a Caddy container published on
 `127.0.0.1:8081` serving the APK registry (`devops/data/apk`, written by `apk.js publish`) at
 `/apk/` — the app checks it for updates and downloads new APKs from it. `tailscale serve`
 (`devops/tailscale/serve.js`) puts it behind HTTPS with the machine's `*.ts.net` certificate,
 `https://<pc>.ts.net/apk/` — Android blocks plain HTTP.
 
-Dashed is dormant: `gateway`, `users`, `postgres` (and `postgres-init`) are
-`profiles: ["backend"]`, started only by `docker compose --profile backend up -d --build`. Then
-`tailscale serve` also forwards `:8443` to Gateway, the address the APK bakes in when
-`GATEWAY_PUBLIC_URL` is set; only the hidden login/account screens call it. Gateway's `:8000` is
+`gateway`, `users`, `postgres` (and the one-shot `postgres-init`) start with `apk` in the same
+`docker compose up -d --build`. Dashed is the path only the app's hidden login/account screens use:
+`tailscale serve` forwards `:8443` to Gateway, the address the APK bakes in when
+`GATEWAY_PUBLIC_URL` is set. Gateway's `:8000` is
 bound to `127.0.0.1`, so nothing reaches it without going through `tailscale serve`. `users` is
 internal-only: accounts, tokens and profiles, behind Gateway's `/auth/*` and `/users/me*`.
 
@@ -289,10 +289,9 @@ sequenceDiagram
 
 `devops/docker-compose.yml` only lists what to `include:` (one `devops/<unit>/docker-compose.yml`
 per service — `apk`, `gateway`, `users`, `postgres` today) plus the shared `networks:`.
-`docker compose up -d` starts only `apk`; the rest are `profiles: ["backend"]` and start with
-`--profile backend`. Adding a backend service means a new Dockerfile under
-`backend/apps/<service>/`, a new `devops/<service>/docker-compose.yml` (in the `backend` profile),
-and one more `include:` line — see `.claude/agents/devops.md` for the full shape.
+`docker compose up -d` starts all of them. Adding a backend service means a new Dockerfile under
+`backend/apps/<service>/`, a new `devops/<service>/docker-compose.yml`, and one more `include:`
+line — see `.claude/agents/devops.md` for the full shape.
 
 Restart policy, logging, and `env_file` live once in `devops/common.yml`'s `_defaults` service,
 applied per-service via `extends:` (YAML anchors don't resolve across the split files, so that's not
@@ -312,8 +311,8 @@ every `up` (idempotent; Postgres's own first-boot init scripts can't, once `devo
 exists) — today `users`. Adding a service with tables = add its schema there.
 
 `devops/docker-compose.yml`'s `observability` network is declared `external: true` — the telemetry
-stack (`devops/observability/`) owns it and must already be running before `--profile backend`, or
-that `up` fails outright ("network observability not found"). `apk` doesn't join it. See root
+stack (`devops/observability/`) owns it and must already be running before the app stack's
+`up`, or it fails outright ("network observability not found"). `apk` doesn't join it. See root
 `CLAUDE.md`'s "First run".
 
 **Android app**: built outside compose. `node devops/android/apk.js build` builds

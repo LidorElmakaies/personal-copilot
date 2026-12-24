@@ -6,7 +6,7 @@ behind this.
 
 - **`backend/.env`** (gitignored) — the same file every backend app also reads for local
   (non-Docker) dev. Supplied to every backend container as `common.yml`'s base `env_file:` (`apk`
-  resets it to none), so the `backend` profile needs it, copied from `backend/.env.example`. See
+  resets it to none), so the stack needs it, copied from `backend/.env.example`. See
   each app's page — [gateway](../gateway/environment.md), [users](../users/environment.md) — and
   [docs/backend/environment.md](../backend/environment.md) for what's in it.
 - **`devops/docker.env`** (checked into git — no secrets) — container-network overrides layered on
@@ -24,6 +24,5 @@ behind this.
   `devops/observability`'s compose project (a separate directory/compose project that doesn't need
   any of this).
 
-Startup order: `docker compose up -d` (only `apk`) needs nothing else running. For
-`--profile backend`, `devops/observability` first (the backend services join its network, declared
-`external: true`). See root `CLAUDE.md`'s "First run".
+Startup order: `devops/observability` first, then `docker compose up -d` here (the backend services
+join its network, declared `external: true`). See root `CLAUDE.md`'s "First run".

@@ -1,8 +1,8 @@
-// Puts the APK registry (and the dormant Gateway) on HTTPS inside the tailnet — Android blocks
+// Puts the APK registry and Gateway on HTTPS inside the tailnet — Android blocks
 // plain HTTP. Tailscale terminates TLS with a real *.ts.net certificate and forwards to the
 // published ports:
 //   https://<pc>.ts.net/apk/  -> apk     (localhost:8081)
-//   https://<pc>.ts.net:8443  -> gateway (localhost:8000, only with --profile backend)
+//   https://<pc>.ts.net:8443  -> gateway (localhost:8000)
 // Plain Node, Linux and Windows alike: node devops/tailscale/serve.js
 // One-time prerequisites: see the "Phone access (Tailscale HTTPS)" section of the root README.
 'use strict';

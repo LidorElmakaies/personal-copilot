@@ -1,6 +1,5 @@
 services:
   users:
-    profiles: ["backend"]
     extends:
       file: ../common.yml
       service: _defaults

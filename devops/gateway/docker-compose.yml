@@ -1,6 +1,5 @@
 services:
   gateway:
-    profiles: ["backend"]
     extends:
       file: ../common.yml
       service: _defaults

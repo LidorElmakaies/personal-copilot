@@ -1,7 +1,7 @@
 # App stack (as opposed to devops/observability/docker-compose.yml, the telemetry stack).
 # See docs/specs/architecture.md#compose--build-layout for the include/extends layout, and
-# .claude/agents/devops.md for how to add a new service. `docker compose up -d` starts only the APK
-# registry; the dormant backend (Gateway, Users, Postgres) is `--profile backend`.
+# .claude/agents/devops.md for how to add a new service. `docker compose up -d` starts everything: the APK
+# registry and the backend (Gateway, Users, Postgres) — after devops/observability (its network, below).
 
 include:
   - path: apk/docker-compose.yml
@@ -13,8 +13,8 @@ networks:
   personal-copilot:      # internal service-to-service traffic
     driver: bridge
 
-  # Owned by devops/observability/docker-compose.yml, which must be running before the backend
-  # profile starts — see root CLAUDE.md's "First run" for startup order.
+  # Owned by devops/observability/docker-compose.yml, which must be up first — see root CLAUDE.md's
+  # "First run" for startup order.
   observability:
     external: true
     name: observability

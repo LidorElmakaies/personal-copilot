@@ -6,9 +6,9 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 **personal-copilot**: an Android app (Expo/React Native, built as an APK) that computes Shabbat
 times and the Jewish calendar on the phone and keeps its reminders there as local notifications —
-no login, no server — plus a dormant NestJS backend: Gateway and a Postgres-backed Users Service
-(login + profiles), with full OTel observability, called only by the app's hidden login/account
-screens and not started by default.
+no login, no server — plus a NestJS backend: Gateway and a Postgres-backed Users Service
+(login + profiles), with full OTel observability, started with the stack but called only by the
+app's hidden login/account screens.
 **Current work: the Finance plan** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
 design in [`docs/plans/finance/README.md`](docs/plans/finance/README.md), its screens in the Claude
 design canvas linked at the top of the plan; read them before working on the feature. The Hebrew plan
@@ -20,11 +20,12 @@ plan one task at a time and stop for review after each. **Docs are updated in th
 the code they describe** (each stage's "Docs" line; the `docs` agent sweeps at the end of each
 phase) — never saved up for the end.
 
-Runs on the user's personal PC, reached from their phone via **Tailscale**. By default the PC runs
-only `apk` (`devops/apk/`): a Caddy serving the APK registry the app installs and updates from,
-published on `127.0.0.1:8081`. `tailscale serve` (`devops/tailscale/serve.js`) puts it behind HTTPS
-at `https://<pc>.ts.net/apk/`, and the dormant `gateway` (the only backend service published to the
-host) at `:8443` while the backend profile runs — Android blocks plain HTTP. See
+Runs on the user's personal PC, reached from their phone via **Tailscale**. The PC runs `apk`
+(`devops/apk/`): a Caddy serving the APK registry the app installs and updates from, published on
+`127.0.0.1:8081` — and the backend (`gateway`, `users`, `postgres`). `tailscale serve`
+(`devops/tailscale/serve.js`) puts the registry behind HTTPS at `https://<pc>.ts.net/apk/`, and
+`gateway` (the only backend service published to the host, on `127.0.0.1:8000`) at `:8443` —
+Android blocks plain HTTP. See
 `docs/specs/architecture.md`'s "System topology".
 
 **Deliberately bootstrapped to match a sibling project's conventions** — `ask-my-crawl`, a separate
@@ -95,8 +96,8 @@ backend/                  NestJS monorepo — apps/{gateway,users}
 frontend/                 Expo/React Native app, built as an Android APK;
                           src/lib/jewish-calendar/ holds the calendar maths;
                           maestro/ the phone smoke-test flows
-devops/                   docker-compose.yml (app stack: apk, plus the dormant gateway/users/
-                          postgres behind the `backend` profile)
+devops/                   docker-compose.yml (app stack: apk, gateway, users,
+                          postgres)
                           + apk/ (Caddy serving the APK registry at /apk/)
                           + android/ (the APK builder image + apk.js: build/publish)
                           + maestro/ (Maestro + adb image, smoke.js: phone smoke tests)
@@ -149,8 +150,9 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   `docs/specs/services.md#frontend`, `frontend/README.md` and `.claude/agents/frontend.md`.
 - **apk** (`devops/apk/`) — `caddy:2-alpine` serving `devops/data/apk` (written by
   `node devops/android/apk.js publish`) read-only at `/apk/`: the download page, `latest.json` and
-  every published APK. The one service `docker compose up -d` starts.
-- **gateway** (`backend/apps/gateway`) — dormant (backend profile). HTTP, the only backend service
+  every published APK.
+- **gateway** (`backend/apps/gateway`) — runs with the stack; the app calls it only from its hidden
+  login/account screens. HTTP, the only backend service
   reachable from outside the Docker network. Rate-limited per client IP: a global limit
   (`THROTTLE_TTL_MS`/`THROTTLE_LIMIT`, default 60 s/100) and a strict one (`AUTH_THROTTLE_TTL_MS`/
   `AUTH_THROTTLE_LIMIT`, 60 s/5) on `/auth/register`, `/login`, `/refresh` and `/account`. Modules:
@@ -159,7 +161,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
     forwarded as `X-User-Id`) or `'none'`, `throttle`. Unlisted → `404`. All to Users: `/auth/*`,
     `/users/me*`.
   - `src/admin/` — `GET /admin/status` (`AdminGuard`): Gateway's and Users' versions and up/down.
-- **users** (`backend/apps/users`) — dormant (backend profile). Internal-only, schema `users`.
+- **users** (`backend/apps/users`) — runs with the stack. Internal-only, schema `users`.
   Register/login/refresh/logout return only tokens: a 15-min access token carrying
   `{ sub, role, email }` (no `/me`) and a 30-day rotating refresh token. `POST`/`DELETE
   /auth/account` (change email/password, delete — body-driven, proven by `currentPassword`).
@@ -170,18 +172,16 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
 
 ## First run
 
-1. `cp devops/.env.example devops/.env`. Only for the backend profile, also `cp backend/.env.example
-   backend/.env` (every backend container reads it) and set a real random `JWT_SECRET` (the same in
-   both) and `PASSWORD_PEPPER` (`backend/.env`).
+1. `cp devops/.env.example devops/.env` and `cp backend/.env.example backend/.env` (every backend
+   container reads it), and set a real random `JWT_SECRET` (the same in both) and `PASSWORD_PEPPER`
+   (`backend/.env`).
 2. Phone access: run `node devops/tailscale/serve.js` once (see README's "Phone access (Tailscale
    HTTPS)" for the one-time Tailscale setup) and put the registry URL it prints into
    `APK_REGISTRY_URL` (or the Gateway URL into `GATEWAY_PUBLIC_URL`, whose host it defaults to).
-3. `cd devops && docker compose up -d` — starts `apk`, the registry at
-   `https://<pc>.ts.net/apk/`.
+3. `cd devops/observability && docker compose up -d` first (the backend services join its network,
+   declared `external: true`), then `cd devops && docker compose up -d --build` — starts `apk` (the
+   registry at `https://<pc>.ts.net/apk/`), `gateway`, `users` and `postgres`.
 4. Build and publish the APK (see Commands), then install it from that page on the phone.
-5. Only for the dormant backend: `cd devops/observability && docker compose up -d` first (the
-   backend services join its network, declared `external: true`), then
-   `cd devops && docker compose --profile backend up -d --build`.
 
 ## Commands
 
@@ -237,8 +237,8 @@ node scripts/docs-check.js --changed  # first lists the docs your uncommitted ch
 node --test "scripts/*.test.js"       # tests of version.js, docs-check.js and secrets.js
 ```
 
-Stack: see "First run" above — `docker compose up -d` for the registry; for the backend profile,
-`devops/observability` first, every time.
+Stack: see "First run" above — `devops/observability` up first, then `docker compose up -d` in
+`devops/`, every time.
 
 ## Architecture
 
@@ -265,8 +265,8 @@ Theming is a two-layer pipeline ported from `ask-my-crawl`, minus its Gluestack 
 holds the two static palettes. See `frontend/README.md` and `.claude/agents/frontend.md`.
 
 **Observability** — `devops/observability/`: app → OTLP/gRPC → Collector → fans out to Loki
-(logs), Prometheus (metrics), Tempo (traces), viewable in Grafana (`:3001`, published directly —
-Tailscale is the access boundary, no JWT gate like `ask-my-crawl`'s admin-only proxy). No
+(logs), Prometheus (metrics), Tempo (traces), viewable in Grafana (`127.0.0.1:3001`, on this PC only, no JWT gate like `ask-my-crawl`'s admin-only proxy;
+every observability port is on `127.0.0.1` — the backend reaches them over the `observability` network). No
 dashboards are provisioned yet; see `.claude/agents/devops.md`'s "Grafana dashboards" section for
 the rules to follow when adding one per service.
 

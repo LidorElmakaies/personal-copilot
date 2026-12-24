@@ -11,14 +11,15 @@ https://github.com/LidorElmakaies/personal-copilot. Since 2026-10-23 an **Androi
 Shabbat times, the Jewish calendar and every reminder are computed and stored on the phone and fired
 as local notifications, no login needed (the Android-only refactor; its plan and the earlier
 Shabbat & calendar plan were deleted 2026-10-27). Next feature: Finance, `docs/plans/finance/`. The NestJS Gateway + Users Service (login,
-profiles) stay in the repo **dormant**, behind `docker compose --profile backend`; the Reminders and
+profiles) stay in the repo, used only by the app's hidden login/account screens; since Finance B0
+(2026-12) they run with the stack by default (the `backend` compose profile was removed); the Reminders and
 Notification services, Kafka, Redis and the web app were deleted. **The root `CLAUDE.md` is the
 source of truth for what exists** — this file only holds context that isn't in the code.
 
-**Hosting**: the user's personal PC, reached from their phone over Tailscale. What runs by default
-is only `devops/apk/` — a Caddy serving the APK registry at `https://<pc>.ts.net/apk/` (through
-`tailscale serve`), where installed apps check for updates; that address must never change or every
-installed phone loses its updates. Gateway (dormant) is published on `127.0.0.1` only.
+**Hosting**: the user's personal PC, reached from their phone over Tailscale. `devops/apk/` — a Caddy
+serving the APK registry at `https://<pc>.ts.net/apk/` (through `tailscale serve`), where installed
+apps check for updates; that address must never change or every installed phone loses its updates.
+Gateway, Users and Postgres run alongside it; Gateway is published on `127.0.0.1` only.
 
 **Bootstrapped from [[askmycrawl-project]]'s conventions** (a sibling repo, not on this machine):
 the Nest-CLI monorepo shape, hexagonal API/Application/Infrastructure layering with Symbol DI
@@ -26,8 +27,8 @@ tokens, the Gateway + auth-service split with a shared `libs/auth-kernel`, per-s
 `devops/<service>/docker-compose.yml` via `include:`, the Expo Router + Redux Toolkit +
 services-layer frontend, and `.claude/agents` + `.claude/memory`. Deliberately different: no
 Gluestack layer on the frontend (nothing rendered a Gluestack component), internal services never
-publish a port (see [[feedback_gateway_only_service_access]]), Grafana published directly
-(Tailscale is the boundary).
+publish a port (see [[feedback_gateway_only_service_access]]), Grafana on `127.0.0.1:3001`
+only, like every observability port (since Finance B0).
 
 **How this user thinks about design** (learned from earlier corrections):
 - Derive client-visible data from something already held rather than add a round trip or a second
