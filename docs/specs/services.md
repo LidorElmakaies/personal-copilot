@@ -274,10 +274,11 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   shown. `customRemindersSlice` persists only `items` and isn't reset on sign-out
   or account deletion. Each change reschedules the
   notifications (see Reminder notifications below).
-- `(tabs)/finance` (`src/features/finance/`) — no session required. The tab's month (entries,
-  totals) and the categories come from `financeSlice` over the fake API (`finance/services/`: the
-  routes of the plan's design README §6 answered in the app from example data — October 2026 as on
-  the design canvas linked from `docs/plans/finance/plan.md` — nothing reaches the server; how it behaves
+- `(tabs)/finance` (`src/features/finance/`) — no session required. Every Finance screen's data —
+  the tab's month (entries, totals), the categories, your cards, the statements — comes from `financeSlice` over the fake API
+  (`finance/services/`: the routes of the plan's design README §6 answered in the app over data kept in memory until it
+  reloads, seeded from `finance/mocks/` — October 2026 as on the design canvas linked from
+  `docs/plans/finance/plan.md` — nothing reaches a server; how it behaves
   is `EXPO_PUBLIC_FAKE_API`, `docs/frontend/environment.md`), loaded on opening, on ‹ ›, by pulling
   down and by Retry; the add sheet picks one of your cards there (or "+ Another card" adds one) and its Save
   creates the entry there (kept by the fake until the app
@@ -302,7 +303,7 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   search, category chips, a filter sheet and a sort (cleared on another month or leaving the
   tab); the + opens the add sheet. Screens on the root `Stack`, each a route file rendering
   finance's screen: `/finance-entry?id=` (an entry's details, photos, Edit in the same sheet,
-  Delete), `/finance-check` (the Monthly check pill: the card, upload a file or paste text) →
+  Delete), `/finance-check` (the Monthly check pill: the card — `?card=`, a statement-day reminder's, starts on it — upload a file or paste text) →
   `/finance-reading?id=&source=` (the statement asked every second while it's read: the steps, or an error with what to do —
   Try again when the LLM was out of reach) → replaced by `/finance-review?id=` (also the banner's: "Is this yours?" questions, then the charges not
   reported, each answered in the sheet in turn; nothing left → the month closed, where its button
@@ -355,7 +356,8 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   - `NotificationsPrompt` (`features/reminders`, rendered once in `app/_layout.js`, so it opens
     over any tab, signed in or not): a one-time "Turn on notifications?" `ConfirmModal` ("Get your
     reminders on this phone, even when the app is closed."), shown only when needed — a reminder
-    exists (the candle-lighting one is on, or the user has one of their own), `ready`, `permission`
+    exists (the candle-lighting one is on, the user has one of their own, or Finance's are on with a card in
+    `finance.reminderCards`), `ready`, `permission`
     is `default`, and the prompt hasn't been answered on this device (`promptDismissed`). Turn on → `enableNotifications`; either answer sets `promptDismissed`
     (`dismissNotificationsPrompt`). Afterwards the candle reminder's nudge and the Account card
     still offer it.
@@ -486,11 +488,15 @@ the calendar maths in `src/lib/jewish-calendar/` — layout and import rules in 
 
 I/O lives in each feature's `services/` and in `src/shared/`. HTTP (fetch-based calls — `authService`,
 `usersService` for `/users/me`, `adminService` for `/admin/status`, `appUpdateService` for the APK
-registry's `latest.json`; signed-in calls go through `httpClient`'s `authorizedFetch`
+registry's `latest.json`, `financeApi` for Finance's routes — answered in the app by its fake, which
+`finance/services/api.js` picks; signed-in calls go through `httpClient`'s `authorizedFetch`
 (`shared/http/`)) and on-device I/O (`shared/device/`: `locationService` — `expo-location`
 permission + position; `localNotificationsService` — the phone's own scheduled reminder
 notifications, the "Reminders" channel and the notification permission; `appStateService` —
 foreground changes; `backgroundTaskService` — periodic background tasks (WorkManager);
+`photoPickerService` — the camera and gallery, each photo shrunk; `photoStore` — Finance's photos kept in the
+app's storage until sent; `documentPickerService` — Android's file picker; `layoutDirectionService` —
+right-to-left and the restart;
 app-update's `apkInstallerService` — the update APK's download into the app cache, Android's
 installer, and cleanup). calendar's `calendarService` does no I/O but keeps the same boundary:
 Shabbat times and months computed on the phone from `src/lib/jewish-calendar/`, returned as plain

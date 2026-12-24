@@ -26,9 +26,9 @@ import { refusalReason } from '../utils/refusal';
 import { categoriesBySpending } from '../utils/spending';
 
 // Screen 3, an entry opened from the list, from the finance slice (not loaded, or an unknown `id`: only
-// the back arrow). Edit and Delete go through it (Delete goes back once done); so do its photos (L5.3: the
+// the back arrow). Edit and Delete go through it (Delete goes back once done); so do its photos (the
 // server's, then those from the phone waiting, sending or refused — `changePhotos`, `retryPhoto`). Refused by
-// the server (L4.3): why, told from your cards and categories, and Try again.
+// the server: why, told from your cards and categories, and Try again.
 export default function EntryScreen({ id }) {
   const dispatch = useDispatch();
   const entry = useSelector((s) => selectEntry(s, id));

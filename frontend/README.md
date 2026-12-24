@@ -3,8 +3,8 @@
 Expo/React Native app, built as an Android APK — optional login/register (the app doesn't gate itself on a session), a Home
 tab (clock, dates, Shabbat times for the device's location, and a candle-lighting reminder bell),
 a Calendar tab (the Jewish-calendar month; the user's own reminders on it, added and
-edited in a bottom sheet — both kinds of reminder kept on the phone, no login needed), a Finance tab (daily entries and the monthly card-statement check — the tab's month from
-the fake API in the app, the other screens on example data, nothing saved on the server yet — `docs/plans/finance/`) and a Settings
+edited in a bottom sheet), a Finance tab (daily entries, the monthly card-statement check and its settings — all on
+the fake API in the app, no finance backend yet — `docs/plans/finance/`) and a Settings
 tab (language — Hebrew mirrors the app right to left after a restart — and theme). The
 bar holds only those four: an auth-gated Account tab (notifications, email/password, profile,
 logout, delete account) and an admins-only Admin tab of service status are hidden (`hidden: true`
@@ -45,16 +45,17 @@ app/                      routes only: each renders a feature's screen (+ the la
 src/features/<name>/      components/ screens/ store/ services/ utils/ hooks/ + index.js (public API)
   shabbat/                Home: clock, dates, Shabbat times, the candle-lighting reminder
   calendar/               the Calendar tab: month grid, day card
-  reminders/              the user's own reminders
+  reminders/              the user's own reminders; scheduling every kind's notifications
   finance/                the Finance tab and the screens it opens (docs/plans/finance/plan.md);
-                          mocks/ is the example month (October 2026); services/ the API client
-                          and its fake (the tab's data, through store/financeSlice.js)
+                          mocks/ is the example month (October 2026), the fake's seed; services/
+                          the API client and its fake (every screen's data, through store/financeSlice.js)
   settings/               the Settings tab: language and theme
   app-update/             the APK's update sheet and chip
   account/                auth, profile, admin — dormant
 src/lib/jewish-calendar/  the calendar maths — pure, no React
 src/shared/               components/ (base/, composite/), theme/, i18n/ (the language), config/,
-                          http/, utils/, device/ (location, notifications, background tasks)
+                          http/, utils/, device/ (location, notifications, background tasks,
+                          the camera/gallery and file pickers)
 src/store/index.js        the root store: each feature's reducer (from its index.js) + persistence
 src/store/backgroundTasks.js  background tasks, defined with the rehydrated store (loaded by index.js)
 .rnstorybook/             Storybook (dev server only): config, root, StoryFrame
@@ -124,7 +125,8 @@ pinned Playwright image: the Android adaptive layers, `icon.png` and the splash 
 
 ## Notifications (Android)
 
-The phone's own reminders are exact local alarms
+The phone's own reminders — candle lighting, the user's own, and Finance's statement day per card —
+are exact local alarms
 (`localNotificationsService.android.js`, which also owns the "Reminders" channel; expo-notifications
 re-arms them after a reboot or an update, and `app.json`'s `USE_EXACT_ALARM` keeps them exact).
 Showing them needs only Android's notification permission, no login: `notificationsSlice` reads it

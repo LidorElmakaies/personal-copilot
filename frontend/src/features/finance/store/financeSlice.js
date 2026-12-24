@@ -541,7 +541,7 @@ export const sendOutbox = createAsyncThunk(
   },
 );
 
-// ---- photos (L5.3) ----
+// ---- photos ----
 
 // An entry's photos as shown — the queue's uploads only by id, so `entryId` may be `local-<clientId>`.
 const shownEntryId = (getState, entryId) =>
@@ -792,12 +792,10 @@ const financeSlice = createSlice({
     review: null,
     // The server didn't answer the last change or send (ConnectionNotice); any answer clears it.
     unreachable: false,
-    // Persisted: the switch and time of Finance's statement-day reminders (one for all your cards) — kept on the
-    // phone, which schedules them (decided 2026-12-24).
+    // Persisted: the statement-day reminders' one switch and time, for all your cards — the phone schedules them.
     reminderSettings: { enabled: true, hour: 21, minute: 0 },
-    // Persisted: your cards as the statement-day reminders need them — `[{ cardLast4, issuer, billingDay }]`, a
-    // copy of the server's refreshed whenever they change here, so the phone plans them with the app closed
-    // (decided 2026-12-24).
+    // Persisted: `[{ cardLast4, issuer, billingDay }]`, a copy of the server's cards refreshed whenever they change
+    // here, so the phone plans the statement-day reminders with the app closed.
     reminderCards: [],
   },
   reducers: {

@@ -220,10 +220,10 @@ sequenceDiagram
     opt permission default — NotificationsPrompt (once a reminder exists) or the reminder sheet's Turn on
         User->>Android: allow notifications (requestPermission)
     end
-    Mgr->>Rec: on start, foreground, a move of ~1 km (placeOf), or after a change
+    Mgr->>Rec: on start, foreground, a move of ~1 km (placeOf), a new language, Finance's reminder switch, time or cards, or after a change
     Android->>Rec: ~every 24 h while online, app closed or swiped away (WorkManager)
     Rec->>LN: ensureChannel ("Reminders")
-    Rec->>Plan: planFor(state, now): 30 days + each one's next, at most 100
+    Rec->>Plan: planFor(state, now): candle lighting, your own, each card's statement day — 30 days + each one's next, at most 100
     Plan-->>Rec: [{ id, at, title, body, url }]
     Rec->>LN: listScheduled (ours: rem: ids)
     Rec->>LN: cancel ours not planned or changed, schedule the missing
@@ -231,7 +231,7 @@ sequenceDiagram
     Android-->>User: notification at its time (app closed or not)
     User->>Android: tap
     Android-->>Mgr: watchTaps → data.url
-    Mgr->>Mgr: router.navigate("/" or "/calendar")
+    Mgr->>Mgr: router.navigate("/", "/calendar" or "/finance-check?card=")
 ```
 
 ## Flow: changing the language

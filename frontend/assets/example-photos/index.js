@@ -1,4 +1,4 @@
-// Made-up receipts (one wide, one long) for stories and the Phase U example data; L5 brings real photos.
+// Made-up receipts: the photos of the stories, the specs and the fake API's example entries.
 export const EXAMPLE_PHOTOS = [
   require('./receipt-1.jpg'),
   require('./receipt-2.jpg'),

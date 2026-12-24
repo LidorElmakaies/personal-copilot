@@ -2,7 +2,7 @@ import { EXAMPLE_PHOTOS } from '../../../../assets/example-photos';
 import { ENTRIES } from './entries';
 import { STATEMENT, STATEMENT_LINES } from './statement';
 
-// The Finance screens' example data — see frontend.md's "The finance example data".
+// The fake API's seed and the stories' and specs' data — see frontend.md's "The finance example data".
 export { EXAMPLE_PHOTOS };
 export { CATEGORIES } from './categories';
 export { TODAY } from './entries';

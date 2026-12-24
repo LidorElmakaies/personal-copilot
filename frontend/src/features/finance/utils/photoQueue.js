@@ -1,6 +1,6 @@
 import { isLocalId } from './outbox';
 
-// The photo queue (L5.3): photo changes the server didn't get, kept on the phone until it does —
+// The photo queue: photo changes the server didn't get, kept on the phone until it does —
 //   { kind: 'upload', id, entryId, uri }            a new photo (kept in the app's storage)
 //   { kind: 'delete', id, entryId, attachmentId }   one of the server's, removed
 // An upload of a new entry (`local-<clientId>`) waits for the entry itself, then rides behind it.

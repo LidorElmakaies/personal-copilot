@@ -32,7 +32,7 @@ background by the `reminder-notifications` task, `shared/device/backgroundTaskSe
 defined in `src/store/backgroundTasks.js`) + a Finance tab and the screens it opens (the tab's month, entries, totals and categories from
 `financeSlice` over the fake API, `finance/services/`; entry changes the server didn't get wait in its persisted outbox,
 sent by the app-wide `OutboxSender`; the monthly check — upload, reading, the review, its answers — on the fake too, and
-the settings' cards and the categories screen; the reminders' switch and time kept on the phone — `docs/plans/finance/plan.md`) + a
+the settings' cards and the categories screen; the statement-day reminders' switch and time kept on the phone — `docs/plans/finance/plan.md`) + a
 Settings tab (language, theme) + an auth-gated,
 hidden Account tab (notifications, email/password, profile, logout, delete account — one card
 component each — then `VersionInfo`) + Android's notification permission
@@ -243,7 +243,7 @@ feature's `components/` (listed under `composite/` below with its feature):
   `isFiltering`, `sheetFiltering` (the all-filters button lit: a sort, more than one category, an amount, paid
   with), `PAID_WITH`; `finance/utils/categories.js` holds a new category's rules — `CATEGORY_NAME_MAX`, `CATEGORY_ICONS`,
   `typedCategoryName`, `categoryNameProblem(name, categories)` (a dictionary key or null),
-  `editCategory`, `archiveCategory`, `restoreCategory`, `iconsFor`, `addCategory(categories, { name, icon })` (a local `cat-new-N` id until L2.5); `finance/utils/format.js` holds
+  `iconsFor`, and `editCategory`, `archiveCategory`, `restoreCategory`, `addCategory(categories, { name, icon })` (a local `cat-new-N` id) — the server's part in `CategoryEditor`'s stories and spec only; `finance/utils/format.js` holds
   `formatShekels` (whole agorot → "₪284.90", the same in both languages), `dayLabel(translate, …)`, `entryDetails(translate, entry, category, day)` (the row's second line; with `day`, a card is only "••4821") and
   `filterSummary(translate, { filter, sort, entries, categories })` (`FilterSummary`'s `title`, `sort`),
   `noMatchLine(translate, { filter, month, categories })` (`NoMatch`'s line),
@@ -320,9 +320,9 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
   `src/lib/jewish-calendar/`) still sits in `services/` and returns a Promise of plain JSON — no
   `Date`s or class instances in Redux state.
 
-### The finance example data (Phase U and L)
+### The finance example data
 
-`finance/mocks/` (`index.js`): October 2026 as on the canvas, in the API's shape
+`finance/mocks/` (`index.js`) — the fake API's seed and the stories' and specs' data: October 2026 as on the canvas, in the API's shape
 (the plan's design README §5 — money in whole agorot, dates `YYYY-MM-DD`) — `CATEGORIES`,
 `OCTOBER_ENTRIES` (each with its `statementLine`; the fake API's seed), `TODAY` (`2026-10-27`, the canvas's
 "today" — still the tab's until B2), `STATEMENT` and its 42 `STATEMENT_LINES`, `STATEMENT_ANSWER` (it as the API answers it, with its month and counts — stories), `STATEMENT_ERRORS`,
@@ -330,7 +330,7 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 `CARDS`/`STATEMENT_CARDS`, `photosOf(entry)` and `pickExamplePhotos(source)` (stand-ins for the camera and gallery in stories and specs).
 `mocks.spec.js` pins every number the canvas shows; change the canvas and the spec together.
 
-### The finance API, its fake and the slice (Phase L)
+### The finance API, its fake and the slice
 
 - `finance/services/financeApi.js` — one function per route of the plan's design README §6
   (`listEntries`, `createEntry`, `updateEntry`, `deleteEntry`, `uploadAttachment`, `attachmentImage`,
@@ -362,7 +362,7 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
   filter sheet and quick add at once); `updateCategory({ id, changes: { name?, icon?, archived? } })` (rename, archive, Restore — replaced once the server
   took it; 409: an active one has the name); `setBillingDay({ id, billingDay, was })` (shown at once, back to `was` if refused — unless a later tap moved
   it), `removeCard(id)` (gone once the server took it) — each rejects `{ message, unreachable, status }`; `reminderSettingsChanged({ enabled?, hour?,
-  minute? })` (the one switch and time for every Finance reminder — `reminderSettings`, kept on the phone, which schedules them); `reminderCards`
+  minute? })` (the statement-day reminders' one switch and time — `reminderSettings`, kept on the phone, which schedules them); `reminderCards`
   (`[{ cardLast4, issuer, billingDay }]`, a copy of your cards refreshed after every load or change of them — what `schedulePlan.js` plans the
   statement-day reminders from, the app closed too). Selectors:
   `selectShownMonth`, `selectMonthData` (the outbox laid over the server's month — `utils/outbox.js`'s `overlayMonth`; its
@@ -377,7 +377,7 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
   update of the server's entry, one deleted meanwhile its delete); `retryItem`; `overlayEntries` / `overlayMonth`.
 - `utils/refusal.js` — `refusalReason(entry, cards, categories)`: why the server refused, from the phone's own lists (a card
   no longer yours, an archived category, else "couldn't save it"), never the server's message.
-- Photos (L5.3): `changePhotos({ entryId, photos })` — the list wanted, as `PhotosField` hands it (quick add's and the
+- Photos: `changePhotos({ entryId, photos })` — the list wanted, as `PhotosField` hands it (quick add's and the
   edit sheet's Save, Camera / Gallery and the × on screen 3): a new one is copied into the app's storage
   (`shared/device/photoStore.js`'s `keepPhoto`) and queued; a removed one of the server's is queued to delete, one not
   sent yet is dropped with its file (one on its way is deleted once it's there). `sendPhotos` sends the persisted
