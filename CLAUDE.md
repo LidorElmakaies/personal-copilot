@@ -56,7 +56,7 @@ every agent in `.claude/agents/` too. Also in [README.md](README.md).
 ## Versions (ask before bumping)
 
 Every version lives in [`version/versions.json`](version/versions.json), one per deployable
-component (`frontend`, `gateway`, `users`) — each component's own;
+component (`frontend`, `gateway`, `users`, `finance`) — each component's own;
 there's no project-wide version. Semver `MAJOR.MINOR.PATCH`: major = breaks or changes how the app
 works, minor = a feature or an important API/route change, patch = a small fix; bumping one part
 resets the parts to its right. Test builds while fixing are `-test.N` (`1.3.0-test.1`, `-test.2`, …);
@@ -91,7 +91,7 @@ Applies to every agent in `.claude/agents/` too.
 ## Repo layout
 
 ```
-backend/                  NestJS monorepo — apps/{gateway,users}
+backend/                  NestJS monorepo — apps/{gateway,users,finance}
                           + libs/{auth-kernel,build-info,otel}
 frontend/                 Expo/React Native app, built as an Android APK;
                           src/lib/jewish-calendar/ holds the calendar maths;
@@ -169,6 +169,9 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   (which the app never calls). Name/phone rules in `apps/users/src/models/profile.ts`. TypeORM
   migrations (`src/infrastructure/postgres/migrations/`) run on every boot — see
   `backend/apps/users/README.md`.
+- **finance** (`backend/apps/finance`) — runs with the stack, internal-only, schema `finance`; the
+  Finance plan's server (Phase B), a skeleton so far: `/health`, no tables, migrations only (never
+  `synchronize`) run on boot — `backend/apps/finance/README.md`. Gateway doesn't reach it yet (B0.3).
 
 ## First run
 

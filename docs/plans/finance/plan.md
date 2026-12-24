@@ -1108,9 +1108,13 @@ the real one**. Tests run against both, so the fake can't drift from the server.
   healthy). Every doc that said "`--profile backend`" or "starts only `apk`" follows. Found: the observability stack
   publishes Grafana, the Collector, Loki, Tempo and Prometheus on `0.0.0.0` — against this stage's "Try it"; the user
   asked for every one on `127.0.0.1` (Grafana: `http://localhost:3001` on this PC).
-- [ ] **B0.2 `backend/apps/finance` skeleton** — Users' layering, `build-info` + `otel`, `/health`,
+- [x] **B0.2 `backend/apps/finance` skeleton** — Users' layering, `build-info` + `otel`, `/health`,
   TypeORM with the `finance` schema, migrations on boot. `devops/finance/docker-compose.yml`, **no
   published port**. A `finance` component in `version/versions.json`.
+  *Done 2026-12-24:* `apps/finance` (port 8002 on the Docker network, no host port), `/health` with `buildInfo('finance')`,
+  TypeORM on schema `finance` (made by `postgres-init`) with `FINANCE_MIGRATIONS` run on boot — none yet — and never
+  `synchronize` (money records: migrations only, unlike Users). Healthy in Docker; `finance` `0.1.0-test.1`. Docs:
+  `services.md#finance`, the topology node, `docs/finance/environment.md`, its README, CLAUDE.md.
 - [ ] **B0.3 Gateway wiring** — a `GET /finance/ping` row (`auth: 'user'`), `finance` in Admin's
   status, contract rows in `proxy.api.spec.ts`.
 - [ ] **B0.4 Test tools** — the test account; `scripts/finance-dev.js reset|seed` and its tests.

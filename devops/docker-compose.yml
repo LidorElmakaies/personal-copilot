@@ -7,6 +7,7 @@ include:
   - path: apk/docker-compose.yml
   - path: gateway/docker-compose.yml
   - path: users/docker-compose.yml
+  - path: finance/docker-compose.yml
   - path: postgres/docker-compose.yml
 
 networks:

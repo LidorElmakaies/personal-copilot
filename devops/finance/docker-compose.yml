@@ -1,0 +1,28 @@
+services:
+  finance:
+    extends:
+      file: ../common.yml
+      service: _defaults
+    build:
+      context: ../../backend
+      dockerfile: apps/finance/Dockerfile
+      # Just the version folder, for the image's version info (not the whole repo).
+      additional_contexts:
+        version: ../../version
+    env_file:
+      - ../docker.env
+    environment:
+      - OTEL_SERVICE_NAME=finance
+    # No ports: — internal-only, never published to the host (see
+    # .claude/memory/feedback_gateway_only_service_access.md). Gateway reaches it as http://finance:8002.
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8002/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+    networks:
+      - personal-copilot
+      - observability

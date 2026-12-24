@@ -19,7 +19,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # One-shot, idempotent: creates the Users Service's schema in personal_copilot if missing. Runs on
+  # One-shot, idempotent: creates the Users and Finance services' schemas in personal_copilot if missing. Runs on
   # every `up` — the data dir already exists, so Postgres's own first-boot init scripts never would.
   postgres-init:
     image: postgres:16-alpine
@@ -37,6 +37,7 @@ services:
         set -e
         psql -v ON_ERROR_STOP=1 <<'SQL'
         CREATE SCHEMA IF NOT EXISTS users;
+        CREATE SCHEMA IF NOT EXISTS finance;
         SQL
     restart: "no"
     networks:

@@ -17,7 +17,8 @@ flowchart LR
             Gateway["gateway\n127.0.0.1:8000"]
             subgraph Docker["Docker network: personal-copilot"]
                 Users["users"]
-                Postgres[("postgres\nDB personal_copilot, schema users")]
+                Finance["finance"]
+                Postgres[("postgres\nDB personal_copilot, schemas users, finance")]
             end
         end
     end
@@ -29,6 +30,7 @@ flowchart LR
     Apk -->|"serves /apk/ (read-only)"| ApkRegistry
     Gateway -->|"HTTP (+ X-User-Id on /users/me*)"| Users
     Users --> Postgres
+    Finance --> Postgres
 ```
 
 The app needs no backend: it computes the calendar on the phone
@@ -44,7 +46,8 @@ notifications. What the PC serves it is `apk`, a Caddy container published on
 `tailscale serve` forwards `:8443` to Gateway, the address the APK bakes in when
 `GATEWAY_PUBLIC_URL` is set. Gateway's `:8000` is
 bound to `127.0.0.1`, so nothing reaches it without going through `tailscale serve`. `users` is
-internal-only: accounts, tokens and profiles, behind Gateway's `/auth/*` and `/users/me*`.
+internal-only: accounts, tokens and profiles, behind Gateway's `/auth/*` and `/users/me*`. `finance` is
+internal-only too, schema `finance`: so far only its `/health` (Finance plan Phase B; Gateway reaches it from B0.3).
 
 Gateway rate-limits globally (`@nestjs/throttler`, `THROTTLE_TTL_MS`/`THROTTLE_LIMIT`) plus a
 tighter per-route limit on `/auth/register`, `/auth/login`, `/auth/refresh` and `/auth/account`

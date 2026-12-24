@@ -24,6 +24,13 @@
       "sourceRoot": "apps/users/src",
       "compilerOptions": { "tsConfigPath": "apps/users/tsconfig.app.json" }
     },
+    "finance": {
+      "type": "application",
+      "root": "apps/finance",
+      "entryFile": "main",
+      "sourceRoot": "apps/finance/src",
+      "compilerOptions": { "tsConfigPath": "apps/finance/tsconfig.app.json" }
+    },
     "auth-kernel": {
       "type": "library",
       "root": "libs/auth-kernel",

@@ -128,6 +128,15 @@ token is already a high-entropy random value, not human-guessable like a passwor
 guards against a raw DB leak, not brute force. `refresh` always revokes the used token first, then
 issues a new pair, so a stolen-and-replayed refresh token only ever works once.
 
+## finance
+
+HTTP, internal-only (only Gateway calls it; never published to the host), schema `finance` in the shared
+database, `http://finance:8002` on the Docker network. The Finance feature's server (`docs/plans/finance/`):
+a skeleton so far — no routes but `GET /health` (compose healthcheck: `{ status: 'ok', ...buildInfo }`, like
+Users'), no tables. Its tables change only through migrations, run on boot (`FINANCE_MIGRATIONS`, recorded in
+`finance.migrations`), never TypeORM's `synchronize` — `backend/apps/finance/README.md`. The app's Finance
+screens still talk to the fake API in the app (`#frontend`) until Phase B switches each area over.
+
 ## frontend
 
 Expo Router app, built only as an Android APK (`node devops/android/apk.js build`). Login is optional app-wide, not a gate on the whole app: `(tabs)` routes are
@@ -519,7 +528,7 @@ files go out as `application/vnd.android.package-archive`; the page and `latest.
 ## Versions
 
 `version/versions.json` (repo root) holds one version per deployable component (`frontend`,
-`gateway`, `users`), each its own. Bumped only by
+`gateway`, `users`, `finance`), each its own. Bumped only by
 `node scripts/version.js` (bump rules: `CLAUDE.md`'s "Versions" section; tests:
 `node --test scripts/version.test.js`):
 
@@ -533,7 +542,7 @@ prints the `git tag <component>-v<version>` to add after committing.
 
 Images get the folder as a separate build context named `version` (see `architecture.md`'s
 "Compose / build layout"). Each backend image copies only its own entry to
-`/app/version/versions.json`, plus its build time in `/app/version/built-at`. Users answers
+`/app/version/versions.json`, plus its build time in `/app/version/built-at`. Users (and Finance) answers
 `GET /health` (compose healthcheck; internal-only) with:
 
 ```json
