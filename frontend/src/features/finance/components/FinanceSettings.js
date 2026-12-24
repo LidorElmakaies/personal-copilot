@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import PillButton from '../../../shared/components/base/buttons/PillButton';
+import Alert from '../../../shared/components/base/feedback/Alert';
 import Stepper from '../../../shared/components/base/form/Stepper';
 import Switch from '../../../shared/components/base/form/Switch';
 import GlowCard from '../../../shared/components/base/layout/GlowCard';
@@ -9,15 +10,20 @@ import { ordinal } from '../../../shared/i18n/format';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { cardName } from '../utils/format';
-import { addCard, removeCard, setBillingDay } from '../utils/settings';
 import CardDigitsField from './CardDigitsField';
 
-// Screen 10's settings: each card's billing day (one card open at a time), one reminder switch and time
-// for all of them, and Categories.
+// Screen 10's settings: each of your cards' billing day (one card open at a time), one reminder switch and
+// time for all of them, and Categories. `cards`: `[{ id, cardLast4, issuer, billingDay }]`; `reminders`:
+// `{ enabled, hour, minute }`. The card callbacks reach the server — promises rejecting with
+// `{ unreachable, status }`, said under the cards: `onBillingDay(card, day)` (every tap), `onAddCard(last4)`
+// (409: already yours), `onRemoveCard(card)`. `onRemindersChange({ enabled?, hour?, minute? })`.
 export default function FinanceSettings({
-  settings,
-  onChange,
-  usedCards = [],
+  cards,
+  reminders,
+  onBillingDay,
+  onAddCard,
+  onRemoveCard,
+  onRemindersChange,
   onCategories,
 }) {
   const { colors } = useAppTheme();
@@ -26,12 +32,21 @@ export default function FinanceSettings({
   const [open, setOpen] = useState(null);
   const [digits, setDigits] = useState('');
   const [removing, setRemoving] = useState(null);
-  const { cards, reminders } = settings;
+  // The last card change the server didn't take: 'unreachable' or 'failed'; the next one that works clears it.
+  const [failure, setFailure] = useState(null);
   const toggle = (what) => setOpen(open === what ? null : what);
-  const setReminders = (part) =>
-    onChange({ ...settings, reminders: { ...reminders, ...part } });
+  const send = async (call) => {
+    try {
+      await call();
+      setFailure(null);
+      return true;
+    } catch (error) {
+      setFailure(error?.unreachable ? 'unreachable' : 'failed');
+      return false;
+    }
+  };
 
-  const typeCard = (text) => {
+  const typeCard = async (text) => {
     if (text.length < 4) {
       setDigits(text);
       return;
@@ -39,8 +54,14 @@ export default function FinanceSettings({
     // The field goes; without this the keyboard stays up with nothing to type in.
     Keyboard.dismiss();
     setDigits('');
-    onChange({ ...settings, cards: addCard(cards, text) });
-    setOpen(text);
+    const added = await send(async () => {
+      try {
+        await onAddCard(text);
+      } catch (error) {
+        if (error?.status !== 409) throw error; // already yours
+      }
+    });
+    setOpen(added ? text : null);
   };
 
   const divider = { borderTopColor: colors.cardBorderSoft };
@@ -53,7 +74,7 @@ export default function FinanceSettings({
       <GlowCard>
         {cards.map((card, i) => (
           <View
-            key={card.cardLast4}
+            key={card.id}
             style={i > 0 && [styles.divided, divider]}
             testID={`settings-card-${card.cardLast4}`}
           >
@@ -75,12 +96,7 @@ export default function FinanceSettings({
               <>
                 <Stepper
                   value={card.billingDay}
-                  onChange={(day) =>
-                    onChange({
-                      ...settings,
-                      cards: setBillingDay(cards, card.cardLast4, day),
-                    })
-                  }
+                  onChange={(day) => send(() => onBillingDay(card, day))}
                   min={1}
                   max={31}
                   unit={translate('financeSettings.dayUnit')}
@@ -118,14 +134,7 @@ export default function FinanceSettings({
           </Pressable>
           {open === 'add' && (
             <View style={styles.stepper}>
-              <CardDigitsField
-                value={digits}
-                onChange={typeCard}
-                cards={usedCards.filter(
-                  (last4) => !cards.some((c) => c.cardLast4 === last4),
-                )}
-                autoFocus
-              />
+              <CardDigitsField value={digits} onChange={typeCard} autoFocus />
             </View>
           )}
         </View>
@@ -141,7 +150,7 @@ export default function FinanceSettings({
             </View>
             <Switch
               value={reminders.enabled}
-              onValueChange={(enabled) => setReminders({ enabled })}
+              onValueChange={(enabled) => onRemindersChange({ enabled })}
               accessibilityLabel={translate('financeSettings.reminders')}
             />
           </View>
@@ -149,7 +158,7 @@ export default function FinanceSettings({
             <View style={[styles.stepper, styles.time]}>
               <Stepper
                 value={reminders.hour}
-                onChange={(hour) => setReminders({ hour })}
+                onChange={(hour) => onRemindersChange({ hour })}
                 max={23}
                 unit={translate('units.hours')}
                 style={styles.flex}
@@ -157,7 +166,7 @@ export default function FinanceSettings({
               />
               <Stepper
                 value={reminders.minute}
-                onChange={(minute) => setReminders({ minute })}
+                onChange={(minute) => onRemindersChange({ minute })}
                 max={55}
                 step={5}
                 unit={translate('units.minutes')}
@@ -185,6 +194,17 @@ export default function FinanceSettings({
           </Text>
         </Pressable>
       </GlowCard>
+      {failure && (
+        <View accessibilityLiveRegion="polite">
+          <Alert>
+            {translate(
+              failure === 'unreachable'
+                ? 'finance.saveUnreachable'
+                : 'finance.saveFailed',
+            )}
+          </Alert>
+        </View>
+      )}
       <Text style={[styles.note, { color: colors.textMuted }]}>
         {translate('financeSettings.note')}
       </Text>
@@ -197,13 +217,10 @@ export default function FinanceSettings({
               })
             : ''
         }
-        onConfirm={() => {
-          onChange({
-            ...settings,
-            cards: removeCard(cards, removing.cardLast4),
-          });
+        onConfirm={async () => {
+          const card = removing;
           setRemoving(null);
-          setOpen(null);
+          if (await send(() => onRemoveCard(card))) setOpen(null);
         }}
         onCancel={() => setRemoving(null)}
       />

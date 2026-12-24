@@ -5,10 +5,10 @@ import Row from './Row';
 export default { component: GlowCard, parameters: { language: 'en' } };
 
 // The standard card: Rows, the last one without its border. The words are the story's own.
-const Card = ({ evening, prompt, card, billing }) => (
+const Card = ({ reminders, prompt, card, billing }) => (
   <GlowCard>
     <Row
-      title={evening}
+      title={reminders}
       subtitle={prompt}
       right={<Switch value onValueChange={() => {}} />}
     />
@@ -19,8 +19,8 @@ const Card = ({ evening, prompt, card, billing }) => (
 export const WithRows = {
   render: () => (
     <Card
-      evening="Evening reminder"
-      prompt="21:00 · Anything to add today?"
+      reminders="Reminders"
+      prompt="21:00 · On each card’s billing day"
       card="MAX ••4821"
       billing="Billing day: the 10th"
     />
@@ -31,8 +31,8 @@ export const Hebrew = {
   parameters: { language: 'he' },
   render: () => (
     <Card
-      evening="תזכורת ערב"
-      prompt="21:00 · משהו להוסיף היום?"
+      reminders="תזכורות"
+      prompt="21:00 · ביום החיוב של כל כרטיס"
       card="MAX ••4821"
       billing="יום חיוב: ה־10 בחודש"
     />

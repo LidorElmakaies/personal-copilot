@@ -1,18 +1,36 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useDispatch, useSelector } from 'react-redux';
 import BackButton from '../../../shared/components/base/buttons/BackButton';
 import AmbientBackground from '../../../shared/components/composite/AmbientBackground';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import FinanceSettings from '../components/FinanceSettings';
-import { CARDS, FINANCE_SETTINGS } from '../mocks';
+import FinanceStatus from '../components/FinanceStatus';
+import {
+  addCard,
+  fetchCards,
+  reminderSettingsChanged,
+  removeCard,
+  selectCardList,
+  selectReminderSettings,
+  setBillingDay,
+} from '../store/financeSlice';
 
-// Screen 10, Finance's settings, opened from the header's icon; changes stay in this screen.
+// Screen 10, Finance's settings, opened from the header's icon: your cards from the server (asked again on
+// every opening), the reminders' switch and time kept on the phone.
 export default function FinanceSettingsScreen() {
   const { colors } = useAppTheme();
   const translate = useTranslate();
-  const [settings, setSettings] = useState(FINANCE_SETTINGS);
+  const dispatch = useDispatch();
+  const cards = useSelector(selectCardList);
+  const { status, error } = useSelector((state) => state.finance.cards);
+  const reminders = useSelector(selectReminderSettings);
+  useEffect(() => {
+    dispatch(fetchCards());
+  }, [dispatch]);
+
   return (
     <AmbientBackground>
       <ScrollView
@@ -25,12 +43,35 @@ export default function FinanceSettingsScreen() {
             {translate('financeSettings.title')}
           </Text>
         </View>
-        <FinanceSettings
-          settings={settings}
-          onChange={setSettings}
-          usedCards={CARDS}
-          onCategories={() => router.push('/finance-categories')}
-        />
+        {cards ? (
+          <FinanceSettings
+            cards={cards}
+            reminders={reminders}
+            onBillingDay={(card, billingDay) =>
+              dispatch(
+                setBillingDay({
+                  id: card.id,
+                  billingDay,
+                  was: card.billingDay,
+                }),
+              ).unwrap()
+            }
+            onAddCard={(last4) => dispatch(addCard(last4)).unwrap()}
+            onRemoveCard={(card) => dispatch(removeCard(card.id)).unwrap()}
+            onRemindersChange={(part) =>
+              dispatch(reminderSettingsChanged(part))
+            }
+            onCategories={() => router.push('/finance-categories')}
+          />
+        ) : (
+          <FinanceStatus
+            state={status === 'failed' ? 'failed' : 'loading'}
+            unreachable={!!error?.unreachable}
+            onRetry={() => dispatch(fetchCards())}
+            failedKey="financeSettings.loadFailed"
+            unreachableKey="financeSettings.unreachable"
+          />
+        )}
       </ScrollView>
     </AmbientBackground>
   );

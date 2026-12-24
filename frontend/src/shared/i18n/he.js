@@ -178,6 +178,8 @@ export default {
   'notify.candlesTitle': 'הדלקת נרות שבת',
   'notify.candlesBody': 'הדלקת הנרות ב־{time} (בעוד {offset}).',
   'notify.customBody': 'התזכורת שלך לשעה {time}.',
+  'notify.statementTitle': 'יום חיוב · {card}',
+  'notify.statementBody': 'הגיע הזמן לבדיקה החודשית: הפירוט מול הרשומות שלך.',
 
   // The tab bar.
   'tabs.home': 'בית',
@@ -331,13 +333,16 @@ export default {
   'financeSettings.dayOfMonth': 'ב־{nth} בחודש',
   'financeSettings.dayUnit': 'יום',
   'financeSettings.reminders': 'תזכורות',
-  'financeSettings.remindersWhat': 'ביום החיוב של כל כרטיס, ובכל ערב',
+  'financeSettings.remindersWhat':
+    'ביום החיוב של כל כרטיס: הזמן לבדיקה החודשית',
   'financeSettings.removeCard': 'הסרת הכרטיס',
   'financeSettings.confirmRemove': 'להסיר את {card}? הרשומות שלו יישארו.',
   'financeSettings.categories': 'קטגוריות',
   'financeSettings.edit': 'עריכה ›',
   'financeSettings.note':
-    'הכרטיסים והתזכורות נשמרים בטלפון; כל השאר נשמר בשרת.',
+    'התזכורות נשמרות בטלפון; הכרטיסים וכל השאר נשמרים בשרת.',
+  'financeSettings.loadFailed': 'לא ניתן לטעון את הכרטיסים.',
+  'financeSettings.unreachable': 'אין חיבור לשרת.',
   'categories.edit': 'עריכת קטגוריה',
   'categories.editHint': 'עריכה או העברה לארכיון',
   'categories.archive': 'העברה לארכיון',
@@ -347,6 +352,8 @@ export default {
   'categories.archivedNote':
     'קטגוריה בארכיון לא מוצעת לרשומות חדשות. הרשומות שכבר בה נשארות בה.',
   'categories.restore': 'שחזור',
+  'categories.loadFailed': 'לא ניתן לטעון את הקטגוריות.',
+  'categories.unreachable': 'אין חיבור לשרת.',
   'review.title': '\u200F{month} · {card}',
   'review.summary': '\u200F{lines} · {reported} ✓',
   'review.closed': '{month} סגור',

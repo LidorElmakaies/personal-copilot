@@ -7,7 +7,7 @@ import CardDigitsField from './CardDigitsField';
 import FilterChip from './FilterChip';
 
 // A card row (screens 4 and 2); "+ Another card" opens the digits field, and its 4th digit picks that card.
-// With `onAdd(last4)` (quick add: it saves the card to your cards, a promise) the card is picked once it
+// With `onAdd(last4)` (quick add, the monthly check: it saves the card to your cards, a promise) the card is picked once it
 // resolves — or a 409 (you have it); any other rejection keeps the field open and says so.
 // `onFocus`/`onBlur`: the digits field's, for a sheet that scrolls it into view.
 export default function CardChips({

@@ -1,23 +1,39 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import BackButton from '../../../shared/components/base/buttons/BackButton';
 import AmbientBackground from '../../../shared/components/composite/AmbientBackground';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import CardChips from '../components/CardChips';
 import StatementSource from '../components/StatementSource';
-import { STATEMENT_CARDS } from '../mocks';
-import { pickStatementFile, uploadStatement } from '../store/financeSlice';
+import {
+  addCard,
+  fetchCards,
+  pickStatementFile,
+  selectCards,
+  uploadStatement,
+} from '../store/financeSlice';
 
-// Screen 4, the monthly check: which card (example cards until L7.1), then its statement — Choose file…
-// is Android's file picker. Check sends it; screen 5 follows it by its id.
+// Screen 4, the monthly check: which of your cards (the server's, asked again on opening; "+ Another card"
+// adds one there), then its statement — Choose file… is Android's file picker. Check sends it; screen 5
+// follows it by its id. `/finance-check?card=4821` (a statement-day reminder) starts on that card.
 export default function StatementCheckScreen() {
   const { colors } = useAppTheme();
   const translate = useTranslate();
   const dispatch = useDispatch();
-  const [card, setCard] = useState(STATEMENT_CARDS[0]?.last4 ?? null);
+  const cards = useSelector(selectCards);
+  // `?card=`: the statement-day reminder's card.
+  const { card: asked } = useLocalSearchParams();
+  const [card, setCard] = useState(asked ?? cards[0]?.last4 ?? null);
+  useEffect(() => {
+    dispatch(fetchCards());
+  }, [dispatch]);
+  // Your cards came after the screen opened: the most recently used one, as quick add picks.
+  useEffect(() => {
+    if (card === null && cards.length > 0) setCard(cards[0].last4);
+  }, [card, cards]);
   const [file, setFile] = useState(null);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState(null);
@@ -48,7 +64,7 @@ export default function StatementCheckScreen() {
       setSending(false);
     }
   };
-  const issuer = STATEMENT_CARDS.find((c) => c.last4 === card)?.issuer;
+  const issuer = cards.find((c) => c.last4 === card)?.issuer;
   return (
     <AmbientBackground>
       <View style={styles.container}>
@@ -62,9 +78,10 @@ export default function StatementCheckScreen() {
                 </Text>
               </View>
               <CardChips
-                cards={STATEMENT_CARDS}
+                cards={cards}
                 value={card}
                 onChange={setCard}
+                onAdd={(last4) => dispatch(addCard(last4)).unwrap()}
               />
             </>
           }

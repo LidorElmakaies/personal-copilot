@@ -48,6 +48,17 @@ const makeStore = (coords) =>
       language: languageReducer,
       location: (state = { coords }, action) =>
         action.type === 'test/moved' ? { coords: action.coords } : state,
+      // Finance's reminder inputs, as its slice keeps them.
+      finance: (
+        state = {
+          reminderSettings: { enabled: true, hour: 21, minute: 0 },
+          reminderCards: [],
+        },
+        action,
+      ) =>
+        action.type === 'test/financeReminders'
+          ? { ...state, reminderSettings: action.settings }
+          : state,
     },
   });
 
@@ -86,6 +97,17 @@ describe('ReminderScheduleManager', () => {
     const { store } = await mount({ latitude: 32.0853, longitude: 34.7818 });
     await act(() =>
       store.dispatch(moved({ latitude: 31.7683, longitude: 35.2137 })),
+    );
+    expect(reconcileReminderNotifications).toHaveBeenCalledTimes(2);
+  });
+
+  it('Finance’s reminder switch, time or cards changed: reconciles again', async () => {
+    const { store } = await mount({ latitude: 32.0853, longitude: 34.7818 });
+    await act(() =>
+      store.dispatch({
+        type: 'test/financeReminders',
+        settings: { enabled: true, hour: 20, minute: 0 },
+      }),
     );
     expect(reconcileReminderNotifications).toHaveBeenCalledTimes(2);
   });

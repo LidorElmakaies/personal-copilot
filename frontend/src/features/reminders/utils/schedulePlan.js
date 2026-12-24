@@ -40,6 +40,8 @@ const candleId = (candleLightingMs) => `${CANDLE_PREFIX}${candleLightingMs}`;
 const candleDate = (candleLightingMs) =>
   israelIsoDate(new Date(candleLightingMs));
 const customId = (reminderId, date) => `${ID_PREFIX}c:${reminderId}:${date}`;
+const statementId = (cardLast4, date) =>
+  `${ID_PREFIX}statement:${cardLast4}:${date}`;
 
 const floorMinute = (ms) => ms - (((ms % MINUTE_MS) + MINUTE_MS) % MINUTE_MS);
 
@@ -116,17 +118,68 @@ function* customFirings(reminder, now, windowEnd, translate) {
   }
 }
 
+// A card as Finance names it: "MAX ••4821", "Card ••5520".
+const cardName = (translate, { issuer, cardLast4 }) =>
+  issuer
+    ? translate('finance.issuerCard', { issuer, last4: cardLast4 })
+    : translate('paidWith.cardShort', { last4: cardLast4 });
+
+const daysIn = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+// A card's statement-day firings (Finance's monthly check), in order: its billing day each month — the month's
+// last day when it has fewer — at Finance's one reminder time. Off: none.
+function* statementFirings(card, settings, now, windowEnd, translate) {
+  if (!settings?.enabled) return;
+  let { year, month } = civilDateIn(ISRAEL_TIME_ZONE, new Date(now));
+  let first = true;
+  // This month's, if still ahead, then the months after.
+  for (let i = 0; i < 3; i++) {
+    const day = {
+      year,
+      month,
+      day: Math.min(card.billingDay, daysIn(year, month)),
+    };
+    const at = instantAt(
+      ISRAEL_TIME_ZONE,
+      day,
+      settings.hour,
+      settings.minute,
+    ).getTime();
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+    if (at <= now) continue;
+    if (at > windowEnd && !first) return;
+    first = false;
+    yield {
+      id: statementId(card.cardLast4, isoDate(day)),
+      at,
+      title: translate('notify.statementTitle', {
+        card: cardName(translate, card),
+      }),
+      body: translate('notify.statementBody'),
+      url: `/finance-check?card=${card.cardLast4}`,
+    };
+    if (at > windowEnd) return;
+  }
+}
+
 const byTime = (a, b) =>
   a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 // [{ id, at (ms), title, body, url }], sorted by `at`; the words in `translate`'s language. Each reminder's firings are worked out only
 // as far as they're kept: every reminder's first, then the earliest of the rest, one at a time.
+// `financeReminders`: `{ enabled, hour, minute }`; `statementCards`: `[{ cardLast4, issuer, billingDay }]`.
 export function plan({
   candles,
   coords,
   items,
   now,
   candlesDone = [],
+  financeReminders = null,
+  statementCards = [],
   translate = english,
 }) {
   const nowMs = typeof now === 'number' ? now : now.getTime();
@@ -142,6 +195,9 @@ export function plan({
     ),
     ...items.map((reminder) =>
       customFirings(reminder, nowMs, windowEnd, translate),
+    ),
+    ...statementCards.map((card) =>
+      statementFirings(card, financeReminders, nowMs, windowEnd, translate),
     ),
   ];
   const firsts = [];
@@ -200,5 +256,7 @@ export const planFor = (state, now) =>
     items: state.customReminders.items,
     now,
     candlesDone: doneCandleDates(state.reminders.candleFirings, now),
+    financeReminders: state.finance?.reminderSettings,
+    statementCards: state.finance?.reminderCards,
     translate: (key, vars) => translateIn(state.language.code, key, vars),
   });

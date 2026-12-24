@@ -9,19 +9,21 @@ import {
   useTranslate,
 } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
-import {
-  addCategory,
-  archiveCategory,
-  categoryNameProblem,
-  editCategory,
-  restoreCategory,
-} from '../utils/categories';
+import { categoryNameProblem } from '../utils/categories';
 import { isolate } from '../utils/format';
 import NewCategorySheet from './NewCategorySheet';
 
 // Screens 23–24, the categories and the archived ones. The last active one can't be archived: an entry
-// needs a category.
-export default function CategoryEditor({ categories, onChange }) {
+// needs a category. Each change reaches the server — promises rejecting with `{ unreachable, status }`:
+// `onCreate({ name, icon })`, `onEdit(id, { name, icon })`, `onArchive(id)` (said in the sheet),
+// `onRestore(id)` (409: an active one has its name).
+export default function CategoryEditor({
+  categories,
+  onCreate,
+  onEdit,
+  onArchive,
+  onRestore,
+}) {
   const { colors } = useAppTheme();
   const translate = useTranslate();
   const plain = usePlainInHebrew();
@@ -30,18 +32,32 @@ export default function CategoryEditor({ categories, onChange }) {
   const [sheet, setSheet] = useState(null);
   // The archived category whose name is taken.
   const [taken, setTaken] = useState(null);
+  // A Restore the server didn't take: 'unreachable' or 'failed'.
+  const [failure, setFailure] = useState(null);
   const active = categories.filter((c) => !c.archivedAt);
   const archived = categories.filter((c) => c.archivedAt);
   const edited = sheet && sheet !== 'new' ? sheet : undefined;
 
-  const apply = (next) => {
-    onChange(next);
+  // The sheet's Save or Archive: closes it once the server has it; a refusal stays in the sheet.
+  const apply = async (call) => {
+    await call();
     setSheet(null);
     setTaken(null);
+    setFailure(null);
   };
-  const restore = (category) => {
-    if (categoryNameProblem(category.name, categories)) setTaken(category);
-    else apply(restoreCategory(categories, category.id));
+  const restore = async (category) => {
+    setTaken(null);
+    setFailure(null);
+    if (categoryNameProblem(category.name, categories)) {
+      setTaken(category);
+      return;
+    }
+    try {
+      await onRestore(category.id);
+    } catch (error) {
+      if (error?.status === 409) setTaken(category);
+      else setFailure(error?.unreachable ? 'unreachable' : 'failed');
+    }
   };
 
   const divider = (i) =>
@@ -128,6 +144,17 @@ export default function CategoryEditor({ categories, onChange }) {
           )}
         </>
       )}
+      {failure && (
+        <View accessibilityLiveRegion="polite">
+          <Alert>
+            {translate(
+              failure === 'unreachable'
+                ? 'finance.saveUnreachable'
+                : 'finance.saveFailed',
+            )}
+          </Alert>
+        </View>
+      )}
       <Text style={[styles.note, { color: colors.textMuted }]}>
         {translate('categories.archivedNote')}
       </Text>
@@ -137,22 +164,11 @@ export default function CategoryEditor({ categories, onChange }) {
         categories={categories}
         category={edited}
         onSave={(fields) =>
-          apply(
-            edited
-              ? editCategory(categories, edited.id, fields)
-              : addCategory(categories, fields).categories,
-          )
+          apply(() => (edited ? onEdit(edited.id, fields) : onCreate(fields)))
         }
         onArchive={
           edited && active.length > 1
-            ? () =>
-                apply(
-                  archiveCategory(
-                    categories,
-                    edited.id,
-                    new Date().toISOString(),
-                  ),
-                )
+            ? () => apply(() => onArchive(edited.id))
             : undefined
         }
       />

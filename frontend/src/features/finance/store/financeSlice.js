@@ -51,9 +51,9 @@ import { summaryTotals } from '../utils/spending';
 import { answerLine, confirmLine, rejectLine } from '../utils/statement';
 
 // The Finance tab's data from the API (services/api.js — the fake in Phase L): the month shown, each
-// month's entries and summary, the categories. Only the outbox and the photo queue are persisted
-// (utils/outbox.js, utils/photoQueue.js: changes the server didn't get — the store's finance config); the
-// rest the API keeps.
+// month's entries and summary, the categories, your cards. Persisted (the store's finance config): the outbox
+// and the photo queue (utils/outbox.js, utils/photoQueue.js: changes the server didn't get), the reminders'
+// switch and time, and a copy of your cards for the statement-day reminders; the rest the API keeps.
 // A failed call's `error` is `{ message, unreachable }` — unreachable: the server never answered.
 
 const token = (getState) => getState().auth?.accessToken ?? null;
@@ -306,6 +306,45 @@ export const addCard = createAsyncThunk(
   async (cardLast4, { getState, rejectWithValue }) => {
     try {
       return await api.createCard(token(getState), { cardLast4 });
+    } catch (error) {
+      return rejectWithValue({ ...failure(error), status: error.status });
+    }
+  },
+);
+
+// A card's billing day (Finance settings' stepper, every tap): shown at once, put back if the server says no.
+// `{ id, billingDay, was }`; rejects with `{ message, unreachable, status }`.
+export const setBillingDay = createAsyncThunk(
+  'finance/setBillingDay',
+  async ({ id, billingDay }, { getState, rejectWithValue }) => {
+    try {
+      return await api.updateCard(token(getState), id, { billingDay });
+    } catch (error) {
+      return rejectWithValue({ ...failure(error), status: error.status });
+    }
+  },
+);
+
+// Remove card (its entries keep their digits); rejects with `{ message, unreachable, status }`.
+export const removeCard = createAsyncThunk(
+  'finance/removeCard',
+  async (id, { getState, rejectWithValue }) => {
+    try {
+      await api.deleteCard(token(getState), id);
+      return id;
+    } catch (error) {
+      return rejectWithValue({ ...failure(error), status: error.status });
+    }
+  },
+);
+
+// The categories screen: `{ id, changes: { name?, icon?, archived? } }` — rename, archive, Restore; resolves
+// to the category, rejects with `{ message, unreachable, status }` (409: an active one has the name).
+export const updateCategory = createAsyncThunk(
+  'finance/updateCategory',
+  async ({ id, changes }, { getState, rejectWithValue }) => {
+    try {
+      return await api.updateCategory(token(getState), id, changes);
     } catch (error) {
       return rejectWithValue({ ...failure(error), status: error.status });
     }
@@ -718,6 +757,18 @@ function eachShownEntry(state, entryId, change) {
     .forEach((i) => change(i.entry));
 }
 
+// The reminders' copy of your cards, after any change to them.
+const syncReminderCards = (state) => {
+  if (!state.cards.items) return;
+  state.reminderCards = state.cards.items.map(
+    ({ cardLast4, issuer, billingDay }) => ({
+      cardLast4,
+      issuer: issuer ?? null,
+      billingDay,
+    }),
+  );
+};
+
 const financeSlice = createSlice({
   name: 'finance',
   initialState: {
@@ -741,8 +792,19 @@ const financeSlice = createSlice({
     review: null,
     // The server didn't answer the last change or send (ConnectionNotice); any answer clears it.
     unreachable: false,
+    // Persisted: the switch and time of Finance's statement-day reminders (one for all your cards) — kept on the
+    // phone, which schedules them (decided 2026-12-24).
+    reminderSettings: { enabled: true, hour: 21, minute: 0 },
+    // Persisted: your cards as the statement-day reminders need them — `[{ cardLast4, issuer, billingDay }]`, a
+    // copy of the server's refreshed whenever they change here, so the phone plans them with the app closed
+    // (decided 2026-12-24).
+    reminderCards: [],
   },
   reducers: {
+    // `{ enabled?, hour?, minute? }`.
+    reminderSettingsChanged(state, action) {
+      Object.assign(state.reminderSettings, action.payload);
+    },
     monthShown(state, action) {
       state.month = action.payload;
     },
@@ -871,6 +933,7 @@ const financeSlice = createSlice({
           status: 'succeeded',
           error: null,
         };
+        syncReminderCards(state);
       })
       .addCase(fetchCards.rejected, (state, action) => {
         state.cards.status = 'failed';
@@ -884,6 +947,30 @@ const financeSlice = createSlice({
       })
       .addCase(addCard.fulfilled, (state, action) => {
         state.cards.items = [...(state.cards.items ?? []), action.payload];
+        syncReminderCards(state);
+      })
+      .addCase(setBillingDay.pending, (state, action) => {
+        const { id, billingDay } = action.meta.arg;
+        const card = state.cards.items?.find((c) => c.id === id);
+        if (card) card.billingDay = billingDay;
+      })
+      .addCase(setBillingDay.rejected, (state, action) => {
+        const { id, billingDay, was } = action.meta.arg;
+        const card = state.cards.items?.find((c) => c.id === id);
+        // Only if no later tap has moved it since.
+        if (card && card.billingDay === billingDay) card.billingDay = was;
+      })
+      .addCase(setBillingDay.fulfilled, syncReminderCards)
+      .addCase(removeCard.fulfilled, (state, action) => {
+        state.cards.items = state.cards.items?.filter(
+          (c) => c.id !== action.payload,
+        );
+        syncReminderCards(state);
+      })
+      .addCase(updateCategory.fulfilled, (state, action) => {
+        state.categories.items = state.categories.items?.map((c) =>
+          c.id === action.payload.id ? action.payload : c,
+        );
       })
       .addCase(fetchMonth.pending, (state, action) => {
         const { month, refresh = false } = action.meta.arg;
@@ -1032,6 +1119,11 @@ const financeSlice = createSlice({
           createEntry,
           updateEntry,
           deleteEntry,
+          addCard,
+          setBillingDay,
+          removeCard,
+          createCategory,
+          updateCategory,
         ),
         (state, action) => {
           if (!action.meta.queued) state.unreachable = false;
@@ -1041,6 +1133,7 @@ const financeSlice = createSlice({
 });
 
 export const {
+  reminderSettingsChanged,
   monthShown,
   createQueued,
   updateQueued,
@@ -1163,6 +1256,12 @@ export const selectStatement = (state, id) =>
 // Screen 6's statement, or null when another (or none) is loaded.
 export const selectReview = (state, id) =>
   state.finance.review?.id === id ? state.finance.review : null;
+
+// Finance settings' cards: `[{ id, cardLast4, issuer, billingDay }]`, or null until they load.
+export const selectCardList = (state) => state.finance.cards.items;
+
+// The one switch and time for every Finance reminder: `{ enabled, hour, minute }`.
+export const selectReminderSettings = (state) => state.finance.reminderSettings;
 
 // A card's issuer (MAX…) from your cards, or null.
 export const selectIssuer = (state, cardLast4) =>

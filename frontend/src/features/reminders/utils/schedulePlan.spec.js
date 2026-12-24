@@ -272,3 +272,85 @@ describe('schedulePlan selection over many reminders', () => {
     expect(over).toBeGreaterThan(5);
   });
 });
+
+describe('schedulePlan: Finance’s statement days', () => {
+  const ON = { enabled: true, hour: 21, minute: 0 };
+  const max = (billingDay) => ({
+    cardLast4: '4821',
+    issuer: 'MAX',
+    billingDay,
+  });
+  const statements = (cards, over = {}) =>
+    plan({
+      candles: OFF,
+      coords: TEL_AVIV,
+      items: [],
+      now: NOW,
+      financeReminders: ON,
+      statementCards: cards,
+      ...over,
+    });
+
+  it('a card’s billing day at Finance’s time, opening its monthly check', () => {
+    const [n, ...rest] = statements([max(27)]);
+    expect(rest).toEqual([]); // 27 Nov is past the 30 days
+    expect(n).toMatchObject({
+      id: 'rem:statement:4821:2026-10-27',
+      body: 'Time for the monthly check: the statement against your entries.',
+      url: '/finance-check?card=4821',
+    });
+    expect(iso(n.at)).toBe('2026-10-27T19:00:00.000Z'); // 21:00, winter time
+    expect(n.title).toMatch(/^Statement day · .*MAX ••4821/);
+  });
+
+  it('today’s, still ahead; a day gone this month is next month’s', () => {
+    expect(iso(statements([max(21)])[0].at)).toBe('2026-10-21T18:00:00.000Z');
+    expect(statements([max(10)]).map((n) => n.id)).toEqual([
+      'rem:statement:4821:2026-11-10',
+    ]);
+  });
+
+  it('the next one even past the 30 days', () => {
+    expect(statements([max(20)]).map((n) => iso(n.at))).toEqual([
+      '2026-11-20T19:00:00.000Z',
+    ]);
+  });
+
+  it('a day the month lacks is its last day', () => {
+    const now = Date.parse('2026-11-05T10:00:00Z');
+    expect(statements([max(31)], { now }).map((n) => n.id)).toEqual([
+      'rem:statement:4821:2026-11-30',
+    ]);
+    const feb = Date.parse('2027-02-01T10:00:00Z');
+    expect(statements([max(30)], { now: feb })[0].id).toBe(
+      'rem:statement:4821:2027-02-28',
+    );
+  });
+
+  it('one per card; none when they’re off or there are no cards', () => {
+    const two = statements([
+      max(27),
+      { cardLast4: '5520', issuer: null, billingDay: 2 },
+    ]);
+    expect(two.map((n) => n.id)).toEqual([
+      'rem:statement:4821:2026-10-27',
+      'rem:statement:5520:2026-11-02',
+    ]);
+    expect(two[1].title).toMatch(/••5520/);
+    expect(
+      statements([max(27)], { financeReminders: { ...ON, enabled: false } }),
+    ).toEqual([]);
+    expect(statements([])).toEqual([]);
+    expect(
+      plan({ candles: OFF, coords: TEL_AVIV, items: [], now: NOW }),
+    ).toEqual([]);
+  });
+
+  it('in Hebrew', () => {
+    const [n] = statements([max(27)], {
+      translate: (key, vars) => translateIn('he', key, vars),
+    });
+    expect(n.title).toMatch(/^יום חיוב · .*MAX ••4821/);
+    expect(n.body).toBe('הגיע הזמן לבדיקה החודשית: הפירוט מול הרשומות שלך.');
+  });
+});

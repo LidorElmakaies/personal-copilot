@@ -124,15 +124,16 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   tabs: Home (clock, Hebrew date, Shabbat times for the GPS location, the candle-lighting reminder
   bell), Calendar (Jewish-calendar month; the user's own reminders, added and edited in a bottom
   sheet), Finance (`docs/plans/finance/`; the tab's month and categories from `financeSlice` over a fake API
-  in the app — `finance/services/`, `EXPO_PUBLIC_FAKE_API` — the settings and categories screens on example data from
-  `src/features/finance/mocks/`, nothing saved on the server, no backend yet; entry changes the server didn't get wait in
+  in the app — `finance/services/`, `EXPO_PUBLIC_FAKE_API` — the settings' cards and the categories too, the reminders' switch and
+  time kept on the phone, nothing saved on a real server, no backend yet; entry changes the server didn't get wait in
   a persisted outbox, sent by `OutboxSender` on start, in the foreground and every minute: the month's entries with search, filters and sort, "Spent this
   month", the add/edit sheet with photos (the real camera and gallery, `shared/device/photoPickerService.js`; sent after their entry from a persisted photo queue, with their progress), an entry's details, the monthly check of a card statement (the file from Android's file picker, `shared/device/documentPickerService.js`) —
   upload or paste, reading (followed on the fake by its status), the review, answering its charges, the month closed, all on the fake — and its settings
   and categories) and Settings
   (language English/Hebrew — Hebrew mirrors the app right to left after a restart — and the theme,
   kept on the phone; every screen is in both — `src/shared/i18n/`'s `en.js`/`he.js`, `useTranslate()` and `format.js`, `docs/plans/hebrew/`). Shabbat times and months are computed on the phone (`src/lib/jewish-calendar/`, over
-  `@hebcal/core`). Both kinds of reminder need no login, are kept on the phone (persisted) and fired
+  `@hebcal/core`). Both kinds of reminder need no login, are kept on the phone (persisted) and fired — Finance's statement day too, from its
+  persisted switch, time and copy of your cards —
   as local notifications (`ReminderScheduleManager` → `reconcileReminderNotifications`, a 30-day
   window, at most 100 scheduled; also a daily background task, `reminder-notifications`, so the
   window keeps moving with the app unopened). Account (notifications, email/password,

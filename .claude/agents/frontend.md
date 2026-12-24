@@ -25,14 +25,14 @@ kept on the phone) + a Calendar tab (month grid, `MonthGrid` + `calendarSlice.fe
 computed the same way; the user's own reminders on it, no login needed — add/edit/delete in
 `CustomReminderSheet` via `customRemindersSlice`, definitions kept on the phone, their days in the
 loaded months worked out by `selectDayReminders` (`customRemindersSlice`, over `reminders/utils/occurrences.js`) — see
-`docs/specs/services.md#frontend`) + both kinds of reminder fired as local Android notifications
+`docs/specs/services.md#frontend`) + every kind of reminder (candle lighting, your own, Finance's statement day) fired as local Android notifications
 (`ReminderScheduleManager` → `reconcileReminderNotifications`, planned by
 `reminders/utils/schedulePlan.js`, scheduled via `shared/device/localNotificationsService.android.js`; re-run ~daily in the
 background by the `reminder-notifications` task, `shared/device/backgroundTaskService.android.js`,
 defined in `src/store/backgroundTasks.js`) + a Finance tab and the screens it opens (the tab's month, entries, totals and categories from
 `financeSlice` over the fake API, `finance/services/`; entry changes the server didn't get wait in its persisted outbox,
-sent by the app-wide `OutboxSender`; the monthly check — upload, reading, the review, its answers — on the fake too; the
-settings and categories screens still on example data from `finance/mocks/` — `docs/plans/finance/plan.md`) + a
+sent by the app-wide `OutboxSender`; the monthly check — upload, reading, the review, its answers — on the fake too, and
+the settings' cards and the categories screen; the reminders' switch and time kept on the phone — `docs/plans/finance/plan.md`) + a
 Settings tab (language, theme) + an auth-gated,
 hidden Account tab (notifications, email/password, profile, logout, delete account — one card
 component each — then `VersionInfo`) + Android's notification permission
@@ -178,13 +178,16 @@ feature's `components/` (listed under `composite/` below with its feature):
   first (a 409 counts as added; any other rejection keeps the field and says "Couldn't add the card"); `onFocus`/`onBlur`), `StatementSource` (from `SegmentRow`, `GlowCard`, `InputField`, `GradientButton`,
   `Alert` — screen 4's upload or paste, and Check under its scrolling body, above the keyboard; `header`, `card`, `issuer`, `file`,
   `onChooseFile`, `onCheck`, `sending` (Check's spinner), `failure` (`'unreachable'` / `'failed'`, said above Check), `defaultSource`/`defaultText` (the stories); what's missing from `statement.js`'s `statementProblem`; `StatementCheckScreen` is the root Stack's `app/finance-check.js`,
-  opened from the header's Monthly check pill — Choose file… dispatches `pickStatementFile`, Check `uploadStatement`, then opens screen 5 with the statement's `id`; the cards are still `mocks/`' until L7.1), `StatementProgress` (from `GlowCard` — screen 5's spinner and ticking steps, from
+  opened from the header's Monthly check pill — Choose file… dispatches `pickStatementFile`, Check `uploadStatement`, then opens screen 5 with the statement's `id`; the cards are yours — `selectCards`, `fetchCards` on opening, "+ Another card" `addCard`), `StatementProgress` (from `GlowCard` — screen 5's spinner and ticking steps, from
   `statement.js`'s `statementSteps`; `status`, `source`, `lineCount`, `totalAgorot`), `StatementError` (from `Alert`, `GradientButton` — screen 5 when it failed;
   words from `statement.js`'s `statementErrorText`; `error`, `source`, `onStartOver`, `onRetry` (LLM out of reach only); `StatementReadingScreen` is the root Stack's `app/finance-reading.js`,
   `?id=&source=`, opened by Check — `fetchStatement(id)` every second while it's read (one ask at a time; out of reach, it keeps asking), its steps from the statement's status, `failed` its error (Try again: `retryStatement`), a statement the server doesn't have the unknown one; read, the review replaces it; `id`, `source`, `onDone(id)`), `ChargeLine` (a statement line: shop, `format.js`'s `chargeDetails`, amount; `line`),
   `ChargeSummary` (screen 7's charge on top of its sheet; `line`), `FinanceSettings` (from `GlowCard`, `PillButton`, `Stepper`, `Switch`, `CardDigitsField` —
-  screen 10; `settings`, `onChange`, `usedCards`, `onCategories`; rules in `finance/utils/settings.js`; `FinanceSettingsScreen` is the root Stack's
-  `app/finance-settings.js`, opened by `FinanceHeader`'s icon, `onSettings`), `MonthClosed` (from `GradientButton` — screen 8; `month`, `onBack` and `statement.js`'s `closedSummary`: `charges`, `totalAgorot`, `reported`, `answered`),
+  screen 10; `cards` (`[{ id, cardLast4, issuer, billingDay }]`), `reminders` (`{ enabled, hour, minute }`), `onRemindersChange(part)`, `onCategories`, and
+  the server's: `onBillingDay(card, day)` (every tap), `onAddCard(last4)` (409: already yours — opened all the same), `onRemoveCard(card)` — promises; a
+  rejection says "Can't reach the server — not saved yet" / "Couldn't save it" under the card until a change works; `FinanceSettingsScreen` is the root Stack's
+  `app/finance-settings.js`, opened by `FinanceHeader`'s icon, `onSettings` — your cards (`fetchCards` on opening; "Loading…" or why not, with Retry —
+  `FinanceStatus`), `setBillingDay`, `addCard`, `removeCard`, `reminderSettingsChanged`), `MonthClosed` (from `GradientButton` — screen 8; `month`, `onBack` and `statement.js`'s `closedSummary`: `charges`, `totalAgorot`, `reported`, `answered`),
   `UnreportedRow` (from `ChargeLine` — screen 6's charge not reported; `line`, `onPress`), `MatchQuestion` (from `GlowCard`, `ChargeLine`, `BoldText` — screen 6's
   "Is this yours?": Yes / The other one, which shows the next candidate / Neither; words from `statement.js`'s `matchText`; `line`,
   `candidates`, `onYes(entryId)`, `onNeither`), `BoldText` (a sentence's `parts` from `format.js`'s `boldParts`), `CategoryChips` (from `FilterChip` — the sheet's categories, one selected; past two lines
@@ -215,7 +218,9 @@ feature's `components/` (listed under `composite/` below with its feature):
   (Add's spinner, a second tap ignored); a rejection keeps it open: `status` 409 says the name is taken under it, else
   "Can't reach the server — not saved yet" / "Couldn't save it"; with `category`,
   and `onArchive`, it edits one, screen 24), `CategoryEditor` (from `GlowCard`, `NewCategorySheet`, `Alert` — screen 23: edit, add, archive, Restore;
-  `categories`, `onChange`; `CategoriesScreen` is the root Stack's `app/finance-categories.js`, opened from the settings), `FilterSummary` (the tinted line over a
+  `categories`, and the server's `onCreate(fields)`, `onEdit(id, fields)`, `onArchive(id)` (a refusal said in the sheet), `onRestore(id)` (409: the name
+  is taken; else why, under the list) — promises; `CategoriesScreen` is the root Stack's `app/finance-categories.js`, opened from the settings —
+  `fetchCategories` on opening ("Loading…" or why not, with Retry), `createCategory`, `updateCategory`), `FilterSummary` (the tinted line over a
   filtered or re-sorted list: "Eating out · 8 entries · ₪640", the sort under it when one is chosen, Clear — nothing left:
   "“challah” · Eating out · nothing", no sort; `filter`,
   `sort`, `entries` (shown), `categories`, `onClear`; text from `format.js`'s `filterSummary`);
@@ -321,7 +326,7 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 (the plan's design README §5 — money in whole agorot, dates `YYYY-MM-DD`) — `CATEGORIES`,
 `OCTOBER_ENTRIES` (each with its `statementLine`; the fake API's seed), `TODAY` (`2026-10-27`, the canvas's
 "today" — still the tab's until B2), `STATEMENT` and its 42 `STATEMENT_LINES`, `STATEMENT_ANSWER` (it as the API answers it, with its month and counts — stories), `STATEMENT_ERRORS`,
-`READING_STEPS` (the reading's example timing), `PASTE_SAMPLE`, `EXAMPLE_STATEMENT_FILE`, `FINANCE_SETTINGS`,
+`READING_STEPS` (the reading's example timing), `PASTE_SAMPLE`, `EXAMPLE_STATEMENT_FILE`, `FINANCE_SETTINGS` (the fake's billing days, the reminders' stories),
 `CARDS`/`STATEMENT_CARDS`, `photosOf(entry)` and `pickExamplePhotos(source)` (stand-ins for the camera and gallery in stories and specs).
 `mocks.spec.js` pins every number the canvas shows; change the canvas and the spec together.
 
@@ -354,13 +359,18 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
   `refreshFinance` (pull to refresh), `showMonth(month)` (‹ ›; what's there stays on screen while it
   reloads), `createEntry(fields)` (Quick add's Save: the entry joins its month at once, then that month is
   asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet), `updateEntry({ id, changes })` (`EntryScreen`'s Edit: replaced at once — moved if its day left the month — then both months and your cards asked again), `deleteEntry(id)` (gone from its month at once, then the month asked again) — each of the three, when the server doesn't answer, puts the change in the outbox and is fulfilled with `meta.queued` (an entry already waiting there changes only through it, so its changes keep their order); `sendOutbox` (the outbox oldest first, one send at a time; stops at an unreachable server or a 5xx; a 404 of an edit or delete is done; another 4xx marks it `rejected`, not sent again until it's edited, deleted or retried; then the months that changed and your cards asked again); `retryEntry(id)` (Try again: the refused item cleared and the outbox sent); `pickPhotos(source)` (Camera / Gallery: `shared/device/photoPickerService.js` over `expo-image-picker` — the camera asks its permission first, the gallery is Android's photo picker, several at once, no permission; resolves `[{ id, source: { uri }, width, height }]`, `[]` when cancelled, rejects `{ denied: true }` when the camera is refused; each photo shrunk at once, one at a time, before anything else sees it — `photoPickerService`'s `shrinkPhoto` over `expo-image-manipulator`: decoded upright (EXIF rotation applied), longest side to 1600 (`shared/utils/photoSize.js`'s `shrinkResize`, never enlarged), always saved again as an 80% JPEG, so no EXIF (location) is left; the picker's full-size copy in the cache deleted; one that can't be shrunk is left out; nothing stored); `openCameraSettings` (the app's page in Android's settings — `photoPickerService`'s `openSettings`); `pickStatementFile` (screen 4's Choose file…: `shared/device/documentPickerService.js`'s `pickDocument([XLSX])` over `expo-document-picker`, copied into the cache; resolves `{ uri, name, mimeType, size }` or null; nothing stored); `uploadStatement({ cardLast4, file } | { cardLast4, text, declaredTotalAgorot })` (screen 4's Check: resolves `{ id }`, rejects `{ message, unreachable, status }`; nothing stored); `fetchStatement(id)` (screen 5's poll: `statements[id]` `{ item, status, error }`, one ask at a time); `retryStatement(id)` (Try again after the LLM: read again, then asked); `fetchWaitingStatements()` (the statements `needs_review`, newest first — `waiting`, the banner; in `loadFinance`, `refreshFinance` and whenever the tab shows); `fetchReview(id)` (screen 6: the statement and its charges still to answer, with their suggestions' entries — `review`, with `confirmed`/`answered` counted here); `confirmCharge({ lineId, entryId })`, `rejectCharge(lineId)` ("Neither", kept on the server) and `answerCharge({ lineId, fields, photos })` (the server makes the entry from the charge; its photos queued behind it — `changePhotos`; its month asked again) — each changes `review` once the server took it, and rejects `{ message, unreachable }` otherwise (nothing queued); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
-  filter sheet and quick add at once; `CategoriesScreen` still edits example data until settings move, L7.1). Selectors:
+  filter sheet and quick add at once); `updateCategory({ id, changes: { name?, icon?, archived? } })` (rename, archive, Restore — replaced once the server
+  took it; 409: an active one has the name); `setBillingDay({ id, billingDay, was })` (shown at once, back to `was` if refused — unless a later tap moved
+  it), `removeCard(id)` (gone once the server took it) — each rejects `{ message, unreachable, status }`; `reminderSettingsChanged({ enabled?, hour?,
+  minute? })` (the one switch and time for every Finance reminder — `reminderSettings`, kept on the phone, which schedules them); `reminderCards`
+  (`[{ cardLast4, issuer, billingDay }]`, a copy of your cards refreshed after every load or change of them — what `schedulePlan.js` plans the
+  statement-day reminders from, the app closed too). Selectors:
   `selectShownMonth`, `selectMonthData` (the outbox laid over the server's month — `utils/outbox.js`'s `overlayMonth`; its
-  summary counted from the entries by `monthSummary` only while something waiting changes it), `selectEntry(state, id)` (from the outbox, else whichever loaded month has it; a `local-<clientId>` id still finds it once sent), `selectCategories`, `selectCards` (`[{ last4, issuer }]`), `selectIssuer(state, cardLast4)`, `selectWaitingStatement`, `selectStatement(state, id)`, `selectReview(state, id)`, `selectShownTotals` (`SpentCard`'s bars, from
+  summary counted from the entries by `monthSummary` only while something waiting changes it), `selectEntry(state, id)` (from the outbox, else whichever loaded month has it; a `local-<clientId>` id still finds it once sent), `selectCategories`, `selectCards` (`[{ last4, issuer }]`), `selectCardList` (the cards as the server has them, or null), `selectReminderSettings`, `selectIssuer(state, cardLast4)`, `selectWaitingStatement`, `selectStatement(state, id)`, `selectReview(state, id)`, `selectShownTotals` (`SpentCard`'s bars, from
   `utils/spending.js`'s `summaryTotals`), `selectShownStatus` (`ready` / `loading` / `failed`), `selectReachable` (`ConnectionNotice`:
   false once a change or send found the server out of reach — the slice's `unreachable`, cleared by any answer — or the
   shown month's last load did), `selectWaitingCount` (outbox items not refused), `selectRefusedCount` (refused, not deletes), `selectFirstRefusedId`
-  (what the red notice opens); a refused entry is shown with `refused: { message, status }` (`shownEntry`). Only `outbox` is persisted.
+  (what the red notice opens); a refused entry is shown with `refused: { message, status }` (`shownEntry`). Persisted: `outbox`, `photoQueue`, `reminderSettings`, `reminderCards`.
 - `utils/outbox.js` — the outbox's rules, pure: one item per entry (`create` — the new entry shown as `local-<clientId>`,
   `notSent` — `update`, `delete`); an edit of an unsent entry goes into its create, a delete drops it; `rev` grows with
   each change, so an item changed while it was being sent goes again (`afterSent`: a create edited meanwhile becomes an

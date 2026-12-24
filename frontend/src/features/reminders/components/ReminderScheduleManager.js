@@ -13,7 +13,7 @@ import {
   watchNotificationTaps,
 } from '../store/scheduleNotifications';
 
-// A notification's page ('/', '/calendar'); an unknown one stays where the app is.
+// A notification's page ('/', '/calendar', '/finance-check?card='); an unknown one stays where the app is.
 function openPage(url) {
   try {
     router.navigate(url);
@@ -30,10 +30,15 @@ export default function ReminderScheduleManager() {
     state.location.coords ? placeOf(state.location.coords) : null,
   );
   const language = useSelector((state) => state.language.code);
+  // Finance's statement-day reminders: its switch and time, and its copy of your cards.
+  const financeReminders = useSelector(
+    (state) => state.finance?.reminderSettings,
+  );
+  const statementCards = useSelector((state) => state.finance?.reminderCards);
 
   useEffect(() => {
     dispatch(reconcileReminderNotifications());
-  }, [place, language, dispatch]);
+  }, [place, language, financeReminders, statementCards, dispatch]);
 
   useEffect(() => {
     dispatch(registerBackgroundReconcile());

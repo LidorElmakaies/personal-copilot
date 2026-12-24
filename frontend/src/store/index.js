@@ -81,7 +81,9 @@ const appUpdatePersistConfig = {
 const financePersistConfig = {
   key: 'finance',
   storage: AsyncStorage,
-  whitelist: ['outbox', 'photoQueue'], // changes the server didn't get yet; the rest the API keeps
+  // Changes the server didn't get yet; the reminders' switch, time and cards (the phone schedules them); the
+  // rest the API keeps.
+  whitelist: ['outbox', 'photoQueue', 'reminderSettings', 'reminderCards'],
 };
 
 const authPersistConfig = {

@@ -4,8 +4,8 @@ import InputField from '../../../shared/components/base/form/InputField';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { typedCardDigits } from '../utils/format';
 
-// A card's last 4 digits, with `cards` as pills that fill them in (Finance settings' "+ Another card";
-// `CardChips`' has none).
+// A card's last 4 digits, with `cards` as pills that fill them in (Finance settings' and `CardChips`' "+ Another
+// card" give none: every card you have is already listed there).
 export default function CardDigitsField({
   value,
   onChange,

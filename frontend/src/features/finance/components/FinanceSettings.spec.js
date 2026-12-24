@@ -5,7 +5,7 @@ import { Provider } from 'react-redux';
 import languageReducer, {
   setLanguage,
 } from '../../../shared/i18n/languageSlice';
-import { CARDS, FINANCE_SETTINGS } from '../mocks';
+import { FINANCE_SETTINGS } from '../mocks';
 import FinanceSettings from './FinanceSettings';
 
 jest.mock('../../../shared/theme/useAppTheme', () => ({
@@ -37,16 +37,41 @@ jest.mock('../../../shared/components/base/form/Switch', () => {
   );
 });
 
+const card = (cardLast4, billingDay, issuer = null) => ({
+  id: `card-${cardLast4}`,
+  cardLast4,
+  issuer,
+  billingDay,
+});
+
+// The server: `refuse` — what every card change rejects with, if anything.
+let refuse;
 const Settings = () => {
-  const [settings, setSettings] = useState(FINANCE_SETTINGS);
+  const [cards, setCards] = useState([card('4821', 10, 'MAX')]);
+  const [reminders, setReminders] = useState(FINANCE_SETTINGS.reminders);
+  const server =
+    (change) =>
+    async (...a) => {
+      if (refuse) throw refuse;
+      setCards(change(...a));
+    };
   return (
     <FinanceSettings
-      settings={settings}
-      onChange={setSettings}
-      usedCards={CARDS}
+      cards={cards}
+      reminders={reminders}
+      onBillingDay={server((c, day) =>
+        cards.map((x) => (x.id === c.id ? { ...x, billingDay: day } : x)),
+      )}
+      onAddCard={server((last4) => [...cards, card(last4, 10)])}
+      onRemoveCard={server((c) => cards.filter((x) => x.id !== c.id))}
+      onRemindersChange={(part) => setReminders({ ...reminders, ...part })}
     />
   );
 };
+
+beforeEach(() => {
+  refuse = undefined;
+});
 
 async function renderSettings() {
   const store = configureStore({ reducer: { language: languageReducer } });
@@ -83,12 +108,31 @@ describe('FinanceSettings', () => {
     expect(screen.getByTestId('billing-day-more')).toBeTruthy();
   });
 
-  it('a used card is offered, but not one already there', async () => {
+  it('a card you already have (409) is opened all the same', async () => {
     await renderSettings();
+    refuse = { status: 409 };
     await press('settings-add-card');
-    expect(screen.queryByLabelText('Card ••4821')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Card ••5520'));
-    expect(screen.getByTestId('settings-card-5520')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('card-digits'), '4821');
+    expect(screen.getByTestId('billing-day-more')).toBeTruthy();
+    expect(screen.queryByText(/Try again/)).toBeNull();
+  });
+
+  it('a change the server didn’t take says so; the next one that works clears it', async () => {
+    await renderSettings();
+    await pressText('10th of the month');
+    refuse = { unreachable: true };
+    await press('billing-day-more');
+    expect(screen.getByText(/not saved yet/)).toBeTruthy();
+    expect(screen.getByText('10th of the month')).toBeTruthy();
+    refuse = { status: 500 };
+    await press('settings-remove-card');
+    await press('confirm');
+    expect(screen.getByText("Couldn't save it. Try again")).toBeTruthy();
+    expect(screen.getByTestId('settings-card-4821')).toBeTruthy();
+    refuse = undefined;
+    await press('billing-day-more');
+    expect(screen.queryByText(/Try again/)).toBeNull();
+    expect(screen.getByText('11th of the month')).toBeTruthy();
   });
 
   it('removing a card asks first', async () => {

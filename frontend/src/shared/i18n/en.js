@@ -180,6 +180,9 @@ export default {
   'notify.candlesTitle': 'Shabbat candle lighting',
   'notify.candlesBody': 'Candle lighting is at {time} (in {offset}).',
   'notify.customBody': 'Your reminder for {time}.',
+  'notify.statementTitle': 'Statement day · {card}',
+  'notify.statementBody':
+    'Time for the monthly check: the statement against your entries.',
 
   // The tab bar.
   'tabs.home': 'Home',
@@ -256,7 +259,8 @@ export default {
   'finance.cardRequired': 'Choose a card',
   'finance.cardAddFailed': "Couldn't add the card. Try again",
   'finance.futureDay': "The day can't be in the future",
-  'finance.saveUnreachable': "Can't reach the server — not saved yet. Try again",
+  'finance.saveUnreachable':
+    "Can't reach the server — not saved yet. Try again",
   'finance.saveFailed': "Couldn't save it. Try again",
   'finance.anotherCard': '+ Another card',
   'finance.issuerCard': '{issuer} ••{last4}',
@@ -331,7 +335,8 @@ export default {
   'finance.deleteSureMessage':
     '“⁨{title}⁩” will be deleted. This can’t be undone.',
   'finance.deleteYes': 'Yes, delete',
-  'finance.deleteUnreachable': "Can't reach the server — not deleted. Try again",
+  'finance.deleteUnreachable':
+    "Can't reach the server — not deleted. Try again",
   'finance.deleteFailed': "Couldn't delete it. Try again",
   'financeSettings.title': 'Finance settings',
   'financeSettings.billingDay': '\u200E{card} · billing day',
@@ -339,13 +344,15 @@ export default {
   'financeSettings.dayUnit': 'day',
   'financeSettings.reminders': 'Reminders',
   'financeSettings.remindersWhat':
-    'On each card’s billing day, and every evening',
+    'On each card’s billing day: time for the monthly check',
   'financeSettings.removeCard': 'Remove card',
   'financeSettings.confirmRemove': 'Remove {card}? Its entries stay.',
   'financeSettings.categories': 'Categories',
   'financeSettings.edit': 'Edit ›',
   'financeSettings.note':
-    'Cards and reminders are kept on the phone; everything else is on the server.',
+    'Reminders are kept on the phone; your cards and everything else are on the server.',
+  'financeSettings.loadFailed': "Couldn't load your cards.",
+  'financeSettings.unreachable': "Can't reach the server.",
   'categories.edit': 'Edit category',
   'categories.editHint': 'Edit or archive',
   'categories.archive': 'Archive category',
@@ -355,6 +362,8 @@ export default {
   'categories.archivedNote':
     'An archived category isn’t offered for new entries. The entries already in it keep it.',
   'categories.restore': 'Restore',
+  'categories.loadFailed': "Couldn't load your categories.",
+  'categories.unreachable': "Can't reach the server.",
   'review.title': '\u200E{month} · {card}',
   'review.summary': '\u200E{lines} · {reported} ✓',
   'review.closed': '{month} is closed',
@@ -446,7 +455,8 @@ export default {
   'finance.unreachable': "Can't reach the server — you can still add",
   'count.waitingForServer.one': '1 entry waiting for the server',
   'count.waitingForServer.other': '{n} entries waiting for the server',
-  'count.refusedByServer.one': "1 entry the server didn't take — open it to fix",
+  'count.refusedByServer.one':
+    "1 entry the server didn't take — open it to fix",
   'count.refusedByServer.other':
     "{n} entries the server didn't take — open them to fix",
   'count.alreadyReported.one': '1 already reported',

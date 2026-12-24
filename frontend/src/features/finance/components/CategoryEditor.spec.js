@@ -6,7 +6,15 @@ import languageReducer, {
   setLanguage,
 } from '../../../shared/i18n/languageSlice';
 import { CATEGORIES } from '../mocks';
+import {
+  addCategory,
+  archiveCategory,
+  editCategory,
+  restoreCategory,
+} from '../utils/categories';
 import CategoryEditor from './CategoryEditor';
+
+const AT = '2026-10-27T18:00:00.000Z';
 
 jest.mock('../../../shared/theme/useAppTheme', () => ({
   useAppTheme: () => ({
@@ -30,9 +38,28 @@ jest.mock('../../../shared/components/base/buttons/GradientButton', () => {
   );
 });
 
+// The server: `refuse` — what every change rejects with, if anything.
+let refuse;
+beforeEach(() => {
+  refuse = undefined;
+});
 const Editor = ({ initial }) => {
   const [categories, setCategories] = useState(initial);
-  return <CategoryEditor categories={categories} onChange={setCategories} />;
+  const server =
+    (change) =>
+    async (...a) => {
+      if (refuse) throw refuse;
+      setCategories(change(...a));
+    };
+  return (
+    <CategoryEditor
+      categories={categories}
+      onCreate={server((fields) => addCategory(categories, fields).categories)}
+      onEdit={server((id, fields) => editCategory(categories, id, fields))}
+      onArchive={server((id) => archiveCategory(categories, id, AT))}
+      onRestore={server((id) => restoreCategory(categories, id))}
+    />
+  );
 };
 
 async function renderEditor(initial = CATEGORIES) {
@@ -94,6 +121,34 @@ describe('CategoryEditor', () => {
     await press('category-restore-old');
     expect(screen.getByText(/already a category called/)).toBeTruthy();
     expect(screen.getByText('Archived · 1')).toBeTruthy();
+  });
+
+  it('an archive the server didn’t take stays in the sheet, saying why', async () => {
+    await renderEditor();
+    await press('category-cat-gifts');
+    refuse = { unreachable: true };
+    await press('category-archive');
+    expect(screen.getByText(/not saved yet/)).toBeTruthy();
+    expect(screen.getByTestId('new-category-name')).toBeTruthy();
+    expect(screen.queryByText(/Archived ·/)).toBeNull();
+  });
+
+  it('a Restore the server refuses: a name taken there (409), or why not', async () => {
+    await renderEditor([
+      ...CATEGORIES,
+      { ...CATEGORIES[0], id: 'old', name: 'Old one', archivedAt: AT },
+    ]);
+    refuse = { status: 409 };
+    await press('category-restore-old');
+    expect(screen.getByText(/already a category called/)).toBeTruthy();
+    refuse = { status: 500 };
+    await press('category-restore-old');
+    expect(screen.queryByText(/already a category called/)).toBeNull();
+    expect(screen.getByText("Couldn't save it. Try again")).toBeTruthy();
+    refuse = undefined;
+    await press('category-restore-old');
+    expect(screen.queryByText(/Try again/)).toBeNull();
+    expect(screen.queryByText(/Archived ·/)).toBeNull();
   });
 
   it('keeps the last one', async () => {

@@ -17,11 +17,18 @@ import financeReducer, {
   createCategory,
   createEntry,
   deleteEntry,
+  fetchCards,
   fetchMonth,
   fetchReview,
   fetchStatement,
   rejectCharge,
+  reminderSettingsChanged,
+  removeCard,
   retryStatement,
+  selectCardList,
+  selectReminderSettings,
+  setBillingDay,
+  updateCategory,
   selectIssuer,
   selectReview,
   selectStatement,
@@ -296,6 +303,126 @@ describe('finance slice', () => {
     await expect(
       store.dispatch(addCard('3030')).unwrap(),
     ).rejects.toMatchObject({ status: 409, unreachable: false });
+  });
+
+  it('a billing day shows at once and is saved; one the server refuses goes back', async () => {
+    await store.dispatch(loadFinance());
+    const max = () =>
+      selectCardList(store.getState()).find((c) => c.cardLast4 === '4821');
+    const was = max().billingDay;
+    const saving = store.dispatch(
+      setBillingDay({ id: max().id, billingDay: was + 1, was }),
+    );
+    expect(max().billingDay).toBe(was + 1);
+    await saving;
+    await store.dispatch(fetchCards());
+    expect(max().billingDay).toBe(was + 1);
+    api.setMode('offline');
+    const refused = store.dispatch(
+      setBillingDay({ id: max().id, billingDay: was + 2, was: was + 1 }),
+    );
+    expect(max().billingDay).toBe(was + 2);
+    await expect(refused.unwrap()).rejects.toMatchObject({ unreachable: true });
+    expect(max().billingDay).toBe(was + 1);
+    api.setMode('normal');
+    await store.dispatch(
+      setBillingDay({ id: max().id, billingDay: was, was: was + 1 }),
+    );
+  });
+
+  it('Remove card takes it off your cards, on the server too', async () => {
+    await store.dispatch(loadFinance());
+    const card = await store.dispatch(addCard('3131')).unwrap();
+    api.setMode('fails');
+    await expect(
+      store.dispatch(removeCard(card.id)).unwrap(),
+    ).rejects.toMatchObject({ unreachable: false });
+    expect(selectCardList(store.getState()).some((c) => c.id === card.id)).toBe(
+      true,
+    );
+    api.setMode('normal');
+    await store.dispatch(removeCard(card.id)).unwrap();
+    expect(selectCardList(store.getState()).some((c) => c.id === card.id)).toBe(
+      false,
+    );
+    await store.dispatch(fetchCards());
+    expect(selectCardList(store.getState()).some((c) => c.id === card.id)).toBe(
+      false,
+    );
+  });
+
+  it('a category renamed, archived and restored through the API; a taken name is a 409', async () => {
+    await store.dispatch(loadFinance());
+    const { id } = await store
+      .dispatch(createCategory({ name: 'Plants', icon: 'flash-outline' }))
+      .unwrap();
+    const plants = () =>
+      selectCategories(store.getState()).find((c) => c.id === id);
+    await store
+      .dispatch(
+        updateCategory({
+          id,
+          changes: { name: 'Garden', icon: 'home-outline' },
+        }),
+      )
+      .unwrap();
+    expect(plants()).toMatchObject({ name: 'Garden', icon: 'home-outline' });
+    await store
+      .dispatch(updateCategory({ id, changes: { archived: true } }))
+      .unwrap();
+    expect(plants().archivedAt).toEqual(expect.any(String));
+    await store.dispatch(
+      createCategory({ name: 'Garden', icon: 'flash-outline' }),
+    );
+    await expect(
+      store
+        .dispatch(updateCategory({ id, changes: { archived: false } }))
+        .unwrap(),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(plants().archivedAt).toEqual(expect.any(String));
+  });
+
+  it('keeps a copy of your cards for the statement-day reminders, after every change', async () => {
+    expect(store.getState().finance.reminderCards).toEqual([]);
+    await store.dispatch(loadFinance());
+    const copy = () => store.getState().finance.reminderCards;
+    expect(copy()).toContainEqual({
+      cardLast4: '4821',
+      issuer: 'MAX',
+      billingDay: 10,
+    });
+    const card = await store.dispatch(addCard('3232')).unwrap();
+    expect(copy()).toContainEqual({
+      cardLast4: '3232',
+      issuer: null,
+      billingDay: 10,
+    });
+    await store.dispatch(
+      setBillingDay({ id: card.id, billingDay: 3, was: 10 }),
+    );
+    expect(copy()).toContainEqual({
+      cardLast4: '3232',
+      issuer: null,
+      billingDay: 3,
+    });
+    await store.dispatch(removeCard(card.id));
+    expect(copy().some((c) => c.cardLast4 === '3232')).toBe(false);
+    expect(copy()).toHaveLength(selectCardList(store.getState()).length);
+  });
+
+  it('the reminders’ switch and time: one for all, changed on the phone', () => {
+    expect(selectReminderSettings(store.getState())).toEqual({
+      enabled: true,
+      hour: 21,
+      minute: 0,
+    });
+    store.dispatch(reminderSettingsChanged({ minute: 30 }));
+    store.dispatch(reminderSettingsChanged({ enabled: false }));
+    expect(selectReminderSettings(store.getState())).toEqual({
+      enabled: false,
+      hour: 21,
+      minute: 30,
+    });
   });
 
   it('a Save into a month not loaded only creates', async () => {

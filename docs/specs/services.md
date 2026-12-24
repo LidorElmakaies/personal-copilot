@@ -290,8 +290,11 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   foreground and every minute (`OutboxSender`) — once: one send at a time, a new entry with its `clientId`; the tab's
   notice says the server is out of reach, or counts what still waits; a change the server refused (a 4xx) is "not saved" in
   red with its own notice, and its entry says why with Edit it and Try again. The monthly check goes through the fake too: the statement sent, followed while it's
-  read, its charges answered (Yes, Neither and each answer sent at once — out of reach, nothing changes and it says so); the settings
-  and categories screens still show `finance/mocks/` and keep their edits in their own state — nothing is saved on the server. The
+  read, its charges answered (Yes, Neither and each answer sent at once — out of reach, nothing changes and it says so); so do the
+  settings' cards (billing day on every tap, add, remove) and the categories screen (rename, add, archive, Restore), asked again on
+  opening — a change the server didn't take says so. The reminders' one switch and time are kept on the phone (`financeSlice`'s
+  `reminderSettings`, persisted) with a copy of your cards (`reminderCards`: digits, issuer, billing day — refreshed whenever
+  they load or change), which the phone schedules the statement day below from. The
   tab: ‹ month › (none after the current one), the banner of the newest statement waiting for review (asked whenever the tab shows; on
   the month it covers), "Loading…" or why the month
   can't load (the server out of reach, an error) with Retry, the "can't reach the server" notice after a
@@ -390,7 +393,7 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   notifications" below) persists both and isn't
   reset on sign-out or account deletion. Turning off keeps the offset, so the sheet reopens on it.
 - **Reminder notifications** (Android only — the plain `localNotificationsService.js`, which Jest's
-  default platform resolves, does nothing). Both kinds of reminder fire as exact local alarms the phone schedules
+  default platform resolves, does nothing). Every kind of reminder fires as exact local alarms the phone schedules
   itself (`src/shared/device/localNotificationsService.android.js` over expo-notifications: a date
   trigger in the "Reminders" channel, `reminder-alerts`, which it also creates — `ensureChannel`:
   high importance, the phone's notification sound and a vibration, the ringer mode deciding; it
@@ -411,7 +414,12 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   - Custom: its days walked from Israel's midnight today, each at that day's `changed` time and
     title if any, else the series' — its title / "Your reminder for 08:00." ("התזכורת שלך לשעה
     08:00."), opening `/calendar`.
-  - Ids are deterministic: `rem:candles:<candle lighting ms>`, `rem:c:<reminder id>:<YYYY-MM-DD>`;
+  - Finance's statement day: one per card in `finance.reminderCards`, while `finance.reminderSettings` is on — its
+    billing day each month (the month's last day when it has fewer) at Finance's one reminder time — "Statement day ·
+    MAX ••4821" / "Time for the monthly check: the statement against your entries." ("יום חיוב · …" / "הגיע הזמן
+    לבדיקה החודשית: הפירוט מול הרשומות שלך."), opening `/finance-check?card=4821` (the monthly check on that card).
+  - Ids are deterministic: `rem:candles:<candle lighting ms>`, `rem:c:<reminder id>:<YYYY-MM-DD>`,
+    `rem:statement:<card last 4>:<YYYY-MM-DD>`;
     only `rem:` ids count as ours. Data `{ url, at }`; HH:MM from `israelClock`
     (`src/shared/utils/date.js`).
   - `reconcileReminderNotifications` (`reminders/store/scheduleNotifications.js`) cancels every one
@@ -422,7 +430,8 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
     which also covers the first start after an update — on return to the foreground
     (`appStateService.watchForeground`) and when the location really moves (`placeOf` in
     `src/shared/utils/geo.js`: coordinates rounded to 2 decimals, ~1 km — GPS wobble doesn't count),
-    or the language changes (the texts are re-written in it). A tap on any
+    or the language changes (the texts are re-written in it), or Finance's reminder switch, time or cards copy
+    changes. A tap on any
     notification with `data.url` (also the one that opened the app) navigates there.
   - Daily background run, so the 30-day window keeps moving with the app unopened:
     `ReminderScheduleManager` registers the task `reminder-notifications`

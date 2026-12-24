@@ -17,6 +17,7 @@ import {
 // Screen 14, a new category; with `category` it edits that one (screen 24). `onSave({ name, icon })` may
 // return a promise: Add waits on it (its spinner, a second tap ignored); a rejection keeps the sheet open —
 // `status` 409: the name is taken (said under it, as when the phone knows), else why it wasn't saved.
+// `onArchive()` (editing) is waited on and said the same way.
 export default function NewCategorySheet({
   visible,
   onClose,
@@ -60,13 +61,15 @@ function CategoryForm({ categories, category, onSave, onArchive }) {
     problem === 'finance.categoryNameTaken'
       ? translate(problem, { name: `⁨${name.trim()}⁩` })
       : undefined;
-  const save = async () => {
+  // Save, or Archive (`archive`): one at a time; what the server said shows here.
+  const send = async (archive = false) => {
     if (saving.current) return;
     saving.current = true;
     setSending(true);
     setFailure(null);
     try {
-      await onSave({ name: name.trim(), icon });
+      if (archive) await onArchive();
+      else await onSave({ name: name.trim(), icon });
     } catch (e) {
       setFailure(
         e?.status === 409
@@ -156,7 +159,7 @@ function CategoryForm({ categories, category, onSave, onArchive }) {
       )}
       <GradientButton
         label={translate(category ? 'common.save' : 'finance.addCategory')}
-        onPress={save}
+        onPress={() => send()}
         loading={sending}
         disabled={!!problem}
         testID="new-category-add"
@@ -164,7 +167,8 @@ function CategoryForm({ categories, category, onSave, onArchive }) {
       {onArchive && (
         <View style={styles.archive}>
           <Pressable
-            onPress={onArchive}
+            onPress={() => send(true)}
+            disabled={sending}
             accessibilityRole="button"
             testID="category-archive"
             style={({ pressed }) => [

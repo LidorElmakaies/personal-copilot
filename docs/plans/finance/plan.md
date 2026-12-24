@@ -1061,19 +1061,36 @@ are chosen by what's sent (a wrong pasted total, or `not-max` / `llm` / `broken`
 
 ## Stage L7: the real reminders and settings
 
-- [ ] **L7.1 Settings** — the cards in Finance settings and the monthly check are your cards from the server (L2.3):
+- [x] **L7.1 Settings** — the cards in Finance settings and the monthly check are your cards from the server (L2.3):
   billing day through `PATCH /finance/cards/:id`, Remove card through `DELETE`, "+ Another card" through `POST`;
   reminders on/off and their one time (where they're kept: to decide before L7 — 2026-12-07). The Categories screen
   (rename, archive, Restore, add) through `PATCH`/`POST /finance/categories` too (added 2026-12-07).
-- [ ] **L7.2 Statement-day reminder** — a new reminder kind in `ReminderScheduleManager` (the
+  *Done 2026-12-24:* the settings, the categories and the monthly check ask the server on opening ("Loading…" or why not,
+  with Retry — `FinanceStatus`). A billing day is saved on every tap (`setBillingDay`: shown at once, back if refused),
+  Remove card and "+ Another card" (a 409 opens it all the same) through the server; one that didn't take says "not saved
+  yet" / "Couldn't save it" under the cards. Categories: `updateCategory` (rename, archive — said in its sheet — Restore,
+  409: the name is taken). The reminders' switch and time are `financeSlice`'s `reminderSettings`, persisted on the phone
+  (on, 21:00 to start). `utils/settings.js` went (the server keeps the cards); the add field offers no cards (yours are all
+  listed). 833 tests.
+- [x] **L7.2 Statement-day reminder** — a new reminder kind in `ReminderScheduleManager` (the
   30-day window), one per card; tapping opens screen 4 with that card.
-- [ ] **L7.3 Evening reminder** — daily at the set time; tapping opens the quick-add sheet.
+  *Done 2026-12-24:* `schedulePlan.js`'s statement days: one per card, its billing day each month (the month's last day
+  when it has fewer) at Finance's one reminder time, while the switch is on — "Statement day · MAX ••4821", opening
+  `/finance-check?card=4821`. The phone plans them from `financeSlice`'s `reminderCards` (persisted: digits, issuer, billing
+  day, refreshed whenever your cards load or change), so they keep moving with the app closed. `ReminderScheduleManager`
+  reconciles when the switch, time or that copy changes; the notifications prompt counts them. 841 tests.
+- ~~**L7.3 Evening reminder** — daily at the set time; tapping opens the quick-add sheet.~~ *Dropped 2026-12-24:* the
+  user found a daily nudge annoying; Finance's only reminder is the statement day.
 
 **Try it:** set the billing day to today and a time 2 minutes away → it fires and opens the
-check; the evening one opens quick add; reboot the phone → both still fire.
+check; reboot the phone → it still fires.
 **Docs:** `frontend.md`, `docs/specs/services.md#frontend` (the new reminder kinds); `docs` agent
 sweep for the end of Phase L.
-**Feedback:** —
+**Feedback:** 2026-12-24 — the reminders' switch and time are kept on the phone (it schedules them; an exception to
+"Finance keeps nothing on the phone", up for review at Phase B with the outbox); a billing day is saved on every tap, not
+when its panel closes. The phone keeps a copy of your cards (digits, issuer, billing day) for the statement-day
+reminders, so they come with the app unopened (also for review at Phase B); a billing day a month lacks fires on its last day.
+No evening reminder (L7.3 dropped): the switch and time are the statement day's alone, on at 21:00 to start.
 
 ---
 
@@ -1253,7 +1270,7 @@ stop FreeToken → after 3 tries, "Couldn't reach the LLM".
 3. **The PC's GPU and RAM** — decides which model FreeToken can run (B9).
 4. **Installments:** report a 12-payment purchase once (full price) or as the monthly payment?
    Needed before B7.
-5. **Evening reminder:** on or off by default (L7).
+5. ~~**Evening reminder:** on or off by default (L7).~~ — dropped with L7.3 (2026-12-24).
 6. **When do real entries start?** After B2 (entries saved on the server), or only after the whole
    plan? Until then everything is tried on the test account.
 7. ~~**The dev client**~~ — decided 2026-10-27: the dev build, a separate app next to the real one

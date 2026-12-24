@@ -10,8 +10,8 @@ import {
 } from '../../../shared/device/notificationsSlice';
 
 // Composite component (ConfirmModal) — the one-time "Turn on notifications?" sheet (mockup N1).
-// Shown when it's needed: once there's a reminder to show (the candle-lighting one is on, or one of
-// the user's own exists), while Android can still ask and it hasn't been answered here before.
+// Shown when it's needed: once there's a reminder to show (the candle-lighting one is on, one of the
+// user's own exists, or Finance's are on with a card), while Android can still ask and it hasn't been answered here before.
 // Either answer is remembered; a reminder sheet's nudge and Android's settings are the way back.
 // Rendered once, at the root, so a save on any tab brings it up.
 export default function NotificationsPrompt() {
@@ -24,7 +24,9 @@ export default function NotificationsPrompt() {
   const hasReminder = useSelector(
     (state) =>
       state.reminders.candles.enabled ||
-      state.customReminders.items.length > 0,
+      state.customReminders.items.length > 0 ||
+      (!!state.finance?.reminderSettings.enabled &&
+        state.finance.reminderCards.length > 0),
   );
 
   const visible =

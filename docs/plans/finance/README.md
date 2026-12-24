@@ -409,8 +409,8 @@ data.
   with the PC off; each item retries until the server confirms. Follows the services-layer rule:
   all I/O in `src/features/finance/services/`, called from thunks.
 - **Monthly reminder:** a local notification on the card's billing day, scheduled by the existing
-  reminder machinery (a new reminder kind) — it holds no data, so it stays on the phone. Optional:
-  a daily evening "anything to add today?".
+  reminder machinery (a new reminder kind) — it holds no data, so it stays on the phone. (A daily
+  evening "anything to add today?" was dropped, 2026-12-24.)
 
 ## 10. What changes in the project
 

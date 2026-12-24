@@ -1,15 +1,35 @@
 import { useState } from 'react';
 import { CATEGORIES } from '../mocks';
-import { archiveCategory } from '../utils/categories';
+import {
+  addCategory,
+  archiveCategory,
+  editCategory,
+  restoreCategory,
+} from '../utils/categories';
 import CategoryEditor from './CategoryEditor';
 
-// Changed here only.
-const Editor = ({ initial }) => {
+const AT = '2026-10-27T18:00:00.000Z';
+
+// Changed here only; `refuse`: every change fails (`'unreachable'` or `'failed'`).
+const Editor = ({ initial, refuse }) => {
   const [categories, setCategories] = useState(initial);
-  return <CategoryEditor categories={categories} onChange={setCategories} />;
+  const server =
+    (change) =>
+    async (...a) => {
+      if (refuse) throw { unreachable: refuse === 'unreachable' };
+      setCategories(change(...a));
+    };
+  return (
+    <CategoryEditor
+      categories={categories}
+      onCreate={server((fields) => addCategory(categories, fields).categories)}
+      onEdit={server((id, fields) => editCategory(categories, id, fields))}
+      onArchive={server((id) => archiveCategory(categories, id, AT))}
+      onRestore={server((id) => restoreCategory(categories, id))}
+    />
+  );
 };
 
-const AT = '2026-10-27T18:00:00.000Z';
 const withArchived = archiveCategory(CATEGORIES, 'cat-gifts', AT);
 // Its name is taken by an active one: Restore says so.
 const withTaken = [
@@ -40,4 +60,8 @@ export const LongName = {
 export const Hebrew = {
   parameters: { language: 'he' },
   args: { initial: withArchived },
+};
+// Save, Archive or Restore: the server is out of reach — each says so.
+export const CantReach = {
+  args: { initial: withArchived, refuse: 'unreachable' },
 };
