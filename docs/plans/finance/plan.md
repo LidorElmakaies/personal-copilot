@@ -1024,15 +1024,40 @@ reads the file); offline → they wait.
 
 ## Stage L6: the monthly check against the fake API
 
-- [ ] **L6.1 Picking the file** — the real document picker (`.xlsx`); the paste text and total.
-- [ ] **L6.2 Status** — polling the statement's status; the progress steps from it; each error
+- [x] **L6.1 Picking the file** — the real document picker (`.xlsx`); the paste text and total.
+  *Done 2026-12-21:* `shared/device/documentPickerService.js` over `expo-document-picker` (a native module: the APK
+  and the dev build need building again): Android's file picker, one `.xlsx`, copied into the app's cache.
+  financeSlice's `pickStatementFile` (screen 4's Choose file…; cancelled, the file stays as it was) and
+  `uploadStatement` (Check: the file, multipart, or the pasted text with its total; resolves the statement's `id`;
+  nothing stored). Check spins while it's sent, then opens screen 5 with `?source=&id=` (screen 5 still shows the
+  example timing — L6.2 follows the id). Not sent: "Can't reach the server — not sent. Try again" / "Couldn't send it.
+  Try again" above Check (new words, in the same place and look as the missing-field message). The cards are still
+  the example ones (L7.1). Stories: `StatementSource`'s `Sending`, `SendUnreachable`, `SendFailed`,
+  `HebrewSendUnreachable`. 811 tests. *On the phone 2026-12-22* (dev build rebuilt, frontend 0.7.0-test.7): the
+  picker opens filtered to Excel files, Back leaves no file, a picked `.xlsx` shows its name, Check sends it and
+  opens screen 5. Paste and the not-sent messages not tried there yet.
+- [x] **L6.2 Status** — polling the statement's status; the progress steps from it; each error
   from the fake's error switches; Try again after an unreachable LLM.
-- [ ] **L6.3 Review and answer** — the to-review list, confirm, answer (with photos), close; the
+  *Done 2026-12-22:* screen 5 (`/finance-reading?id=&source=`) asks `fetchStatement(id)` every second while it's read
+  (one ask at a time; out of reach, it keeps asking), its steps from the status, all done for 0.8 s, then the review
+  replaces it; `failed` shows the statement's error (Try again → `retryStatement`), a statement the server doesn't have
+  the unknown one. The fake's "error switches" are what's sent: a pasted total other than ₪7,840 → totals don't add
+  up; a file name or pasted text with `not-max` / `llm` / `broken` → not a MAX file / the LLM out of reach (Try again
+  then reads it) / unknown. `Statement` now has `month` ('YYYY-MM' its charges cover, once read).
+- [x] **L6.3 Review and answer** — the to-review list, confirm, answer (with photos), close; the
   `ReviewBanner` from the slice (`listStatements({ status: 'needs_review' })` on every load).
+  *Done 2026-12-22:* screen 6 (`/finance-review?id=`) loads the statement and its charges to answer (`fetchReview`; loading
+  and can't-load with Retry); Yes, Neither and each answer go to the server at once (`confirmCharge`, `rejectCharge`,
+  `answerCharge` — its photos queued behind the new entry, its month asked again); out of reach, nothing changes and it
+  says so. "Neither" is kept on the server: a new route, `POST /finance/statement-lines/:id/reject` (README §6). The
+  month closed counts the statement's charges and the Yes and answers given here. The banner is the newest statement
+  waiting (`fetchWaitingStatements`, on load, pull-down and whenever the tab shows), on the month it covers, and opens
+  its review. Stories for screens 5 and 6 bring their own state. 829 tests.
 
 **Try it:** a full month against the fake: upload → read → answer → closed; each error.
 **Docs:** `frontend.md`.
-**Feedback:** —
+**Feedback:** 2026-12-22 — "Neither" is saved on the server (a `reject` route), not only on the screen. The fake's errors
+are chosen by what's sent (a wrong pasted total, or `not-max` / `llm` / `broken` in the file name or text).
 
 ## Stage L7: the real reminders and settings
 
@@ -1149,7 +1174,7 @@ broken fixture → its own error; Claude stops `finance` mid-read → it resumes
 Needs open question 4.
 
 - [ ] **B7.1** The §4 matching rules (pure, table-driven tests incl. two equal Bit transfers);
-  to-review and confirm routes; `PATCH /finance/entries/:id` removes a match as in §4. Switch the app over.
+  to-review, confirm and reject routes; `PATCH /finance/entries/:id` removes a match as in §4. Switch the app over.
 
 **Try it:** `seed` a month that partly matches the sample → only the unmatched lines are listed;
 the two equal Bit transfers → a question, never a silent match.

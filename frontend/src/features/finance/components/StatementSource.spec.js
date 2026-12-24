@@ -59,6 +59,16 @@ describe('StatementSource', () => {
     expect(onCheck.mock.calls).toEqual([[{ source: 'file', file }]]);
   });
 
+  it('says why the statement wasn’t sent', async () => {
+    const file = { name: 'october.xlsx' };
+    await renderSource({ file, failure: 'unreachable' });
+    expect(
+      screen.getByText("Can't reach the server — not sent. Try again"),
+    ).toBeTruthy();
+    await renderSource({ file, failure: 'failed' });
+    expect(screen.getByText("Couldn't send it. Try again")).toBeTruthy();
+  });
+
   it('asks for the text, then the total, then checks both', async () => {
     const onCheck = await renderSource();
     await fireEvent.press(screen.getByTestId('statement-source-text'));

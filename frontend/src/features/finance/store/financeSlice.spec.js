@@ -4,18 +4,32 @@ import {
   pickPhotos as pickFromDevice,
   shrinkPhoto,
 } from '../../../shared/device/photoPickerService';
+import {
+  XLSX,
+  pickDocument,
+} from '../../../shared/device/documentPickerService';
 import { dropPhoto, keepPhoto } from '../../../shared/device/photoStore';
 import api from '../services/api';
 import financeReducer, {
   addCard,
+  answerCharge,
   changePhotos,
   createCategory,
   createEntry,
   deleteEntry,
   fetchMonth,
+  fetchReview,
+  fetchStatement,
+  rejectCharge,
+  retryStatement,
+  selectIssuer,
+  selectReview,
+  selectStatement,
+  selectWaitingStatement,
   loadFinance,
   loadPhotoImages,
   pickPhotos,
+  pickStatementFile,
   refreshFinance,
   retryEntry,
   retryPhoto,
@@ -35,6 +49,7 @@ import financeReducer, {
   sendPhotos,
   showMonth,
   updateEntry,
+  uploadStatement,
 } from './financeSlice';
 
 // The thunks over a small real store and the fake API (no delay): loading, the months, the errors.
@@ -49,6 +64,11 @@ jest.mock('../../../shared/device/photoPickerService', () => ({
   ...jest.requireActual('../../../shared/device/photoPickerService'),
   pickPhotos: jest.fn(),
   shrinkPhoto: jest.fn(),
+}));
+
+jest.mock('../../../shared/device/documentPickerService', () => ({
+  ...jest.requireActual('../../../shared/device/documentPickerService'),
+  pickDocument: jest.fn(),
 }));
 
 // Photos kept in the app's storage: under their own name.
@@ -636,6 +656,205 @@ describe('finance slice', () => {
       await store.dispatch(sendOutbox());
       expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
+    });
+  });
+
+  describe('the monthly check’s statement', () => {
+    const file = {
+      uri: 'file:///cache/DocumentPicker/a.xlsx',
+      name: 'MAX-October-2026.xlsx',
+      mimeType: XLSX,
+      size: 18432,
+    };
+
+    it('Choose file… asks Android for a .xlsx, and keeps nothing', async () => {
+      pickDocument.mockResolvedValue(file);
+      const before = store.getState();
+      await expect(
+        store.dispatch(pickStatementFile()).unwrap(),
+      ).resolves.toEqual(file);
+      expect(pickDocument).toHaveBeenCalledWith([XLSX]);
+      expect(store.getState()).toBe(before);
+      pickDocument.mockResolvedValue(null);
+      await expect(
+        store.dispatch(pickStatementFile()).unwrap(),
+      ).resolves.toBeNull();
+    });
+
+    it('sends a file or pasted text; the server reads it from there', async () => {
+      const sent = await store
+        .dispatch(uploadStatement({ cardLast4: '4821', file }))
+        .unwrap();
+      expect((await api.getStatement('t', sent.id)).source).toBe('xlsx');
+      const pasted = await store
+        .dispatch(
+          uploadStatement({
+            cardLast4: '4821',
+            text: 'שופרסל 120.00',
+            declaredTotalAgorot: 12000,
+          }),
+        )
+        .unwrap();
+      expect(await api.getStatement('t', pasted.id)).toMatchObject({
+        source: 'paste',
+        declaredTotalAgorot: 12000,
+      });
+    });
+
+    it('unreachable or refused: rejects saying which', async () => {
+      api.setMode('offline');
+      await expect(
+        store.dispatch(uploadStatement({ cardLast4: '4821', file })).unwrap(),
+      ).rejects.toMatchObject({ unreachable: true });
+      api.setMode('normal');
+      await expect(
+        store.dispatch(uploadStatement({ cardLast4: '48', file })).unwrap(),
+      ).rejects.toMatchObject({ unreachable: false, status: 400 });
+    });
+
+    describe('while it’s read (screen 5)', () => {
+      // The fake reads by the clock: moved on by hand.
+      beforeEach(() => {
+        jest.useFakeTimers({ doNotFake: ['setTimeout', 'nextTick'] });
+      });
+      afterEach(() => jest.useRealTimers());
+      const later = (ms) => jest.setSystemTime(Date.now() + ms);
+
+      it('follows its status; Try again after the LLM reads it once more', async () => {
+        const { id } = await api.uploadStatement('t', {
+          cardLast4: '4821',
+          file: { ...file, name: 'October-llm.xlsx' },
+        });
+        await store.dispatch(fetchStatement(id));
+        expect(selectStatement(store.getState(), id)).toMatchObject({
+          item: { id, status: 'parsing' },
+          status: 'succeeded',
+        });
+        later(2000);
+        await store.dispatch(fetchStatement(id));
+        expect(selectStatement(store.getState(), id).item).toMatchObject({
+          status: 'failed',
+          error: { code: 'llm_unreachable' },
+        });
+        await store.dispatch(retryStatement(id)).unwrap();
+        expect(selectStatement(store.getState(), id).item.status).toBe(
+          'parsing',
+        );
+        later(10000);
+        await store.dispatch(fetchStatement(id));
+        expect(selectStatement(store.getState(), id).item).toMatchObject({
+          status: 'needs_review',
+          month: '2026-10',
+          counts: { lines: 42, toAnswer: 42 },
+        });
+      });
+
+      it('keeps what it had when the server doesn’t answer; a gone one is a 404', async () => {
+        const { id } = await api.uploadStatement('t', {
+          cardLast4: '4821',
+          file,
+        });
+        await store.dispatch(fetchStatement(id));
+        api.setMode('offline');
+        await store.dispatch(fetchStatement(id));
+        expect(selectStatement(store.getState(), id)).toMatchObject({
+          item: { status: 'parsing' },
+          status: 'failed',
+          error: { unreachable: true },
+        });
+        api.setMode('normal');
+        await store.dispatch(fetchStatement('statement-none'));
+        expect(selectStatement(store.getState(), 'statement-none')).toEqual({
+          item: null,
+          status: 'failed',
+          error: expect.objectContaining({ status: 404 }),
+        });
+      });
+    });
+
+    it('the banner’s statement: the newest waiting, with its counts and month; your card’s issuer', async () => {
+      expect(selectWaitingStatement(store.getState())).toBeNull();
+      await store.dispatch(loadFinance());
+      // The tests above left one of their own read and waiting: newer than October's.
+      const { items } = store.getState().finance.waiting;
+      expect(selectWaitingStatement(store.getState())).toBe(items[0]);
+      expect(items.map((s) => s.createdAt)).toEqual(
+        items
+          .map((s) => s.createdAt)
+          .sort()
+          .reverse(),
+      );
+      const october = items.find((s) => s.id === 'statement-2026-10-4821');
+      expect(october).toMatchObject({ month: '2026-10', cardLast4: '4821' });
+      expect(october.counts.toAnswer).toBeGreaterThan(0); // 6, and any entry deleted above
+      expect(selectIssuer(store.getState(), '4821')).toBe('MAX');
+      expect(selectIssuer(store.getState(), '5520')).toBeNull();
+    });
+
+    // The example statement itself, changed for the tests after this one.
+    it('the review: its charges; Neither, an answer with photos — each on the server; unreachable changes nothing', async () => {
+      const ID = 'statement-2026-10-4821';
+      await store.dispatch(loadFinance());
+      await store.dispatch(fetchReview(ID));
+      let review = selectReview(store.getState(), ID);
+      expect(selectReview(store.getState(), 'other')).toBeNull();
+      expect(review).toMatchObject({
+        status: 'succeeded',
+        statement: { id: ID, month: '2026-10' },
+        confirmed: 0,
+        answered: 0,
+      });
+      const suggested = review.lines.find((l) => l.matchStatus === 'suggested');
+      expect(review.entries.map((e) => e.id).sort()).toEqual(
+        [...suggested.suggestion.candidateEntryIds].sort(),
+      );
+
+      await store.dispatch(rejectCharge(suggested.id)).unwrap();
+      review = selectReview(store.getState(), ID);
+      expect(review.lines.find((l) => l.id === suggested.id)).toMatchObject({
+        matchStatus: 'unmatched',
+        suggestion: null,
+      });
+
+      const netflix = review.lines.find((l) => l.merchantRaw === 'NETFLIX.COM');
+      const answer = {
+        lineId: netflix.id,
+        fields: {
+          clientId: 'answer-1',
+          description: 'Netflix',
+          categoryId: 'cat-other',
+        },
+        photos: [{ id: 'photo-a', source: { uri: 'file:///cache/a.jpg' } }],
+      };
+      api.setMode('offline');
+      await expect(
+        store.dispatch(answerCharge(answer)).unwrap(),
+      ).rejects.toMatchObject({ unreachable: true });
+      expect(selectReview(store.getState(), ID).answered).toBe(0);
+      api.setMode('normal');
+      const { entry } = await store.dispatch(answerCharge(answer)).unwrap();
+      expect(entry).toMatchObject({
+        source: 'statement',
+        description: 'Netflix',
+        amountAgorot: 4990,
+      });
+      review = selectReview(store.getState(), ID);
+      expect(review.answered).toBe(1);
+      expect(review.lines.find((l) => l.id === netflix.id).matchStatus).toBe(
+        'answered',
+      );
+      await settle();
+      expect(
+        selectMonthData(store.getState(), '2026-10').entries.some(
+          (e) => e.id === entry.id,
+        ),
+      ).toBe(true);
+      expect(keepPhoto).toHaveBeenCalledWith(
+        'file:///cache/a.jpg',
+        'photo-a.jpg',
+      );
+      const fresh = await api.getToReview('t', ID);
+      expect(fresh.lines.some((l) => l.id === netflix.id)).toBe(false);
     });
   });
 

@@ -1,20 +1,53 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useDispatch } from 'react-redux';
 import BackButton from '../../../shared/components/base/buttons/BackButton';
 import AmbientBackground from '../../../shared/components/composite/AmbientBackground';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import CardChips from '../components/CardChips';
 import StatementSource from '../components/StatementSource';
-import { EXAMPLE_STATEMENT_FILE, STATEMENT_CARDS } from '../mocks';
+import { STATEMENT_CARDS } from '../mocks';
+import { pickStatementFile, uploadStatement } from '../store/financeSlice';
 
-// Screen 4, the monthly check: which card, then its statement. Choose file… picks an example one.
+// Screen 4, the monthly check: which card (example cards until L7.1), then its statement — Choose file…
+// is Android's file picker. Check sends it; screen 5 follows it by its id.
 export default function StatementCheckScreen() {
   const { colors } = useAppTheme();
   const translate = useTranslate();
+  const dispatch = useDispatch();
   const [card, setCard] = useState(STATEMENT_CARDS[0]?.last4 ?? null);
   const [file, setFile] = useState(null);
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState(null);
+
+  const chooseFile = async () => {
+    const picked = await dispatch(pickStatementFile()).unwrap();
+    if (picked) {
+      setFile(picked);
+      setFailure(null);
+    }
+  };
+
+  const check = async ({ source, text, totalAgorot }) => {
+    setSending(true);
+    setFailure(null);
+    try {
+      const { id } = await dispatch(
+        uploadStatement(
+          source === 'file'
+            ? { cardLast4: card, file }
+            : { cardLast4: card, text, declaredTotalAgorot: totalAgorot },
+        ),
+      ).unwrap();
+      router.push({ pathname: '/finance-reading', params: { source, id } });
+    } catch (error) {
+      setFailure(error?.unreachable ? 'unreachable' : 'failed');
+    } finally {
+      setSending(false);
+    }
+  };
   const issuer = STATEMENT_CARDS.find((c) => c.last4 === card)?.issuer;
   return (
     <AmbientBackground>
@@ -38,10 +71,10 @@ export default function StatementCheckScreen() {
           card={card}
           issuer={issuer}
           file={file}
-          onChooseFile={() => setFile(EXAMPLE_STATEMENT_FILE)}
-          onCheck={({ source }) =>
-            router.push({ pathname: '/finance-reading', params: { source } })
-          }
+          onChooseFile={chooseFile}
+          onCheck={check}
+          sending={sending}
+          failure={failure}
         />
       </View>
     </AmbientBackground>

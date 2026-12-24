@@ -289,17 +289,19 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   the phone (`financeSlice`'s `outbox`, persisted), shown at once as "not sent", and is sent on start, back in the
   foreground and every minute (`OutboxSender`) — once: one send at a time, a new entry with its `clientId`; the tab's
   notice says the server is out of reach, or counts what still waits; a change the server refused (a 4xx) is "not saved" in
-  red with its own notice, and its entry says why with Edit it and Try again; the other screens still show `finance/mocks/` and keep their
-  edits in their own state — nothing is saved on the server. The tab: ‹ month › (none after the current one), the statement's
-  banner (on the month it covers, while it has charges to answer), "Loading…" or why the month
+  red with its own notice, and its entry says why with Edit it and Try again. The monthly check goes through the fake too: the statement sent, followed while it's
+  read, its charges answered (Yes, Neither and each answer sent at once — out of reach, nothing changes and it says so); the settings
+  and categories screens still show `finance/mocks/` and keep their edits in their own state — nothing is saved on the server. The
+  tab: ‹ month › (none after the current one), the banner of the newest statement waiting for review (asked whenever the tab shows; on
+  the month it covers), "Loading…" or why the month
   can't load (the server out of reach, an error) with Retry, the "can't reach the server" notice after a
   failed refresh, "Spent this month" by category, and the month's entries with
   search, category chips, a filter sheet and a sort (cleared on another month or leaving the
   tab); the + opens the add sheet. Screens on the root `Stack`, each a route file rendering
   finance's screen: `/finance-entry?id=` (an entry's details, photos, Edit in the same sheet,
   Delete), `/finance-check` (the Monthly check pill: the card, upload a file or paste text) →
-  `/finance-reading?source=` (the steps, or an error with what to do) → replaced by
-  `/finance-review` (also the banner's: "Is this yours?" questions, then the charges not
+  `/finance-reading?id=&source=` (the statement asked every second while it's read: the steps, or an error with what to do —
+  Try again when the LLM was out of reach) → replaced by `/finance-review?id=` (also the banner's: "Is this yours?" questions, then the charges not
   reported, each answered in the sheet in turn; nothing left → the month closed, where its button
   and Android's back both go to `/finance`), `/finance-settings` (the header's icon: billing day
   per card, one reminders switch and time) → `/finance-categories` (rename, add, archive,

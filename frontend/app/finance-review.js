@@ -1,3 +1,6 @@
+import { useLocalSearchParams } from 'expo-router';
 import { StatementReviewScreen } from '../src/features/finance';
 
-export default StatementReviewScreen;
+export default function FinanceReview() {
+  return <StatementReviewScreen id={useLocalSearchParams().id} />;
+}

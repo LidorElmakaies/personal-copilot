@@ -31,8 +31,8 @@ loaded months worked out by `selectDayReminders` (`customRemindersSlice`, over `
 background by the `reminder-notifications` task, `shared/device/backgroundTaskService.android.js`,
 defined in `src/store/backgroundTasks.js`) + a Finance tab and the screens it opens (the tab's month, entries, totals and categories from
 `financeSlice` over the fake API, `finance/services/`; entry changes the server didn't get wait in its persisted outbox,
-sent by the app-wide `OutboxSender`; the other screens still on example data from
-`finance/mocks/` — `docs/plans/finance/plan.md`) + a
+sent by the app-wide `OutboxSender`; the monthly check — upload, reading, the review, its answers — on the fake too; the
+settings and categories screens still on example data from `finance/mocks/` — `docs/plans/finance/plan.md`) + a
 Settings tab (language, theme) + an auth-gated,
 hidden Account tab (notifications, email/password, profile, logout, delete account — one card
 component each — then `VersionInfo`) + Android's notification permission
@@ -177,11 +177,11 @@ feature's `components/` (listed under `composite/` below with its feature):
   "+ Another card"; `cards` `[{ last4, issuer }]`, `value`, `onChange(last4)`; `onAdd(last4)`, a promise, saves the typed card
   first (a 409 counts as added; any other rejection keeps the field and says "Couldn't add the card"); `onFocus`/`onBlur`), `StatementSource` (from `SegmentRow`, `GlowCard`, `InputField`, `GradientButton`,
   `Alert` — screen 4's upload or paste, and Check under its scrolling body, above the keyboard; `header`, `card`, `issuer`, `file`,
-  `onChooseFile`, `onCheck`, `defaultSource`/`defaultText` (the stories); what's missing from `statement.js`'s `statementProblem`; `StatementCheckScreen` is the root Stack's `app/finance-check.js`,
-  opened from the header's Monthly check pill), `StatementProgress` (from `GlowCard` — screen 5's spinner and ticking steps, from
+  `onChooseFile`, `onCheck`, `sending` (Check's spinner), `failure` (`'unreachable'` / `'failed'`, said above Check), `defaultSource`/`defaultText` (the stories); what's missing from `statement.js`'s `statementProblem`; `StatementCheckScreen` is the root Stack's `app/finance-check.js`,
+  opened from the header's Monthly check pill — Choose file… dispatches `pickStatementFile`, Check `uploadStatement`, then opens screen 5 with the statement's `id`; the cards are still `mocks/`' until L7.1), `StatementProgress` (from `GlowCard` — screen 5's spinner and ticking steps, from
   `statement.js`'s `statementSteps`; `status`, `source`, `lineCount`, `totalAgorot`), `StatementError` (from `Alert`, `GradientButton` — screen 5 when it failed;
   words from `statement.js`'s `statementErrorText`; `error`, `source`, `onStartOver`, `onRetry` (LLM out of reach only); `StatementReadingScreen` is the root Stack's `app/finance-reading.js`,
-  `?source=`, opened by Check — the example timing in `mocks/`, then the review replaces it; `error`, `onDone`), `ChargeLine` (a statement line: shop, `format.js`'s `chargeDetails`, amount; `line`),
+  `?id=&source=`, opened by Check — `fetchStatement(id)` every second while it's read (one ask at a time; out of reach, it keeps asking), its steps from the statement's status, `failed` its error (Try again: `retryStatement`), a statement the server doesn't have the unknown one; read, the review replaces it; `id`, `source`, `onDone(id)`), `ChargeLine` (a statement line: shop, `format.js`'s `chargeDetails`, amount; `line`),
   `ChargeSummary` (screen 7's charge on top of its sheet; `line`), `FinanceSettings` (from `GlowCard`, `PillButton`, `Stepper`, `Switch`, `CardDigitsField` —
   screen 10; `settings`, `onChange`, `usedCards`, `onCategories`; rules in `finance/utils/settings.js`; `FinanceSettingsScreen` is the root Stack's
   `app/finance-settings.js`, opened by `FinanceHeader`'s icon, `onSettings`), `MonthClosed` (from `GradientButton` — screen 8; `month`, `onBack` and `statement.js`'s `closedSummary`: `charges`, `totalAgorot`, `reported`, `answered`),
@@ -224,11 +224,13 @@ feature's `components/` (listed under `composite/` below with its feature):
   `month`, `categories`, `onSearchAllCategories`);
   `EntryList` takes a `header` (the toolbar, chips and summary) inside its card and `empty` (`NoMatch`)
   in place of no rows; `FinanceScreen` is screen 1 in the canvas's order — header,
-  `ReviewBanner` (only on the month the statement covers, while it has lines to answer), `ConnectionNotice`,
+  `ReviewBanner` (`selectWaitingStatement`: the newest statement waiting for review, asked whenever the tab shows; only on the month it covers), `ConnectionNotice`,
   `SpentCard`, `EntryList`, the + — and the banner opens `StatementReviewScreen` (screen 6, the root
-  Stack's `app/finance-review.js`, `router.push` — the imperative `router`, so Storybook renders the
-  screen without a navigator: its lines in state, questions and not-reported rows animated with Reanimated layout transitions, a
-  row opens the answer sheet and goes on through the list; nothing left, `MonthClosed`, where Android's back goes to Finance like its button); `finance/utils/statement.js`'s
+  Stack's `app/finance-review.js?id=`, `router.push` — the imperative `router`, so Storybook renders the
+  screen without a navigator: `fetchReview(id)` into the slice's `review` (loading and can't-load through `FinanceStatus`'s
+  `failedKey`/`unreachableKey`), questions and not-reported rows animated with Reanimated layout transitions; Yes, Neither and each
+  answer go to the server at once (`confirmCharge`, `rejectCharge`, `answerCharge` — out of reach, nothing changes and an `Alert` says so; the sheet says it for an answer), a
+  row opens the answer sheet and goes on through the list; nothing left, `MonthClosed` (the statement's counts, and the Yes and answers given here), where Android's back goes to Finance like its button); `finance/utils/statement.js`'s
   `statementSummary(lines)` gives the banner's to answer / already reported / month, `confirmLine`/`rejectLine` answer a question, `answerLine` a charge; `finance/utils/filter.js`
   holds the list's search, filters and sort: `filterEntries(entries, filter)` (`NO_FILTER`'s
   shape: `query` in "what for" or the shop, either language, `categoryIds`, `minAgorot`/`maxAgorot`,
@@ -318,7 +320,7 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 `finance/mocks/` (`index.js`): October 2026 as on the canvas, in the API's shape
 (the plan's design README §5 — money in whole agorot, dates `YYYY-MM-DD`) — `CATEGORIES`,
 `OCTOBER_ENTRIES` (each with its `statementLine`; the fake API's seed), `TODAY` (`2026-10-27`, the canvas's
-"today" — still the tab's until B2), `STATEMENT` and its 42 `STATEMENT_LINES`, `STATEMENT_ERRORS`,
+"today" — still the tab's until B2), `STATEMENT` and its 42 `STATEMENT_LINES`, `STATEMENT_ANSWER` (it as the API answers it, with its month and counts — stories), `STATEMENT_ERRORS`,
 `READING_STEPS` (the reading's example timing), `PASTE_SAMPLE`, `EXAMPLE_STATEMENT_FILE`, `FINANCE_SETTINGS`,
 `CARDS`/`STATEMENT_CARDS`, `photosOf(entry)` and `pickExamplePhotos(source)` (stand-ins for the camera and gallery in stories and specs).
 `mocks.spec.js` pins every number the canvas shows; change the canvas and the spec together.
@@ -328,14 +330,16 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 - `finance/services/financeApi.js` — one function per route of the plan's design README §6
   (`listEntries`, `createEntry`, `updateEntry`, `deleteEntry`, `uploadAttachment`, `attachmentImage`,
   `deleteAttachment`, `listCategories`, `createCategory`, `updateCategory`, `listCards`, `createCard`, `updateCard`, `deleteCard`, `uploadStatement`, `getStatement`,
-  `listStatements`, `retryStatement`, `getToReview`, `answerLine`, `confirmLine`, `getSummary`), each `(token, …)` over
+  `listStatements`, `retryStatement`, `getToReview`, `answerLine`, `confirmLine`, `rejectLine`, `getSummary`), each `(token, …)` over
   `authorizedFetch`; the JSDoc at its top is the contract (`Entry`, `Category`, `Summary`, `Statement`,
   `StatementLine`). Errors: an `Error` with `status`, or a `TypeError` when the server never answered —
   `shared/http/apiError.js`'s `isUnreachable`.
 - `financeApi.fake.js` — the same functions answered on the phone over data in memory, seeded from
   `mocks/` (afresh on every reload), with the server's checks and errors (400 / 404 / 409, a
   `clientId` sent twice → one entry, an edit to what a charge is matched by unmatches it, a statement
-  read through `READING_STEPS`' timing). `createFakeFinanceApi({ mode, delayMs, today, now })` makes one
+  read through `READING_STEPS`' timing — and failing once parsed as what was sent says, so screen 5's errors can be seen: a pasted
+  total other than ₪7,840 → `totals_mismatch`, a file name or pasted text with `not-max` / `llm` / `broken` → `not_max_file` /
+  `llm_unreachable` (Try again then reads it) / `unknown`). `createFakeFinanceApi({ mode, delayMs, today, now })` makes one
   (specs: `delayMs: 0`, `setMode`); the default export runs in the dev server's
   `EXPO_PUBLIC_FAKE_API` mode (`shared/config/fakeApi.js`: `normal`, `slow`, `offline`, `saves-offline` (reads
   answer, every change unreachable — the outbox), `fails` —
@@ -349,10 +353,10 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
   refresh })` (entries and summary together; one at a time per month), `loadFinance` (opening, Retry),
   `refreshFinance` (pull to refresh), `showMonth(month)` (‹ ›; what's there stays on screen while it
   reloads), `createEntry(fields)` (Quick add's Save: the entry joins its month at once, then that month is
-  asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet), `updateEntry({ id, changes })` (`EntryScreen`'s Edit: replaced at once — moved if its day left the month — then both months and your cards asked again), `deleteEntry(id)` (gone from its month at once, then the month asked again) — each of the three, when the server doesn't answer, puts the change in the outbox and is fulfilled with `meta.queued` (an entry already waiting there changes only through it, so its changes keep their order); `sendOutbox` (the outbox oldest first, one send at a time; stops at an unreachable server or a 5xx; a 404 of an edit or delete is done; another 4xx marks it `rejected`, not sent again until it's edited, deleted or retried; then the months that changed and your cards asked again); `retryEntry(id)` (Try again: the refused item cleared and the outbox sent); `pickPhotos(source)` (Camera / Gallery: `shared/device/photoPickerService.js` over `expo-image-picker` — the camera asks its permission first, the gallery is Android's photo picker, several at once, no permission; resolves `[{ id, source: { uri }, width, height }]`, `[]` when cancelled, rejects `{ denied: true }` when the camera is refused; each photo shrunk at once, one at a time, before anything else sees it — `photoPickerService`'s `shrinkPhoto` over `expo-image-manipulator`: decoded upright (EXIF rotation applied), longest side to 1600 (`shared/utils/photoSize.js`'s `shrinkResize`, never enlarged), always saved again as an 80% JPEG, so no EXIF (location) is left; the picker's full-size copy in the cache deleted; one that can't be shrunk is left out; nothing stored); `openCameraSettings` (the app's page in Android's settings — `photoPickerService`'s `openSettings`); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
+  asked again for the server's totals; `FinanceScreen` passes `.unwrap()` to the sheet), `updateEntry({ id, changes })` (`EntryScreen`'s Edit: replaced at once — moved if its day left the month — then both months and your cards asked again), `deleteEntry(id)` (gone from its month at once, then the month asked again) — each of the three, when the server doesn't answer, puts the change in the outbox and is fulfilled with `meta.queued` (an entry already waiting there changes only through it, so its changes keep their order); `sendOutbox` (the outbox oldest first, one send at a time; stops at an unreachable server or a 5xx; a 404 of an edit or delete is done; another 4xx marks it `rejected`, not sent again until it's edited, deleted or retried; then the months that changed and your cards asked again); `retryEntry(id)` (Try again: the refused item cleared and the outbox sent); `pickPhotos(source)` (Camera / Gallery: `shared/device/photoPickerService.js` over `expo-image-picker` — the camera asks its permission first, the gallery is Android's photo picker, several at once, no permission; resolves `[{ id, source: { uri }, width, height }]`, `[]` when cancelled, rejects `{ denied: true }` when the camera is refused; each photo shrunk at once, one at a time, before anything else sees it — `photoPickerService`'s `shrinkPhoto` over `expo-image-manipulator`: decoded upright (EXIF rotation applied), longest side to 1600 (`shared/utils/photoSize.js`'s `shrinkResize`, never enlarged), always saved again as an 80% JPEG, so no EXIF (location) is left; the picker's full-size copy in the cache deleted; one that can't be shrunk is left out; nothing stored); `openCameraSettings` (the app's page in Android's settings — `photoPickerService`'s `openSettings`); `pickStatementFile` (screen 4's Choose file…: `shared/device/documentPickerService.js`'s `pickDocument([XLSX])` over `expo-document-picker`, copied into the cache; resolves `{ uri, name, mimeType, size }` or null; nothing stored); `uploadStatement({ cardLast4, file } | { cardLast4, text, declaredTotalAgorot })` (screen 4's Check: resolves `{ id }`, rejects `{ message, unreachable, status }`; nothing stored); `fetchStatement(id)` (screen 5's poll: `statements[id]` `{ item, status, error }`, one ask at a time); `retryStatement(id)` (Try again after the LLM: read again, then asked); `fetchWaitingStatements()` (the statements `needs_review`, newest first — `waiting`, the banner; in `loadFinance`, `refreshFinance` and whenever the tab shows); `fetchReview(id)` (screen 6: the statement and its charges still to answer, with their suggestions' entries — `review`, with `confirmed`/`answered` counted here); `confirmCharge({ lineId, entryId })`, `rejectCharge(lineId)` ("Neither", kept on the server) and `answerCharge({ lineId, fields, photos })` (the server makes the entry from the charge; its photos queued behind it — `changePhotos`; its month asked again) — each changes `review` once the server took it, and rejects `{ message, unreachable }` otherwise (nothing queued); `createCategory({ name, icon })` (`NewCategorySheet` on the tab: saved through the API, then in the chips, the
   filter sheet and quick add at once; `CategoriesScreen` still edits example data until settings move, L7.1). Selectors:
   `selectShownMonth`, `selectMonthData` (the outbox laid over the server's month — `utils/outbox.js`'s `overlayMonth`; its
-  summary counted from the entries by `monthSummary` only while something waiting changes it), `selectEntry(state, id)` (from the outbox, else whichever loaded month has it; a `local-<clientId>` id still finds it once sent), `selectCategories`, `selectCards` (`[{ last4, issuer }]`), `selectShownTotals` (`SpentCard`'s bars, from
+  summary counted from the entries by `monthSummary` only while something waiting changes it), `selectEntry(state, id)` (from the outbox, else whichever loaded month has it; a `local-<clientId>` id still finds it once sent), `selectCategories`, `selectCards` (`[{ last4, issuer }]`), `selectIssuer(state, cardLast4)`, `selectWaitingStatement`, `selectStatement(state, id)`, `selectReview(state, id)`, `selectShownTotals` (`SpentCard`'s bars, from
   `utils/spending.js`'s `summaryTotals`), `selectShownStatus` (`ready` / `loading` / `failed`), `selectReachable` (`ConnectionNotice`:
   false once a change or send found the server out of reach — the slice's `unreachable`, cleared by any answer — or the
   shown month's last load did), `selectWaitingCount` (outbox items not refused), `selectRefusedCount` (refused, not deletes), `selectFirstRefusedId`
@@ -385,7 +389,7 @@ src/store/backgroundTasks.js  background tasks, defined with the rehydrated stor
 
 Every network call and every device API (location, scheduled local
 notifications and their permission, `AppState`, the camera and gallery
-(`photoPickerService`), the file system (`photoStore`) and Android intents, an upload with its progress
+(`photoPickerService`), Android's file picker (`documentPickerService`), the file system (`photoStore`) and Android intents, an upload with its progress
 (`httpClient`'s `authorizedUpload`, over `XMLHttpRequest`)) lives in a plain module
 in its feature's `services/`, or under `src/shared/` (`device/`, `http/`) when several
 features use it — never inline inside a thunk

@@ -325,11 +325,12 @@ erDiagram
 | `PATCH` / `DELETE` | `/finance/cards/:id` | Its billing day / remove it (its entries keep their digits) |
 | `POST` | `/finance/statements` | Paste (JSON) or upload (.xlsx) → `202 {id}` |
 | `GET` | `/finance/statements?status=needs_review` | The statements waiting for review, newest first, with counts — the tab's banner, asked on every load (the phone keeps no statement ids) |
-| `GET` | `/finance/statements/:id` | Status + counts (the app polls while parsing) |
+| `GET` | `/finance/statements/:id` | Status + counts, and the month its charges cover once read (the app polls while parsing) |
 | `POST` | `/finance/statements/:id/retry` | Read the kept original again — only when it failed on the LLM → `202` |
 | `GET` | `/finance/statements/:id/to-review` | **The not-reported list** |
 | `POST` | `/finance/statement-lines/:id/answer` | What it was for → creates an entry |
 | `POST` | `/finance/statement-lines/:id/confirm` | "Yes, that's my entry X" |
+| `POST` | `/finance/statement-lines/:id/reject` | "Neither": a suggested charge is none of yours — on the not-reported list for good (added 2026-12-22) |
 | `GET` | `/finance/summary?month=2026-10` | The month's total and per category |
 
 ## 7. Receipt storage — the options

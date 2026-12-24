@@ -10,6 +10,10 @@ import {
   pickPhotos as pickFromDevice,
   shrinkPhoto,
 } from '../../../shared/device/photoPickerService';
+import {
+  XLSX,
+  pickDocument,
+} from '../../../shared/device/documentPickerService';
 import { dropPhoto, keepPhoto } from '../../../shared/device/photoStore';
 import { isUnreachable } from '../../../shared/http/apiError';
 import { TODAY } from '../mocks';
@@ -44,6 +48,7 @@ import {
   withPhotoCounts,
 } from '../utils/photoQueue';
 import { summaryTotals } from '../utils/spending';
+import { answerLine, confirmLine, rejectLine } from '../utils/statement';
 
 // The Finance tab's data from the API (services/api.js — the fake in Phase L): the month shown, each
 // month's entries and summary, the categories. Only the outbox and the photo queue are persisted
@@ -97,6 +102,157 @@ export const openCameraSettings = createAsyncThunk(
   'finance/openCameraSettings',
   async () => {
     await openSettings();
+  },
+);
+
+// Screen 4's Choose file…: Android's file picker, a .xlsx; resolves `{ uri, name, mimeType, size }`, or
+// null when cancelled. Nothing kept in the store — the screen holds it until Check.
+export const pickStatementFile = createAsyncThunk(
+  'finance/pickStatementFile',
+  () => pickDocument([XLSX]),
+);
+
+// Screen 4's Check statement: `{ cardLast4, file }` or `{ cardLast4, text, declaredTotalAgorot }`. Resolves
+// `{ id }` — read in the background, screen 5 follows it; rejects with `{ message, unreachable, status }`.
+export const uploadStatement = createAsyncThunk(
+  'finance/uploadStatement',
+  async (statement, { getState, rejectWithValue }) => {
+    try {
+      return await api.uploadStatement(token(getState), statement);
+    } catch (error) {
+      return rejectWithValue({ ...failure(error), status: error.status });
+    }
+  },
+);
+
+// Screen 5 polls it while it's read: its status, error and counts into `statements[id]`. Rejects with
+// `{ message, unreachable, status }`.
+export const fetchStatement = createAsyncThunk(
+  'finance/fetchStatement',
+  async (id, { getState, rejectWithValue }) => {
+    try {
+      return await api.getStatement(token(getState), id);
+    } catch (error) {
+      return rejectWithValue({ ...failure(error), status: error.status });
+    }
+  },
+  {
+    // One ask at a time: a slow server isn't asked again before it answers.
+    condition: (id, { getState }) =>
+      getState().finance.statements[id]?.status !== 'loading',
+  },
+);
+
+// Try again after the LLM was out of reach: the kept statement is read again from the start.
+export const retryStatement = createAsyncThunk(
+  'finance/retryStatement',
+  async (id, { getState, dispatch, rejectWithValue }) => {
+    try {
+      await api.retryStatement(token(getState), id);
+    } catch (error) {
+      return rejectWithValue({ ...failure(error), status: error.status });
+    }
+    await dispatch(fetchStatement(id)); // read again: screen 5 polls it from here
+    return id;
+  },
+);
+
+// The statements waiting for review (the tab's banner), newest first — asked whenever the tab shows; the
+// phone keeps no statement ids.
+export const fetchWaitingStatements = createAsyncThunk(
+  'finance/fetchWaitingStatements',
+  async (_, { getState, rejectWithValue }) => {
+    try {
+      return await api.listStatements(token(getState), {
+        status: 'needs_review',
+      });
+    } catch (error) {
+      return rejectWithValue(failure(error));
+    }
+  },
+  {
+    condition: (_, { getState }) =>
+      getState().finance.waiting.status !== 'loading',
+  },
+);
+
+// Screen 6 opened: the statement (its counts, card and month) and its charges still to answer, with the
+// entries their suggestions name — `review`.
+export const fetchReview = createAsyncThunk(
+  'finance/fetchReview',
+  async (id, { getState, rejectWithValue }) => {
+    try {
+      const [statement, { lines, entries }] = await Promise.all([
+        api.getStatement(token(getState), id),
+        api.getToReview(token(getState), id),
+      ]);
+      return { statement, lines, entries };
+    } catch (error) {
+      return rejectWithValue(failure(error));
+    }
+  },
+);
+
+// The months holding these entries, asked again: a charge's answer or match changed them.
+const refetchEntries = (dispatch, getState, ids) =>
+  refetchMonths(
+    dispatch,
+    getState,
+    ids.map((id) => monthHolding(getState().finance, id)),
+  );
+
+// "Yes, that's my entry" (`{ lineId, entryId }`). Rejects with `{ message, unreachable }`.
+export const confirmCharge = createAsyncThunk(
+  'finance/confirmCharge',
+  async ({ lineId, entryId }, { getState, dispatch, rejectWithValue }) => {
+    try {
+      await api.confirmLine(token(getState), lineId, entryId);
+    } catch (error) {
+      return rejectWithValue(failure(error));
+    }
+    refetchEntries(dispatch, getState, [entryId]);
+    return { lineId, entryId };
+  },
+);
+
+// "Neither": the charge goes on the not-reported list, for good.
+export const rejectCharge = createAsyncThunk(
+  'finance/rejectCharge',
+  async (lineId, { getState, rejectWithValue }) => {
+    try {
+      await api.rejectLine(token(getState), lineId);
+    } catch (error) {
+      return rejectWithValue(failure(error));
+    }
+    return lineId;
+  },
+);
+
+// The answer sheet's Save (`{ lineId, fields, photos }`, fields with the sheet's clientId): the server makes
+// the entry from the charge, what it was for and its category; its photos are queued behind it. Not
+// queued when the server is out of reach — rejects with `{ message, unreachable }` and the sheet says so.
+export const answerCharge = createAsyncThunk(
+  'finance/answerCharge',
+  async (
+    { lineId, fields, photos = [] },
+    { getState, dispatch, rejectWithValue },
+  ) => {
+    const { clientId, description, categoryId } = fields;
+    let entry;
+    try {
+      ({ entry } = await api.answerLine(token(getState), lineId, {
+        clientId,
+        description,
+        categoryId,
+      }));
+    } catch (error) {
+      return rejectWithValue(failure(error));
+    }
+    refetchMonths(dispatch, getState, [entry.occurredOn.slice(0, 7)]);
+    if (photos.length > 0) {
+      await dispatch(changePhotos({ entryId: entry.id, photos }));
+    }
+    return { lineId, entry };
   },
 );
 
@@ -505,13 +661,15 @@ export const loadFinance = () => (dispatch, getState) => {
   const { month, categories, cards } = getState().finance;
   if (categories.status !== 'succeeded') dispatch(fetchCategories());
   if (cards.status !== 'succeeded') dispatch(fetchCards());
+  dispatch(fetchWaitingStatements());
   return dispatch(fetchMonth({ month }));
 };
 
-// Pulled down: both again.
+// Pulled down: all again.
 export const refreshFinance = () => (dispatch, getState) => {
   dispatch(fetchCategories());
   dispatch(fetchCards());
+  dispatch(fetchWaitingStatements());
   return dispatch(
     fetchMonth({ month: getState().finance.month, refresh: true }),
   );
@@ -575,6 +733,12 @@ const financeSlice = createSlice({
     sendingPhotos: false,
     photoSending: null, // the upload on its way: { id, progress 0..1 }
     images: {}, // the server's photos: attachment id → what an <Image> loads
+    // Statements being read (screen 5): id → { item, status, error }.
+    statements: {},
+    waiting: { items: null, status: 'idle', error: null }, // needs_review, newest first
+    // Screen 6's statement: { id, statement, lines (still to answer), entries (their suggestions'), status,
+    // error, confirmed, answered (Yes and answers given here, for MonthClosed) } — or null.
+    review: null,
     // The server didn't answer the last change or send (ConnectionNotice); any answer clears it.
     unreachable: false,
   },
@@ -770,6 +934,88 @@ const financeSlice = createSlice({
         state.sendingPhotos = false;
         state.photoSending = null;
       })
+      .addCase(fetchStatement.pending, (state, action) => {
+        const id = action.meta.arg;
+        state.statements[id] = {
+          item: state.statements[id]?.item ?? null,
+          status: 'loading',
+          error: null,
+        };
+      })
+      .addCase(fetchStatement.fulfilled, (state, action) => {
+        state.statements[action.meta.arg] = {
+          item: action.payload,
+          status: 'succeeded',
+          error: null,
+        };
+      })
+      .addCase(fetchStatement.rejected, (state, action) => {
+        const was = state.statements[action.meta.arg];
+        state.statements[action.meta.arg] = {
+          item: was?.item ?? null,
+          status: 'failed',
+          error: action.payload ?? failure(action.error),
+        };
+      })
+      .addCase(fetchWaitingStatements.pending, (state) => {
+        state.waiting.status = 'loading';
+        state.waiting.error = null;
+      })
+      .addCase(fetchWaitingStatements.fulfilled, (state, action) => {
+        state.waiting = {
+          items: action.payload,
+          status: 'succeeded',
+          error: null,
+        };
+      })
+      .addCase(fetchWaitingStatements.rejected, (state, action) => {
+        state.waiting.status = 'failed'; // the banner stays as it was
+        state.waiting.error = action.payload ?? failure(action.error);
+      })
+      .addCase(fetchReview.pending, (state, action) => {
+        const id = action.meta.arg;
+        const same = state.review?.id === id ? state.review : null;
+        state.review = {
+          id,
+          statement: same?.statement ?? null,
+          lines: same?.lines ?? null,
+          entries: same?.entries ?? [],
+          status: 'loading',
+          error: null,
+          confirmed: 0,
+          answered: 0,
+        };
+      })
+      .addCase(fetchReview.fulfilled, (state, action) => {
+        if (state.review?.id !== action.meta.arg) return;
+        Object.assign(state.review, action.payload, {
+          status: 'succeeded',
+          error: null,
+        });
+      })
+      .addCase(fetchReview.rejected, (state, action) => {
+        if (state.review?.id !== action.meta.arg) return;
+        state.review.status = 'failed';
+        state.review.error = action.payload ?? failure(action.error);
+      })
+      .addCase(confirmCharge.fulfilled, (state, action) => {
+        const { lineId, entryId } = action.payload;
+        if (!state.review?.lines) return;
+        state.review.lines = confirmLine(state.review.lines, lineId, entryId);
+        state.review.confirmed += 1;
+      })
+      .addCase(rejectCharge.fulfilled, (state, action) => {
+        if (!state.review?.lines) return;
+        state.review.lines = rejectLine(state.review.lines, action.payload);
+      })
+      .addCase(answerCharge.fulfilled, (state, action) => {
+        if (!state.review?.lines) return;
+        state.review.lines = answerLine(
+          state.review.lines,
+          action.payload.lineId,
+        );
+        state.review.answered += 1;
+      })
       .addCase(fetchMonth.rejected, (state, action) => {
         const month = state.months[action.meta.arg.month];
         if (!month) return;
@@ -904,6 +1150,24 @@ export const selectCards = createSelector(
       ? items.map((c) => ({ last4: c.cardLast4, issuer: c.issuer }))
       : NO_CARDS,
 );
+
+// The tab's banner: the newest statement waiting for review, or null.
+export const selectWaitingStatement = (state) =>
+  state.finance.waiting.items?.[0] ?? null;
+
+// Screen 5's statement: `{ item, status, error }` (item null until it first answers).
+const NO_STATEMENT = { item: null, status: 'idle', error: null };
+export const selectStatement = (state, id) =>
+  state.finance.statements[id] ?? NO_STATEMENT;
+
+// Screen 6's statement, or null when another (or none) is loaded.
+export const selectReview = (state, id) =>
+  state.finance.review?.id === id ? state.finance.review : null;
+
+// A card's issuer (MAX…) from your cards, or null.
+export const selectIssuer = (state, cardLast4) =>
+  state.finance.cards.items?.find((c) => c.cardLast4 === cardLast4)?.issuer ??
+  null;
 
 // SpentCard's bars: the shown month's summary by category, named (`[{ id, name, amountAgorot }]`).
 export const selectShownTotals = createSelector(

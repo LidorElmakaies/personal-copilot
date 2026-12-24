@@ -1,5 +1,11 @@
 import { RequireAuthNotice } from '../../account';
-import { CATEGORIES, OCTOBER_ENTRIES, STATEMENT_CARDS, TODAY } from '../mocks';
+import {
+  CATEGORIES,
+  OCTOBER_ENTRIES,
+  STATEMENT_ANSWER,
+  STATEMENT_CARDS,
+  TODAY,
+} from '../mocks';
 import { markRejected, queueCreate } from '../utils/outbox';
 import { markPhotoRejected, queueUpload } from '../utils/photoQueue';
 import { monthSummary } from '../utils/spending';
@@ -11,7 +17,7 @@ export default {
 };
 
 // The finance slice as the fake API leaves it after loading October (`month`, `categories` and the outbox
-// part may be changed), with your cards; a story in it is read-only.
+// part may be changed), with your cards and October's statement waiting; a story in it is read-only.
 const october = (part = {}) => ({
   entries: OCTOBER_ENTRIES.map(({ notSent, ...e }) => e),
   summary: monthSummary('2026-10', OCTOBER_ENTRIES, CATEGORIES),
@@ -35,6 +41,9 @@ const finance = (
     sendingPhotos: false,
     photoSending: null,
     images: {},
+    statements: {},
+    waiting: { items: [STATEMENT_ANSWER], status: 'succeeded', error: null },
+    review: null,
     ...outbox,
   },
 });

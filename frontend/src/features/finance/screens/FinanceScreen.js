@@ -21,12 +21,13 @@ import NoMatch from '../components/NoMatch';
 import QuickAddSheet from '../components/QuickAddSheet';
 import ReviewBanner from '../components/ReviewBanner';
 import SpentCard from '../components/SpentCard';
-import { FINANCE_SETTINGS, STATEMENT, STATEMENT_LINES, TODAY } from '../mocks';
+import { TODAY } from '../mocks';
 import {
   addCard,
   changePhotos,
   createCategory,
   createEntry,
+  fetchWaitingStatements,
   loadFinance,
   pickPhotos,
   refreshFinance,
@@ -34,12 +35,14 @@ import {
   selectCategories,
   selectMonthData,
   selectFirstRefusedId,
+  selectIssuer,
   selectReachable,
   selectRefusedCount,
   selectShownMonth,
   selectShownStatus,
   selectShownTotals,
   selectWaitingCount,
+  selectWaitingStatement,
   showMonth,
 } from '../store/financeSlice';
 import { monthKey, monthOf } from '../utils/days';
@@ -51,20 +54,14 @@ import {
   sheetFiltering,
 } from '../utils/filter';
 import { categoriesBySpending } from '../utils/spending';
-import { statementSummary } from '../utils/statement';
-
-const statement = statementSummary(STATEMENT_LINES);
-const card = FINANCE_SETTINGS.cards.find(
-  (c) => c.cardLast4 === STATEMENT.cardLast4,
-);
 const CURRENT = monthIndex(monthOf(TODAY));
 const NO_ENTRIES = [];
 
 // The Finance tab, screen 1: the shown month from the finance slice (the API — the fake in Phase L),
 // loaded on opening, on ‹ ›, by pulling down and by Retry; Quick add's Save creates through it
 // (its photos queued behind it — changePhotos; the server out of reach, it waits in the outbox — the notice says so, or counts
-// what waits; one it refused has its own notice, which opens it — L4.3), its cards are yours from it and "+ Another card" adds one. The statement banner is still example data
-// (L6). The list's search, filters and sort are the shown month's: they clear on another month or
+// what waits; one it refused has its own notice, which opens it — L4.3), its cards are yours from it and "+ Another card" adds one. The banner
+// is the newest statement waiting for review, on its month — asked again whenever the tab shows. The list's search, filters and sort are the shown month's: they clear on another month or
 // leaving the tab.
 export default function FinanceScreen() {
   const dispatch = useDispatch();
@@ -81,6 +78,10 @@ export default function FinanceScreen() {
   const waiting = useSelector(selectWaitingCount);
   const refused = useSelector(selectRefusedCount);
   const firstRefused = useSelector(selectFirstRefusedId);
+  const waitingStatement = useSelector(selectWaitingStatement);
+  const issuer = useSelector((s) =>
+    selectIssuer(s, waitingStatement?.cardLast4),
+  );
   const openEntry = (id) =>
     router.push({ pathname: '/finance-entry', params: { id } });
   const entries = data.entries ?? NO_ENTRIES;
@@ -106,7 +107,8 @@ export default function FinanceScreen() {
   const focused = useIsFocused();
   useEffect(() => {
     if (!focused) clear();
-  }, [focused]);
+    else dispatch(fetchWaitingStatements()); // back from the review: answered or not
+  }, [focused, dispatch]);
   const goTo = (i) => {
     dispatch(showMonth(monthKey(monthAt(i))));
     clear();
@@ -135,16 +137,22 @@ export default function FinanceScreen() {
           onMonthlyCheck={() => router.push('/finance-check')}
           onSettings={() => router.push('/finance-settings')}
         />
-        {statement.toAnswer > 0 && monthIndex(statement.month) === index && (
-          <ReviewBanner
-            month={statement.month}
-            toAnswer={statement.toAnswer}
-            issuer={card.issuer}
-            cardLast4={STATEMENT.cardLast4}
-            reported={statement.reported}
-            onPress={() => router.push('/finance-review')}
-          />
-        )}
+        {waitingStatement?.month &&
+          monthIndex(monthOf(waitingStatement.month)) === index && (
+            <ReviewBanner
+              month={monthOf(waitingStatement.month)}
+              toAnswer={waitingStatement.counts.toAnswer}
+              issuer={issuer}
+              cardLast4={waitingStatement.cardLast4}
+              reported={waitingStatement.counts.reported}
+              onPress={() =>
+                router.push({
+                  pathname: '/finance-review',
+                  params: { id: waitingStatement.id },
+                })
+              }
+            />
+          )}
         {status.state !== 'ready' ? (
           <FinanceStatus
             state={status.state}

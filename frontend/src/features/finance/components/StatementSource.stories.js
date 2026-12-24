@@ -56,3 +56,18 @@ export const HebrewPasted = {
   parameters: { language: 'he' },
   args: { defaultSource: 'text', defaultText: PASTE_SAMPLE, withCards: true },
 };
+// Check pressed: the statement on its way.
+export const Sending = {
+  args: { fileName: 'MAX-October-2026.xlsx', sending: true },
+};
+// The server didn't answer the upload, or refused it.
+export const SendUnreachable = {
+  args: { fileName: 'MAX-October-2026.xlsx', failure: 'unreachable' },
+};
+export const SendFailed = {
+  args: { fileName: 'MAX-October-2026.xlsx', failure: 'failed' },
+};
+export const HebrewSendUnreachable = {
+  parameters: { language: 'he' },
+  args: { fileName: 'MAX-October-2026.xlsx', failure: 'unreachable' },
+};

@@ -453,6 +453,89 @@ describe('the fake finance API', () => {
         (await failure(api.retryStatement(null, STATEMENT_ID))).status,
       ).toBe(409);
     });
+
+    it('names the month a statement covers once it’s read', async () => {
+      expect((await api.getStatement(null, STATEMENT_ID)).month).toBe(OCTOBER);
+      const { id } = await api.uploadStatement(null, {
+        cardLast4: '4821',
+        file: { uri: 'file:///max.xlsx', name: 'max.xlsx' },
+      });
+      expect((await api.getStatement(null, id)).month).toBeNull();
+      clock += 10000;
+      expect((await api.getStatement(null, id)).month).toBe(OCTOBER);
+    });
+
+    describe('fails as what was sent says, once parsed', () => {
+      const upload = (statement) =>
+        api.uploadStatement(null, { cardLast4: '4821', ...statement });
+      const read = async (id) => {
+        expect((await api.getStatement(null, id)).status).toBe('parsing');
+        clock += 2000;
+        return api.getStatement(null, id);
+      };
+
+      it.each([
+        ['not-max', 'not_max_file'],
+        ['llm', 'llm_unreachable'],
+        ['broken', 'unknown'],
+      ])('a file named …%s… → %s', async (word, code) => {
+        const { id } = await upload({
+          file: { uri: 'file:///s.xlsx', name: `October-${word}.xlsx` },
+        });
+        const statement = await read(id);
+        expect(statement).toMatchObject({ status: 'failed', month: null });
+        expect(statement.error.code).toBe(code);
+        expect((await failure(api.getToReview(null, id))).status).toBe(409);
+      });
+
+      it('pasted text with another total → totals_mismatch, with both totals', async () => {
+        const { id } = await upload({
+          text: '13/10/26 BIT 150.00',
+          declaredTotalAgorot: 700000,
+        });
+        expect((await read(id)).error).toEqual({
+          code: 'totals_mismatch',
+          rowsTotalAgorot: 784000,
+          declaredTotalAgorot: 700000,
+        });
+      });
+
+      it('pasted text with the statement’s total and no word reads fine', async () => {
+        const { id } = await upload({
+          text: '13/10/26 BIT 150.00',
+          declaredTotalAgorot: 784000,
+        });
+        expect((await read(id)).status).toBe('matching');
+      });
+
+      it('Try again after the LLM reads it from the start, this time to the end', async () => {
+        const { id } = await upload({
+          text: 'llm please',
+          declaredTotalAgorot: 784000,
+        });
+        await read(id);
+        await api.retryStatement(null, id);
+        expect((await read(id)).status).toBe('matching');
+        clock += 10000;
+        expect((await api.getStatement(null, id)).status).toBe('needs_review');
+      });
+    });
+
+    it('Neither leaves a suggested charge to answer, with no suggestion; only a suggested one', async () => {
+      const { lines } = await api.getToReview(null, STATEMENT_ID);
+      const suggested = lines.find((l) => l.matchStatus === 'suggested');
+      const { line } = await api.rejectLine(null, suggested.id);
+      expect(line).toMatchObject({
+        matchStatus: 'unmatched',
+        suggestion: null,
+      });
+      const after = await api.getToReview(null, STATEMENT_ID);
+      expect(after.lines.find((l) => l.id === suggested.id)).toEqual(line);
+      expect(after.entries).toEqual([]);
+      expect((await failure(api.rejectLine(null, suggested.id))).status).toBe(
+        409,
+      );
+    });
   });
 
   describe('totals', () => {

@@ -9,15 +9,18 @@ import {
   OCTOBER_ENTRIES,
   READING_STEPS,
   STATEMENT,
+  STATEMENT_ERRORS,
   STATEMENT_LINES,
   TODAY,
 } from '../mocks';
 import { categoryNameProblem } from '../utils/categories';
+import { monthKey } from '../utils/days';
 import { PAID_WITH } from '../utils/filter';
 import { monthSummary } from '../utils/spending';
 import {
   chargeEntry,
   confirmLine as confirmedLines,
+  rejectLine as rejectedLines,
   statementSummary,
 } from '../utils/statement';
 
@@ -45,7 +48,25 @@ const DIRECTIONS = ['expense', 'income', 'refund'];
 const TO_ANSWER = new Set(['unmatched', 'suggested']);
 const READING = new Set(['received', 'parsing', 'matching']);
 const STATUSES = new Set([...READING, 'needs_review', 'closed', 'failed']);
-const READING_MS = READING_STEPS.reduce((sum, s) => sum + s.ms, 0);
+const PARSING_MS = READING_STEPS[0].ms;
+
+// How an uploaded statement fails, so screen 5's errors can be seen: a pasted total other than the
+// example statement's → its rows don't add up; a file name or pasted text with `not-max`, `llm` or
+// `broken` → not a MAX file, the LLM out of reach (Try again reads it), an unknown error. Else null.
+function faultOf({ file, text, declaredTotalAgorot }) {
+  const said = (file ? file.name : text).toLowerCase();
+  if (said.includes('not-max')) return STATEMENT_ERRORS.notMaxFile;
+  if (said.includes('llm')) return STATEMENT_ERRORS.llmUnreachable;
+  if (said.includes('broken')) return STATEMENT_ERRORS.unknown;
+  if (!file && declaredTotalAgorot !== STATEMENT.declaredTotalAgorot) {
+    return {
+      code: 'totals_mismatch',
+      rowsTotalAgorot: STATEMENT.declaredTotalAgorot,
+      declaredTotalAgorot,
+    };
+  }
+  return null;
+}
 
 // How long a photo takes to go up, ticked in tenths (onProgress).
 const UPLOAD_MS = { normal: 2000, slow: 6000, fails: 300 };
@@ -95,7 +116,7 @@ export function createFakeFinanceApi({
       createdAt: `${today}T0${i}:00:00.000Z`,
     };
   });
-  const statements = [{ ...copy(STATEMENT), readFrom: null }];
+  const statements = [{ ...copy(STATEMENT), readFrom: null, fault: null }];
   const lines = copy(STATEMENT_LINES);
 
   // An entry someone paid by card names one of their cards (README §5) — a statement's answer takes the
@@ -225,12 +246,16 @@ export function createFakeFinanceApi({
   }
 
   // A statement being read moves through READING_STEPS' timing, then waits for review — or is closed
-  // when every charge is already reported.
+  // when every charge is already reported. One with a `fault` fails once parsed.
   function statementOf(id) {
     const statement = statements.find((s) => s.id === id);
     if (!statement) throw httpError(404, 'Statement not found');
     if (READING.has(statement.status)) {
       let elapsed = now() - statement.readFrom;
+      if (statement.fault && elapsed >= PARSING_MS) {
+        Object.assign(statement, { status: 'failed', error: statement.fault });
+        return statement;
+      }
       const step = READING_STEPS.find((s) => (elapsed -= s.ms) < 0);
       statement.status = step?.status ?? afterReading(statement);
     }
@@ -244,10 +269,16 @@ export function createFakeFinanceApi({
   function closeIfDone(statement) {
     if (afterReading(statement) === 'closed') statement.status = 'closed';
   }
-  function withCounts({ readFrom, ...statement }) {
+  function withCounts({ readFrom, fault, ...statement }) {
     const all = linesOf(statement.id);
-    const { toAnswer, reported } = statementSummary(all);
-    return { ...statement, counts: { lines: all.length, reported, toAnswer } };
+    const { toAnswer, reported, month } = statementSummary(all);
+    const read =
+      !READING.has(statement.status) && statement.status !== 'failed';
+    return {
+      ...statement,
+      month: read && month ? monthKey(month) : null,
+      counts: { lines: all.length, reported, toAnswer },
+    };
   }
   function lineToAnswer(lineId) {
     const line = lines.find((l) => l.id === lineId);
@@ -466,6 +497,7 @@ export function createFakeFinanceApi({
           error: null,
           createdAt: stamp(),
           readFrom: now(),
+          fault: faultOf(statement),
         });
         const fresh = STATEMENT_LINES.map((l) => ({
           ...copy(l),
@@ -504,6 +536,7 @@ export function createFakeFinanceApi({
           status: 'received',
           error: null,
           readFrom: now(),
+          fault: null, // the LLM answers this time
         });
         return { id };
       }),
@@ -583,6 +616,18 @@ export function createFakeFinanceApi({
           lineNo: line.lineNo,
         };
         closeIfDone(statement);
+        return { line };
+      }),
+
+    // "Neither": only a suggested charge — one with nothing suggested has nothing to say no to.
+    rejectLine: (token, lineId) =>
+      change(() => {
+        const line = lineToAnswer(lineId);
+        if (line.matchStatus !== 'suggested') {
+          throw httpError(409, 'This charge has no suggestion');
+        }
+        const [rejected] = rejectedLines([line], lineId);
+        Object.assign(line, rejected);
         return { line };
       }),
 

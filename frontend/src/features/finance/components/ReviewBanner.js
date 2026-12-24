@@ -21,7 +21,7 @@ export default function ReviewBanner({
     { month: translate(`month.${month.month}`), n: toAnswer },
   );
   const details = translate('finance.statementDetails', {
-    card: `${issuer} ••${cardLast4}`,
+    card: issuer ? `${issuer} ••${cardLast4}` : `••${cardLast4}`,
     reported: count(translate, 'count.alreadyReported', reported),
   });
 

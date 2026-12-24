@@ -65,6 +65,21 @@ export const STATEMENT = {
   createdAt: '2026-10-27T18:40:00.000Z',
 };
 
+// The statement as the API answers it (`GET /finance/statements/:id`): with its month and counts — for
+// stories that bring their own finance state.
+const toAnswerCount = STATEMENT_LINES.filter((l) =>
+  ['unmatched', 'suggested'].includes(l.matchStatus),
+).length;
+export const STATEMENT_ANSWER = {
+  ...STATEMENT,
+  month: '2026-10',
+  counts: {
+    lines: STATEMENT_LINES.length,
+    reported: STATEMENT_LINES.length - toAnswerCount,
+    toAnswer: toAnswerCount,
+  },
+};
+
 // A statement's `error` when it's `failed` (screen 5): the facts each card shows; the words are the component's.
 export const STATEMENT_ERRORS = {
   totalsMismatch: {

@@ -12,7 +12,8 @@ import { statementProblem } from '../utils/statement';
 import SegmentRow from './SegmentRow';
 
 // Screen 4's statement: upload or paste (switching keeps both), Check under the scrolling body. Has its
-// own 20 dp gutter.
+// own 20 dp gutter. `sending`: Check's spinner; `failure`: 'unreachable' or 'failed', said above Check.
+// Check gives `{ source: 'file', file }` or `{ source: 'text', text, totalAgorot }`.
 export default function StatementSource({
   header,
   card,
@@ -20,6 +21,8 @@ export default function StatementSource({
   file,
   onChooseFile,
   onCheck,
+  sending = false,
+  failure = null,
   defaultSource = 'file',
   defaultText = '',
 }) {
@@ -170,14 +173,27 @@ export default function StatementSource({
           </>
         )}
       </ScrollView>
-      {tried && problem && (
+      {tried && problem ? (
         <View accessibilityLiveRegion="polite" style={styles.bottom}>
           <Alert>{translate(problem)}</Alert>
         </View>
+      ) : (
+        failure && (
+          <View accessibilityLiveRegion="polite" style={styles.bottom}>
+            <Alert>
+              {translate(
+                failure === 'unreachable'
+                  ? 'statement.sendUnreachable'
+                  : 'statement.sendFailed',
+              )}
+            </Alert>
+          </View>
+        )
       )}
       <GradientButton
         label={translate('statement.check')}
         onPress={check}
+        loading={sending}
         style={styles.bottom}
         testID="statement-check"
       />

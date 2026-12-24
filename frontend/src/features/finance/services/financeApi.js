@@ -68,6 +68,7 @@ import {
  * @property {StatementStatus} status
  * @property {{ code: string } & object | null} error  when `failed` (mocks' STATEMENT_ERRORS)
  * @property {string} createdAt
+ * @property {string | null} month      'YYYY-MM' its charges cover (its latest line's); null until read
  * @property {{ lines: number, reported: number, toAnswer: number }} counts
  *
  * @typedef {object} StatementLine
@@ -228,6 +229,10 @@ export const answerLine = (token, lineId, answer) =>
 /** "Yes, that's my entry": the entry leaves every other line's suggestion. @returns {Promise<{ line: StatementLine }>} */
 export const confirmLine = (token, lineId, entryId) =>
   call(token, `/statement-lines/${lineId}/confirm`, json('POST', { entryId }));
+
+/** "Neither": a suggested charge is none of yours — not reported, its suggestion dropped. @returns {Promise<{ line: StatementLine }>} */
+export const rejectLine = (token, lineId) =>
+  call(token, `/statement-lines/${lineId}/reject`, { method: 'POST' });
 
 // ---- totals ----
 
