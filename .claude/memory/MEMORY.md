@@ -5,3 +5,4 @@
 - [Commits need explicit approval](feedback_commits_need_explicit_approval.md) — never commit proactively; ask first, even for docs-only work
 - [Gateway-only service access](feedback_gateway_only_service_access.md) — nothing external ever reaches users (or any other internal service) directly, only Gateway; the apk registry is the static-files exception
 - [Avoid dense code comments](feedback_avoid_dense_code_comments.md) — comments stay terse/one-line; deeper explanation lives in docs/specs, referenced with a pointer; the `docs` agent enforces this
+- [Project map updates](feedback_project_map_updates.md) — after changing files, update the user's private project-map page (one fixed URL) with scripts/project-map/project-map.js and send the link

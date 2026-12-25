@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal Copilot project map</title>
+<meta name="claude:search" content="A browsable map of a software project's folders and files, like a code editor's file explorer, with its uncommitted changes. Search by name, open folders, see which files were added, modified or deleted in colour, and tap one to read its line-by-line diff like a pull request's Files changed view. Steel-grey panels with green, amber and red change marks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#22272c);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4a535b,#9aa4ad);--line:light-dark(#c2c9cf,#30363c);--hover:light-dark(#eef1f3,#1d2125);
+--add:light-dark(#1a7f37,#3fb950);--mod:light-dark(#9a5b00,#d29922);--del:light-dark(#cf222e,#f85149);
+--addbg:light-dark(#dafbe1,#12261a);--addhi:light-dark(#aceebb,#1c4428);--delbg:light-dark(#ffebe9,#2d1517);--delhi:light-dark(#ffcecb,#4c1d20);--hunk:light-dark(#ddf4ff,#152538)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3.5vw,44px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--panel)}
+h1{font:600 clamp(32px,5vw,48px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 10px}
+h2{font:600 26px/1.15 "Inter Tight",Inter,sans-serif;margin:0 0 6px}
+.meta{color:var(--mute);margin:0;font-size:15px}
+.areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin-top:22px}
+.area{background:var(--bg);border:0;border-radius:10px;padding:12px 14px;text-align:start;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+button:focus-visible,input:focus-visible,summary:focus-visible,.f:focus-visible{outline:3px solid var(--mod);outline-offset:2px}
+.area b{font:600 18px/1.2 "Inter Tight",Inter,sans-serif}
+.area span{display:block;color:var(--mute);font-size:13px;margin:2px 0 8px}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink)}
+.sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 14px;font-size:15px}
+.sum b{font-weight:500}
+.plus{color:var(--add)}.minus{color:var(--del)}
+.b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:5px;font:600 12px/1 Inter,sans-serif;color:#fff;flex:none}
+.b.A{background:var(--add)}.b.M{background:var(--mod)}.b.D{background:var(--del)}
+.chg{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden}
+.chg>summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:center;padding:10px 12px;min-height:48px;background:var(--hover)}
+.chg>summary::-webkit-details-marker{display:none}
+.chg .path{flex:1;overflow-wrap:anywhere;font-size:15px}
+.chg .path .dir{color:var(--mute)}
+.chg .st{font-size:14px;white-space:nowrap}
+.scroll{overflow-x:auto}
+table.diff{border-collapse:collapse;width:100%;font:13px/1.5 "JetBrains Mono",ui-monospace,Consolas,monospace}
+.diff td{padding:0 8px;vertical-align:top}
+.diff td.n{color:var(--mute);text-align:end;user-select:none;width:1%;white-space:nowrap}
+.diff td.t{white-space:pre}
+.diff tr.a td{background:var(--addbg)}.diff tr.a td.n{background:var(--addhi)}
+.diff tr.d td{background:var(--delbg)}.diff tr.d td.n{background:var(--delhi)}
+.diff tr.h td{background:var(--hunk);color:var(--mute)}
+.diff .sg{display:inline-block;width:1.2em;user-select:none}
+.big{padding:14px;color:var(--mute)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+input{flex:1 1 260px;font:16px Inter,sans-serif;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+.btn{font:500 14px Inter,sans-serif;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--mute);font-size:14px;margin:0 0 10px;align-items:center}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+details.dir details{margin-inline-start:16px;border-inline-start:1px solid var(--line);padding-inline-start:8px}
+details.dir>summary{list-style:none;cursor:pointer;padding:7px 6px;border-radius:6px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;min-height:36px}
+details.dir>summary::-webkit-details-marker{display:none}
+details.dir>summary:hover,.f:hover{background:var(--hover)}
+.n{font-weight:500}
+details.dir>summary::before{content:"▸";display:inline-block;width:1em;color:var(--mute);transition:transform .15s;align-self:center}
+details.dir[open]>summary::before{transform:rotate(90deg)}
+.cnt{color:var(--mute);font-size:13px}
+.cnt .ch{color:var(--mod)}
+.note{flex-basis:100%;color:var(--mute);font-size:14px;padding-inline-start:1em}
+.f{display:flex;gap:8px;align-items:center;padding:4px 6px 4px calc(1em + 6px);border-radius:6px;font-size:15px;overflow-wrap:anywhere}
+.f.A{color:var(--add)}.f.M{color:var(--mod)}.f.D{color:var(--del);text-decoration:line-through}
+.f[data-c]{cursor:pointer;font-weight:500}
+.hits .f{padding-inline-start:6px}
+.hits .p{color:var(--mute)}
+mark{background:#ffe38a;color:#0b0d0f;border-radius:2px}
+.empty{color:var(--mute)}
+.kinds{display:inline-flex;gap:8px;align-items:center;font-size:13px;font-weight:600}
+.kinds span{display:inline-flex;gap:3px;align-items:center}
+.kinds .A{color:var(--add)}.kinds .M{color:var(--mod)}.kinds .D{color:var(--del)}
+.kinds .sep{color:var(--mute);font-weight:400}
+.f .name{flex:1;min-width:0}
+.f .st{font-size:13px;font-weight:600;white-space:nowrap;text-decoration:none}
+.f.D{text-decoration:none}.f.D .name{text-decoration:line-through}
+dialog.win{width:min(1100px,96vw);max-height:90vh;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);overflow:hidden}
+dialog.win::backdrop{background:rgb(0 0 0/.55)}
+dialog.win[open]{display:flex;flex-direction:column}
+.win header{display:flex;gap:10px;align-items:center;padding:10px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.win header .path{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.win header .path .dir{color:var(--mute);font-weight:400}
+.win .body{overflow:auto}
+.win .x{font:600 20px Inter,sans-serif;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;flex:none}
+.views{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.views button{font:500 14px Inter,sans-serif;padding:10px 16px;border:0;background:var(--bg);color:var(--ink);min-height:44px;cursor:pointer}
+.views button+button{border-inline-start:1px solid var(--line)}
+.views button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+details.dir>summary .n::before{content:"";display:inline-block;width:.95em;height:.72em;margin:0 7px 0 0;vertical-align:-.05em;border-radius:2px;background:var(--mute);clip-path:polygon(0 0,42% 0,52% 16%,100% 16%,100% 100%,0 100%)}
+details.dir.changed>summary .n{color:var(--mod)}
+details.dir.gone>summary .n{color:var(--del);text-decoration:line-through}
+details.files{margin-inline-start:16px;border-inline-start:1px dashed var(--line);padding-inline-start:8px}
+details.files>summary{list-style:none;cursor:pointer;padding:6px;border-radius:6px;color:var(--mute);font-size:14px;min-height:32px;display:flex;align-items:center;gap:6px}
+details.files>summary::-webkit-details-marker{display:none}
+details.files>summary::before{content:"▸";display:inline-block;width:1em;transition:transform .15s}
+details.files[open]>summary::before{transform:rotate(90deg)}
+details.files>summary:hover{background:var(--hover)}
+details.files .ch{color:var(--mod)}
+.leaf{margin-inline-start:16px;border-inline-start:1px solid var(--line);padding-inline-start:8px}
+section+section{border-top:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){details.dir>summary::before,details.files>summary::before{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Personal Copilot project map</h1>
+<p class="meta" id="meta">A snapshot of the repository.</p>
+<div class="areas" id="areas"></div>
+</div></header>
+<main>
+<section class="band"><div class="wrap">
+<h2>Files</h2>
+<div class="tools">
+<div class="views" role="group" aria-label="View"><button type="button" id="vFolders" aria-pressed="true">Folders</button><button type="button" id="vFiles" aria-pressed="false">All files</button></div>
+<input id="q" type="search" placeholder="Search files and folders, e.g. financeSlice" aria-label="Search files and folders" autocomplete="off">
+<button class="btn" id="open" type="button">Open all folders</button>
+<button class="btn" id="close" type="button">Close all</button>
+</div>
+<p class="legend"><span><i class="b A">A</i>added</span><span><i class="b M">M</i>modified</span><span><i class="b D">D</i>deleted</span><span>Tap a folder to open it; its own files sit under “N files”. Tap a coloured file to see its diff.</span></p>
+<div id="tree"></div>
+</div></section>
+</main>
+<dialog class="win" id="win" aria-labelledby="winTitle"><header><span class="b" id="winBadge"></span><span class="path" id="winTitle"></span><span class="st" id="winStat"></span><button class="x" id="winClose" type="button" aria-label="Close">×</button></header><div class="body" id="winBody"></div></dialog>
+<script>
+const DATA=__DATA__;
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const CH=new Map(DATA.changes.map(c=>[c.p,c]));
+const stat=d=>{let a=0,r=0,on=false;for(const l of d.split('\n')){if(l.startsWith('@@')){on=true;continue}if(!on)continue;if(l[0]==='+')a++;else if(l[0]==='-')r++;}return[a,r]};
+for(const c of DATA.changes)[c.a,c.r]=stat(c.d);
+const badge=s=>`<i class="b ${s}" aria-label="${{A:'added',M:'modified',D:'deleted'}[s]}">${s}</i>`;
+function diffHtml(d){
+  const rows=[];let o=0,n=0,on=false;
+  for(const l of d.split('\n')){
+    if(l.startsWith('@@')){on=true;const m=/-(\d+)(?:,\d+)? \+(\d+)/.exec(l);if(m){o=+m[1];n=+m[2]}rows.push(`<tr class="h"><td class="n"></td><td class="n"></td><td class="t">${esc(l)}</td></tr>`);continue}
+    if(!on||l.startsWith('\\'))continue;
+    const k=l[0],t=esc(l.slice(1));
+    if(k==='+')rows.push(`<tr class="a"><td class="n"></td><td class="n">${n++}</td><td class="t"><span class="sg">+</span>${t}</td></tr>`);
+    else if(k==='-')rows.push(`<tr class="d"><td class="n">${o++}</td><td class="n"></td><td class="t"><span class="sg">−</span>${t}</td></tr>`);
+    else if(k===' ')rows.push(`<tr><td class="n">${o++}</td><td class="n">${n++}</td><td class="t"><span class="sg"> </span>${t}</td></tr>`);
+  }
+  return rows.length?`<div class="scroll"><table class="diff">${rows.join('')}</table></div>`:'<p class="big">No text changes to show (a binary file, or only its mode changed).</p>';
+}
+const win=document.getElementById('win');
+const showDiff=p=>{const c=CH.get(p);if(!c)return;const i=p.lastIndexOf('/');
+  document.getElementById('winBadge').outerHTML=`<span id="winBadge">${badge(c.s)}</span>`;
+  document.getElementById('winTitle').innerHTML=`<span class="dir">${esc(p.slice(0,i+1))}</span>${esc(p.slice(i+1))}`;
+  document.getElementById('winStat').innerHTML=`<span class="plus">+${c.a}</span> <span class="minus">−${c.r}</span>`;
+  document.getElementById('winBody').innerHTML=diffHtml(c.d);win.showModal();document.getElementById('winBody').scrollTop=0};
+document.getElementById('winClose').addEventListener('click',()=>win.close());
+win.addEventListener('click',e=>{if(e.target===win)win.close()});
+const root={d:{},f:[]};
+for(const p of DATA.files){const parts=p.split('/');let n=root;for(let i=0;i<parts.length-1;i++)n=n.d[parts[i]]??=({d:{},f:[]});n.f.push(parts.at(-1))}
+const count=n=>n.f.length+Object.values(n.d).reduce((a,c)=>a+count(c),0);
+const changedIn=p=>DATA.changes.filter(c=>c.p.startsWith(p+'/')).length;
+const kindsHtml=list=>{if(!list.length)return'';const k=t=>list.filter(c=>c.s===t).length;
+  return `<span class="kinds">${['A','M','D'].filter(t=>k(t)).map(t=>`<span class="${t}">${k(t)} ${{A:'added',M:'modified',D:'deleted'}[t]}</span>`).join('<span class="sep">·</span>')}</span>`};
+const under=p=>DATA.changes.filter(c=>c.p.startsWith(p+'/'));
+const sk=(a,b)=>a.toLowerCase().localeCompare(b.toLowerCase());
+const fileRow=(p,name,cls='')=>{const c=CH.get(p);return c?`<div class="f ${c.s}${cls}" data-c="${esc(p)}" role="button" tabindex="0">${badge(c.s)}<span class="name">${name}</span><span class="st"><span class="plus">+${c.a}</span> <span class="minus">−${c.r}</span></span></div>`:`<div class="f${cls}"><span class="name">${name}</span></div>`};
+const nd=n=>Object.keys(n.d).length;
+function filesOf(n,path){
+  const rows=[...n.f].sort(sk).map(f=>fileRow(path?path+'/'+f:f,esc(f))).join('');
+  if(!n.f.length)return'';
+  // A folder with subfolders keeps its own files behind one row; a folder of files only shows them.
+  if(!nd(n)&&path)return`<div class="leaf">${rows}</div>`;
+  const own=n.f.map(f=>CH.get(path?path+'/'+f:f)).filter(Boolean);
+  return`<details class="files"><summary>${n.f.length} file${n.f.length>1?'s':''}${kindsHtml(own)}</summary>${rows}</details>`;
+}
+function render(n,path){
+  return Object.keys(n.d).sort(sk).map(k=>{const p=path?path+'/'+k:k,c=n.d[k],note=DATA.notes[p],ch=changedIn(p);
+    const sub=nd(c)?`${nd(c)} folder${nd(c)>1?'s':''} · `:'';
+    const u=under(p),gone=u.length>0&&u.length===count(c)&&u.every(x=>x.s==='D');
+    return `<details class="dir${gone?' gone':ch?' changed':''}" id="d-${esc(p)}"><summary><span class="n">${esc(k)}</span><span class="cnt">${sub}${count(c)} file${count(c)>1?'s':''}</span>${kindsHtml(under(p))}${note?`<span class="note">${esc(note)}</span>`:''}</summary>${render(c,p)}${filesOf(c,p)}</details>`}).join('');
+}
+const tree=document.getElementById('tree');
+const full=render(root,'')+filesOf(root,'');
+const flat=`<div class="hits">${[...DATA.files].sort(sk).map(f=>{const i=f.lastIndexOf('/');return fileRow(f,`<span><span class="p">${esc(f.slice(0,i+1))}</span>${esc(f.slice(i+1))}</span>`)}).join('')}</div>`;
+let view='folders';
+const vF=document.getElementById('vFolders'),vA=document.getElementById('vFiles');
+const reset=()=>{tree.innerHTML=view==='folders'?full:flat;vF.setAttribute('aria-pressed',view==='folders');vA.setAttribute('aria-pressed',view==='files');
+  for(const id of ['open','close'])document.getElementById(id).hidden=view!=='folders'};
+reset();
+vF.addEventListener('click',()=>{view='folders';document.getElementById('q').value='';reset()});
+vA.addEventListener('click',()=>{view='files';document.getElementById('q').value='';reset()});
+const tops=Object.keys(root.d).filter(k=>!k.startsWith('.')).map(k=>({k,c:count(root.d[k])})).sort((a,b)=>b.c-a.c);
+const max=tops[0].c;
+document.getElementById('areas').innerHTML=tops.map(t=>{const ch=changedIn(t.k);return `<button class="area" type="button" data-k="${esc(t.k)}"><b>${esc(t.k)}/</b><span>${t.c} files${DATA.notes[t.k]?' · '+esc(DATA.notes[t.k]):''}</span>${kindsHtml(under(t.k))}<div class="bar"><i style="width:${(t.c/max*100).toFixed(1)}%"></i></div></button>`}).join('');
+document.getElementById('meta').textContent=`A snapshot of the repository: ${DATA.label} · last commit ${DATA.head} · ${DATA.files.length} files.`;
+document.getElementById('areas').addEventListener('click',e=>{const b=e.target.closest('.area');if(!b)return;document.getElementById('q').value='';view='folders';reset();const el=document.getElementById('d-'+b.dataset.k);if(el){el.open=true;el.scrollIntoView({block:'start'})}});
+tree.addEventListener('click',e=>{const f=e.target.closest('[data-c]');if(f)showDiff(f.dataset.c)});
+tree.addEventListener('keydown',e=>{const f=e.target.closest('[data-c]');if(f&&(e.key==='Enter'||e.key===' ')){e.preventDefault();showDiff(f.dataset.c)}});
+document.getElementById('open').addEventListener('click',()=>tree.querySelectorAll('details.dir').forEach(d=>d.open=true));
+document.getElementById('close').addEventListener('click',()=>tree.querySelectorAll('details').forEach(d=>d.open=false));
+const q=document.getElementById('q');
+q.addEventListener('input',()=>{
+  const s=q.value.trim().toLowerCase();
+  if(!s){reset();return}
+  const hits=DATA.files.filter(f=>f.toLowerCase().includes(s)).slice(0,300);
+  const hl=t=>{const i=t.toLowerCase().indexOf(s);return i<0?esc(t):esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+s.length))+'</mark>'+esc(t.slice(i+s.length))};
+  tree.innerHTML=hits.length?`<div class="hits">${hits.map(f=>{const i=f.lastIndexOf('/');return fileRow(f,`<span><span class="p">${hl(f.slice(0,i+1))}</span>${hl(f.slice(i+1))}</span>`)}).join('')}</div>`:'<p class="empty">No file or folder matches.</p>';
+});
+}
+</script>
+</body>
+</html>

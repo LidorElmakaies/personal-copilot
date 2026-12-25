@@ -47,6 +47,15 @@ change is otherwise done — it keeps `docs/specs/`, `CLAUDE.md`, the READMEs, a
 siblings in sync with current reality, and trims comments that have grown past a line. See its own
 file for what it does and doesn't own.
 
+## Project map (keep the user's page current)
+
+The user reviews the repo and every uncommitted change from their phone on one private page,
+https://claude.ai/artifact/Km4QX1guTwNLq8JsewyhiF. After any change to the repo's files (a commit included), run
+`node scripts/project-map/project-map.js "<what changed>"`, update that same artifact with the page it prints, and give
+the user the link. The steps, the page's design rules and what never goes on it are in
+[`.claude/memory/feedback_project_map_updates.md`](.claude/memory/feedback_project_map_updates.md). Applies to every agent
+in `.claude/agents/` too.
+
 ## Git rule (non-negotiable)
 
 **Never run `git add` or `git commit` (or anything else that stages or commits) unless the user
@@ -117,6 +126,7 @@ scripts/version.js        the only way to bump them (Node, + version.test.js)
 scripts/secrets.js        secrets between PCs (+ secrets.test.js) — see Commands
 scripts/docs-check.js     docs drift check (+ docs-check.test.js) — see Commands
 scripts/krakend.test.js   Gateway's safety rules, checked on every endpoint of devops/krakend/krakend.json
+scripts/project-map/      the user's project-map page: project-map.js fills template.html — see "Project map"
 ```
 
 ## What's implemented

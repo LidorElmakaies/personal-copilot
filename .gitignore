@@ -9,6 +9,9 @@ secrets/
 # The .bak copies a secrets.js pull leaves next to each secret it replaces, anywhere in the repo.
 *.bak
 
+# scripts/project-map/project-map.js's generated page (published to the user's artifact, never committed).
+scripts/project-map/out/
+
 # Root tooling (husky/lint-staged) devDependencies.
 node_modules/
 
