@@ -254,6 +254,30 @@ describe('accounts and profiles (users)', () => {
       expect((await login('a@example.com', 'password2')).status).toBe(401);
     });
 
+    it('an email change sets the test flag from the new email', async () => {
+      const userId = await register();
+      expect((await update({ newEmail: 'a@x.test' })).status).toBe(200);
+      expect(store.users.get(userId)?.isTest).toBe(true);
+      const back = await send('POST', '/auth/account', {
+        email: 'a@x.test',
+        currentPassword: 'password1',
+        newEmail: 'a@example.com',
+      });
+      expect(back.status).toBe(200);
+      expect(store.users.get(userId)?.isTest).toBe(false);
+    });
+
+    it('a password-only change keeps the test flag', async () => {
+      const userId = await register({ email: 't@x.test' });
+      const res = await send('POST', '/auth/account', {
+        email: 't@x.test',
+        currentPassword: 'password1',
+        newPassword: 'password2',
+      });
+      expect(res.status).toBe(200);
+      expect(store.users.get(userId)?.isTest).toBe(true);
+    });
+
     it('a new password signs out every other session; the returned tokens keep working', async () => {
       await register();
       const otherDevice = (await (
@@ -347,6 +371,18 @@ describe('accounts and profiles (users)', () => {
       const userId = await register({ firstName, lastName });
       const res = await send('GET', '/users/me', undefined, userId);
       expect(await res.json()).toMatchObject({ firstName, lastName });
+    });
+
+    it('marks an email ending in .test (any case) as a test account, others not', async () => {
+      const real = await register();
+      const tester = await register({
+        email: 'Tester-1@Personal-Copilot.TEST',
+      });
+      expect(store.users.get(real)?.isTest).toBe(false);
+      expect(store.users.get(tester)).toMatchObject({
+        email: 'tester-1@personal-copilot.test',
+        isTest: true,
+      });
     });
 
     it('works with just email and password', async () => {

@@ -9,7 +9,10 @@ import InputField from '../../../shared/components/base/form/InputField';
 import Row from '../../../shared/components/base/layout/Row';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { selectUser, updateAccount } from '../store/authSlice';
-import { isValidEmail } from '../../../shared/utils/validation';
+import {
+  EMAIL_PROBLEM_TEXT,
+  newEmailProblem,
+} from '../../../shared/utils/validation';
 
 // Composite component (GlowCard/Row/InputField/GradientButton/FormActions/Alert) — the signed-in email; Edit
 // opens the email/password form in place.
@@ -56,11 +59,13 @@ function EditForm({ email: originalEmail, onDone }) {
   const emailChanged =
     trimmedEmail.toLowerCase() !== (originalEmail ?? '').toLowerCase();
 
+  // Checked only once changed: a tester's own .test email is fine to keep.
+  const emailProblem = emailChanged ? newEmailProblem(trimmedEmail) : null;
   const emailFieldError =
     emailChanged && trimmedEmail.length === 0
       ? translate('account.emailRequired')
-      : trimmedEmail.length > 0 && !isValidEmail(trimmedEmail)
-        ? translate('auth.invalidEmail')
+      : emailProblem
+        ? translate(EMAIL_PROBLEM_TEXT[emailProblem])
         : null;
   const passwordFieldError =
     passwordChanged && newPassword.length < 8
@@ -71,7 +76,7 @@ function EditForm({ email: originalEmail, onDone }) {
     currentPassword.length > 0 &&
     (passwordChanged || emailChanged) &&
     (!passwordChanged || newPassword.length >= 8) &&
-    (!emailChanged || (trimmedEmail.length > 0 && isValidEmail(trimmedEmail)));
+    !emailProblem;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;

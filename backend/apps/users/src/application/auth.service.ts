@@ -19,7 +19,7 @@ import {
   type CredentialsChange,
   type IUserRepository,
 } from '../infrastructure/interfaces/user-repository.interface';
-import type { User } from '../models/user';
+import { isTestEmail, type User } from '../models/user';
 import type {
   AuthTokens,
   DeleteAccountInput,
@@ -63,6 +63,7 @@ export class AuthService implements IAuthService {
           passwordHash: hash,
           passwordSalt: salt,
           role: 'user',
+          isTest: isTestEmail(email),
         },
         {
           firstName: input.firstName ?? null,
@@ -124,7 +125,10 @@ export class AuthService implements IAuthService {
     );
 
     const change: CredentialsChange = {};
-    if (input.newEmail) change.email = input.newEmail.toLowerCase();
+    if (input.newEmail) {
+      change.email = input.newEmail.toLowerCase();
+      change.isTest = isTestEmail(change.email);
+    }
     if (input.newPassword) {
       const { hash, salt } = this.hasher.hash(input.newPassword);
       change.passwordHash = hash;

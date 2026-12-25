@@ -9,6 +9,7 @@ include:
   - path: users/docker-compose.yml
   - path: finance/docker-compose.yml
   - path: postgres/docker-compose.yml
+  - path: test-accounts/docker-compose.yml   # a tool (profile "tools"): `up` never starts it
 
 networks:
   personal-copilot:      # internal service-to-service traffic

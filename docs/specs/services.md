@@ -52,6 +52,9 @@ on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topol
   - The client IP is read from `X-Forwarded-For` only when the request comes from loopback or a private network
     (`trusted_proxies`). That's safe because the port is published on `127.0.0.1` alone, so every connection is
     `tailscale serve` or a container; see `architecture.md`.
+- **No test accounts:** `POST /auth/register`'s `email` and `POST /auth/account`'s `newEmail` may not end in
+  `.test` (KrakenD's JSON Schema validator): such a request is a `400` with an empty body and never reaches
+  Users. Test accounts are made only by `scripts/test-accounts.js` (see [users](#users)); logging in with one works.
 - **No request-size limit:** that's Enterprise-only in KrakenD. Each Nest service keeps Express's 100 kB JSON limit.
 - **No CORS headers:** the app is native, so CORS doesn't apply to it.
 - **Errors:** a service that's down gives a `500`.
@@ -119,7 +122,7 @@ were updated.
 Postgres via TypeORM (`users`, `refresh_tokens`, `profiles`). A change an existing database must
 get (a dropped table, column or schema) is a migration in `src/infrastructure/postgres/migrations/`,
 run on every boot and recorded in `users.migrations` — today they drop `outbox_events`,
-`profiles.version` and the `reminders` and `notifications` schemas; why they're shaped as they are:
+`profiles.version` and the `reminders` and `notifications` schemas, and add `users.is_test`; why they're shaped as they are:
 `backend/apps/users/README.md`. password_hash = SHA256(`PASSWORD_PEPPER` + salt +
 plaintext). Access tokens: 15-min TTL, `{ sub, role, email }` payload; refresh tokens: 30 days,
 rotated on every use. `UserRole` is
@@ -128,6 +131,17 @@ only `'admin'` is the one `AdminSeedService` creates once at boot from `ADMIN_EM
 (see `docs/users/environment.md`). The admin signs in and uses every route behind login like any user;
 Gateway's `GET /admin/status` also requires `role: admin`: no token or a bad one → `401`, a non-admin → `403`
 (see [gateway](#gateway)).
+
+**Test accounts.** An email ending in `.test` (a reserved top-level domain, so never a real mailbox)
+is a test account: `register` and an email change set `users.is_test` from the email
+(`isTestEmail` in `models/user.ts`); every other account is `false`. Users itself accepts one, but
+Gateway and the app refuse a `.test` email on register and email change, so the only way to make one
+is `node scripts/test-accounts.js`, which calls Users straight from the stack's `test-accounts` compose
+service (`devops/test-accounts/`, a throwaway `docker compose run` container on the stack's network; Users
+keeps no published port). Testers are `tester-<n>@personal-copilot.test`;
+no password is stored anywhere: each is HMAC-SHA256(`TEST_ACCOUNTS_SECRET`, email), worked out again
+by the script (`password`, `token`, `delete`). Logging in with one works through Gateway like any
+account.
 
 An email is unique by the `users.email` constraint alone: `register` and `account` write and turn a
 duplicate-key error into `409`, with no lookup first, so two requests for one email at the same

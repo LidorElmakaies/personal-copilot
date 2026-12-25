@@ -17,6 +17,9 @@ To add a route: copy an endpoint in `krakend.json` with the same auth and rate t
 - **Rate limits** (KrakenD's router rate limit, per client IP): 5 a minute on the credential routes, and 100 a minute on
   each other route separately. KrakenD CE has no limit across all routes. `client_capacity` has to equal the rate,
   or a client gets only one request at a time.
+- **No test accounts:** register (`email`) and email change (`newEmail`) refuse an email ending in `.test`, by KrakenD's
+  JSON Schema validator: `400`, empty body, Users never sees it. `node scripts/test-accounts.js`
+  makes test accounts straight on Users instead; logging in with one works here as usual.
 - **The client IP:** read from `X-Forwarded-For` only when the request comes through loopback or a private network
   (`trusted_proxies`). That covers `tailscale serve` and Docker's bridge.
 - **How it differs from Gateway:**
@@ -42,6 +45,7 @@ To add a route: copy an endpoint in `krakend.json` with the same auth and rate t
   - every route outside `/auth/` checks the token and sets `X-User-Id` from it;
   - open routes never pass `X-User-Id` on, and no route passes the token on;
   - every route has its rate limit, with `client_capacity`;
+  - register and email change refuse a `.test` email;
   - the trusted proxies, Admin's status, usage stats off, and the restart-safe key file.
 
   It doesn't replace an over-the-wire check: when `krakend.json` changes, try the route through `127.0.0.1:8000`.

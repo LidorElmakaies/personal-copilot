@@ -12,7 +12,10 @@ import { usePlainInHebrew, useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { registerUser } from '../store/authSlice';
 import { DEFAULT_PHONE_COUNTRY, phoneError, toE164 } from '../utils/phone';
-import { isValidEmail } from '../../../shared/utils/validation';
+import {
+  EMAIL_PROBLEM_TEXT,
+  newEmailProblem,
+} from '../../../shared/utils/validation';
 
 // AuthGate (components/AuthGate.js) handles the post-register redirect via accessToken — don't duplicate it here.
 export default function RegisterScreen() {
@@ -31,16 +34,16 @@ export default function RegisterScreen() {
   const translate = useTranslate();
   const plain = usePlainInHebrew();
 
+  const emailProblem = newEmailProblem(email);
   const emailError =
-    email.trim().length > 0 && !isValidEmail(email)
-      ? translate('auth.invalidEmail')
+    email.trim().length > 0 && emailProblem
+      ? translate(EMAIL_PROBLEM_TEXT[emailProblem])
       : null;
   const passwordHint = translate('auth.passwordHint');
   const passwordError =
     password.length > 0 && password.length < 8 ? passwordHint : null;
   const canSubmit =
-    email.trim().length > 0 &&
-    isValidEmail(email) &&
+    !emailProblem &&
     password.length >= 8 &&
     !phoneError(details.country, details.phone);
 

@@ -24,6 +24,9 @@ export class UserEntity {
   @Column({ type: 'text', default: 'user' })
   role: UserRole;
 
+  @Column({ name: 'is_test', type: 'boolean', default: false })
+  isTest: boolean;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

@@ -7,6 +7,7 @@ export interface CreateUserInput {
   passwordHash: string;
   passwordSalt: string;
   role: UserRole;
+  isTest: boolean;
 }
 
 /** Only the fields present change. */
@@ -14,6 +15,7 @@ export interface CredentialsChange {
   email?: string;
   passwordHash?: string;
   passwordSalt?: string;
+  isTest?: boolean;
 }
 
 /** Thrown by create/updateCredentials when another account has the email. */

@@ -481,6 +481,7 @@ export default {
   'auth.passwordPlaceholder': 'לפחות 8 תווים',
   'auth.passwordHint': 'לפחות 8 תווים.',
   'auth.invalidEmail': 'הזינו כתובת אימייל תקינה',
+  'auth.testEmail': 'כתובת ‎.test שמורה לחשבונות בדיקה',
   'auth.optional': 'לא חובה',
   'auth.logIn': 'התחברות',
   'auth.register': 'הרשמה',

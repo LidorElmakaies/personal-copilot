@@ -1,0 +1,20 @@
+# Not a running service: the container node scripts/test-accounts.js starts for each batch of calls to
+# Users (`docker compose run --rm -T test-accounts`), on the stack's own network, so Users keeps no
+# published port. The `tools` profile keeps `docker compose up` from starting it.
+services:
+  test-accounts:
+    extends:
+      file: ../common.yml
+      service: _defaults
+    restart: "no"
+    env_file: !reset []
+    image: node:22-alpine
+    profiles: ["tools"]
+    volumes:
+      - ../../scripts:/s:ro
+    entrypoint: ["node", "/s/test-accounts.js", "--inside"]
+    depends_on:
+      users:
+        condition: service_healthy
+    networks:
+      - personal-copilot

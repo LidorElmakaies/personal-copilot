@@ -22,6 +22,10 @@ services:
   # One-shot, idempotent: creates the Users and Finance services' schemas in personal_copilot if missing. Runs on
   # every `up` — the data dir already exists, so Postgres's own first-boot init scripts never would.
   postgres-init:
+    extends:
+      file: ../common.yml
+      service: _defaults
+    env_file: !reset []
     image: postgres:16-alpine
     depends_on:
       postgres:

@@ -492,6 +492,7 @@ export default {
   'auth.passwordPlaceholder': 'At least 8 characters',
   'auth.passwordHint': 'At least 8 characters.',
   'auth.invalidEmail': 'Enter a valid email address',
+  'auth.testEmail': 'A .test email is only for test accounts',
   'auth.optional': 'Optional',
   'auth.logIn': 'Log In',
   'auth.register': 'Register',

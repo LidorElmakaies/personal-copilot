@@ -7,6 +7,7 @@ import { TypeOrmProfileRepository } from '../src/infrastructure/postgres/typeorm
 import { TypeOrmRefreshTokenRepository } from '../src/infrastructure/postgres/typeorm-refresh-token.repository';
 import { TypeOrmUserRepository } from '../src/infrastructure/postgres/typeorm-user.repository';
 import { EmailTakenError } from '../src/infrastructure/interfaces/user-repository.interface';
+import { AddUsersIsTest1793000000000 } from '../src/infrastructure/postgres/migrations/1793000000000-add-users-is-test';
 import { DropOutboxAndProfileVersion1792800000000 } from '../src/infrastructure/postgres/migrations/1792800000000-drop-outbox-and-profile-version';
 import { EMPTY_PROFILE_DETAILS } from '../src/models/profile';
 
@@ -55,7 +56,13 @@ maybe('Users Service repositories (real Postgres)', () => {
   const profileCount = () => ds.getRepository(ProfileEntity).count();
   const newUser = (email = 'a@example.com') =>
     users.create(
-      { email, passwordHash: 'h', passwordSalt: 's', role: 'user' },
+      {
+        email,
+        passwordHash: 'h',
+        passwordSalt: 's',
+        role: 'user',
+        isTest: false,
+      },
       { ...EMPTY_PROFILE_DETAILS, firstName: 'Lidor' },
     );
 
@@ -224,6 +231,23 @@ maybe('Users Service repositories (real Postgres)', () => {
       expect(await runner.hasColumn(`${schema}.profiles`, 'version')).toBe(
         false,
       );
+    } finally {
+      await runner.release();
+    }
+  });
+
+  it('the is_test migration adds the column once, false for existing accounts', async () => {
+    await newUser();
+    await ds.query(`ALTER TABLE "${schema}".users DROP COLUMN is_test`);
+    const runner = ds.createQueryRunner();
+    try {
+      const migration = new AddUsersIsTest1793000000000();
+      await migration.up(runner);
+      await migration.up(runner);
+      const rows: { is_test: boolean }[] = await ds.query(
+        `SELECT is_test FROM "${schema}".users`,
+      );
+      expect(rows).toEqual([{ is_test: false }]);
     } finally {
       await runner.release();
     }

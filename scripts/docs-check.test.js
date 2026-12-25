@@ -81,7 +81,7 @@ test('env: a var a shared lib reads may be documented once on the shared page in
   ]);
 });
 
-test('devops/.env: what compose and devops scripts read must be in .env.example and documented, and nothing more', () => {
+test('devops/.env: what compose, devops and scripts/ scripts read must be in .env.example and documented, and nothing more', () => {
   const missing = run('devops/.env agrees', { 'devops/.env.example': 'JWT_SECRET=x\nIMAGE_TAG=1\n' });
   assert.deepStrictEqual(missing, ["devops/.env.example:1 APK_URL (read at devops/android/apk.js:1) isn't in it"]);
   const stale = run('devops/.env agrees', { 'devops/.env.example': `${BASE['devops/.env.example']}OLD=1\n` });
@@ -90,6 +90,11 @@ test('devops/.env: what compose and devops scripts read must be in .env.example 
   assert.deepStrictEqual(undocumented, [
     "docs/devops/environment.md:1 IMAGE_TAG (read at devops/common.yml:2) isn't documented",
     "docs/devops/environment.md:1 APK_URL (read at devops/android/apk.js:1) isn't documented",
+  ]);
+  const fromScripts = run('devops/.env agrees', { 'scripts/tool.js': "const s = setting('TOOL_SECRET');\n" });
+  assert.deepStrictEqual(fromScripts, [
+    "devops/.env.example:1 TOOL_SECRET (read at scripts/tool.js:1) isn't in it",
+    "docs/devops/environment.md:1 TOOL_SECRET (read at scripts/tool.js:1) isn't documented",
   ]);
 });
 

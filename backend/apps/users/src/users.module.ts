@@ -17,6 +17,7 @@ import { TypeOrmRefreshTokenRepository } from './infrastructure/postgres/typeorm
 import { TypeOrmUserRepository } from './infrastructure/postgres/typeorm-user.repository';
 import { DropOutboxAndProfileVersion1792800000000 } from './infrastructure/postgres/migrations/1792800000000-drop-outbox-and-profile-version';
 import { DropRemindersAndNotificationsSchemas1792900000000 } from './infrastructure/postgres/migrations/1792900000000-drop-reminders-and-notifications-schemas';
+import { AddUsersIsTest1793000000000 } from './infrastructure/postgres/migrations/1793000000000-add-users-is-test';
 import {
   AUTH_SERVICE,
   PASSWORD_HASHER,
@@ -46,6 +47,7 @@ const ENTITIES = [UserEntity, RefreshTokenEntity, ProfileEntity];
         migrations: [
           DropOutboxAndProfileVersion1792800000000,
           DropRemindersAndNotificationsSchemas1792900000000,
+          AddUsersIsTest1793000000000,
         ],
         migrationsRun: true,
       }),

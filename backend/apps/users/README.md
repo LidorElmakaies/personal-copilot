@@ -18,4 +18,5 @@ Revisit before this service ever holds data that matters to lose.
 an existing database must get (a dropped table or column) is a migration in
 `infrastructure/postgres/migrations/`, listed in `users.module.ts`'s `migrations` and applied on
 boot (`migrationsRun`, recorded in `users.migrations`). TypeORM runs migrations before
-`synchronize`, so each one must also work on a new database (`IF EXISTS`).
+`synchronize`, so each one must also work on a new database (`IF EXISTS`). The newest adds
+`users.is_test` (test accounts: an email ending in `.test`; see `docs/specs/services.md#users`).

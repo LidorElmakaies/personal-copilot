@@ -57,6 +57,20 @@ for (const e of config.endpoints) {
   });
 }
 
+// Test accounts (an email ending in .test) are made only by scripts/test-accounts.js, straight to
+// Users on the Docker network: Gateway refuses one wherever a client sets an email.
+const SETS_EMAIL = { 'POST /auth/register': 'email', 'POST /auth/account': 'newEmail' };
+for (const [route, field] of Object.entries(SETS_EMAIL)) {
+  test(`${route}: refuses a .test ${field}`, () => {
+    const e = config.endpoints.find((x) => id(x) === route);
+    const rule = e.extra_config['validation/json-schema'].properties[field];
+    assert.equal(rule.type, 'string');
+    const refused = new RegExp(rule.not.pattern);
+    for (const email of ['t@personal-copilot.test', 'T@X.TEST', 'a@b.Test ']) assert.ok(refused.test(email), email);
+    for (const email of ['a@example.com', 'test@test.com', 'a@b.tests', 'a@test.co']) assert.ok(!refused.test(email), email);
+  });
+}
+
 test(`${ADMIN}: one /health per service, the same names in "expected"`, () => {
   const e = config.endpoints.find((x) => x.endpoint === ADMIN);
   for (const b of e.backend) assert.equal(b.url_pattern, '/health', b.group);

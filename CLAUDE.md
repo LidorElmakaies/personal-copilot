@@ -109,6 +109,7 @@ frontend/                 Expo/React Native app, built as an Android APK;
 devops/                   docker-compose.yml (app stack: apk, krakend, users,
                           finance, postgres)
                           + krakend/ (Gateway: KrakenD's krakend.json, its compose file)
+                          + test-accounts/ (the tool scripts/test-accounts.js runs, profile "tools")
                           + apk/ (Caddy serving the APK registry at /apk/)
                           + android/ (the APK builder image + apk.js: build/publish)
                           + maestro/ (Maestro + adb image, smoke.js: phone smoke tests)
@@ -126,6 +127,7 @@ scripts/version.js        the only way to bump them (Node, + version.test.js)
 scripts/secrets.js        secrets between PCs (+ secrets.test.js) — see Commands
 scripts/docs-check.js     docs drift check (+ docs-check.test.js) — see Commands
 scripts/krakend.test.js   Gateway's safety rules, checked on every endpoint of devops/krakend/krakend.json
+scripts/test-accounts.js  test accounts (*.test emails), made straight on Users from Docker — see Commands
 scripts/project-map/      the user's project-map page: project-map.js fills template.html — see "Project map"
 ```
 
@@ -174,6 +176,8 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
     (at least 32 bytes) and sets `X-User-Id` from its `sub`, replacing any `X-User-Id` the client sent.
   - **Rate limits:** per client IP, 5 a minute on `/auth/register`, `/login`, `/refresh` and `/account`, and 100 a
     minute on each other route.
+  - **No `.test` emails:** register and email change refuse an email ending in `.test` (`400`): test accounts are
+    made only by `scripts/test-accounts.js`.
   - **`GET /admin/status`:** `role: admin` only. It merges Users' and Finance's `/health` with Gateway's own
     version.
   - **Test:** `scripts/krakend.test.js` checks those rules on every endpoint. See `docs/specs/services.md#gateway`.
@@ -182,7 +186,8 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   `{ sub, role, email }` (no `/me`) and a 30-day rotating refresh token. `POST`/`DELETE
   /auth/account` (change email/password, delete — body-driven, proven by `currentPassword`).
   Profiles (name, phone, location) behind `GET`/`PATCH /users/me` and `PUT /users/me/location`
-  (which the app never calls). Name/phone rules in `apps/users/src/models/profile.ts`. TypeORM
+  (which the app never calls). Name/phone rules in `apps/users/src/models/profile.ts`. An email
+  ending in `.test` is a test account (`users.is_test`, set from the email). TypeORM
   migrations (`src/infrastructure/postgres/migrations/`) run on every boot — see
   `backend/apps/users/README.md`.
 - **finance** (`backend/apps/finance`) — runs with the stack, internal-only, schema `finance`; the
@@ -236,6 +241,16 @@ Secrets between PCs (never git — one encrypted file kept in Google Drive by ha
 node scripts/secrets.js pull | push | status | init  # secrets/secrets.enc + secrets/secrets-key.json (gitignored, kept in Google Drive)
 ```
 
+Test accounts (`tester-<n>@personal-copilot.test`; the stack up; each call to Users runs in the stack's `test-accounts`
+compose service, `devops/test-accounts/`, on its own network; passwords are worked out from `TEST_ACCOUNTS_SECRET` in `devops/.env`, never stored):
+```bash
+node scripts/test-accounts.js create [N]        # tester-1..N (default 1); existing ones are kept
+node scripts/test-accounts.js list              # every test account, from the database
+node scripts/test-accounts.js password <n|email> # its password, for logging in on the phone
+node scripts/test-accounts.js token <n|email>   # an access token: curl -H "Authorization: Bearer …" 127.0.0.1:8000/…
+node scripts/test-accounts.js delete <n|email|all>
+```
+
 App icons (from the repo root, after editing `frontend/assets/icon/icon.svg`; runs in Docker):
 ```bash
 node devops/icons/render.js
@@ -253,7 +268,7 @@ Docs drift check (from the repo root, plain Node — a task isn't done while it 
 ```bash
 node scripts/docs-check.js            # every doc ↔ code check; file:line for each problem, exit 1 if any
 node scripts/docs-check.js --changed  # first lists the docs your uncommitted changes touch (DOCS_MAP)
-node --test "scripts/*.test.js"       # tests of version.js, docs-check.js, secrets.js and krakend.json
+node --test "scripts/*.test.js"       # tests of version.js, docs-check.js, secrets.js, test-accounts.js and krakend.json
 ```
 
 Stack: see "First run" above — `devops/observability` up first, then `docker compose up -d` in

@@ -20,6 +20,7 @@ function toDomain(entity: UserEntity): User {
     passwordHash: entity.passwordHash,
     passwordSalt: entity.passwordSalt,
     role: entity.role,
+    isTest: entity.isTest,
     createdAt: entity.createdAt,
     updatedAt: entity.updatedAt,
   };

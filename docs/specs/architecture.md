@@ -293,14 +293,20 @@ sequenceDiagram
 
 `devops/docker-compose.yml` only lists what to `include:` (one `devops/<unit>/docker-compose.yml`
 per service: `apk`, `krakend` (Gateway), `users`, `finance` and `postgres` today), plus the shared `networks:`.
-`docker compose up -d` starts all of them. Adding a backend service means a new Dockerfile under
+`docker compose up -d` starts all of them. One more include, `test-accounts`, is a tool, not a service:
+its `tools` profile keeps `up` from starting it, and `node scripts/test-accounts.js` runs it
+(`docker compose run --rm -T test-accounts`) to call Users on the stack's own network, so a change to
+the network reaches the script with no edit there. Adding a backend service means a new Dockerfile under
 `backend/apps/<service>/`, a new `devops/<service>/docker-compose.yml`, and one more `include:`
 line — see `.claude/agents/devops.md` for the full shape.
 
 Restart policy, logging, and `env_file` live once in `devops/common.yml`'s `_defaults` service,
 applied per-service via `extends:` (YAML anchors don't resolve across the split files, so that's not
-an option here). `apk` and `krakend` extend it too, with `env_file: !reset []`: the registry needs no
-`backend/.env`, and KrakenD gets only `JWT_SECRET`.
+an option here). Every service of the app stack extends it, so each one's logs rotate the same way
+(json-file, 10 MB × 3). `apk`, `krakend`, `postgres-init` and `test-accounts` reset `env_file`
+(`!reset []`): the registry, Postgres' one-shot schema setup and the test-accounts tool need no
+`backend/.env`, and KrakenD gets only `JWT_SECRET`; the two one-shots also set `restart: "no"`.
+A new service extends `_defaults` too.
 `networks:` stays out of `common.yml` and per-service instead, since the Nest services and KrakenD need
 `[personal-copilot, observability]` (they export telemetry) while `postgres` needs just
 `[personal-copilot]` and `apk` none (Compose's default network).

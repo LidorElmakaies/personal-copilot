@@ -23,6 +23,10 @@ Two independent Compose projects, joined by a shared `observability` Docker netw
   - `users` and `finance`: internal-only, no published port, healthcheck on `/health`.
   - `postgres`: one instance, one database, a schema per table-owning service (`users`, `finance`), created by the
     one-shot `postgres-init`.
+  - `test-accounts` (`devops/test-accounts/`): not a service but a tool, profile `tools` so `up` skips it;
+    `node scripts/test-accounts.js` runs it (`docker compose run --rm -T`) to call Users on the stack's network.
+  - Every one of them extends `devops/common.yml`'s `_defaults` (restart, log rotation 10 MB × 3, `env_file`), a new
+    one too; the network is declared once in `devops/docker-compose.yml` (`extends` can't carry it).
 - `devops/tailscale/serve.js` — not a compose project: puts `apk` (`https://<pc>.ts.net/apk/`) and
   Gateway (`:8443` → `127.0.0.1:8000`) behind Tailscale HTTPS. `tailscale serve` config persists on the host;
   `tailscale serve reset` removes it.

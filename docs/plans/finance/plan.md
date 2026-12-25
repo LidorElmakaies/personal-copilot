@@ -91,8 +91,10 @@ preview screen inside the app, U0.2, dropped 2026-10-29.)
 
 - **Phase U and L:** `src/features/finance/mocks/` — example months, entries, categories,
   statements and their errors, the same data the canvas shows. The fake API (Phase L) starts from it.
-- **Phase B:** a **test account**, and `node scripts/finance-dev.js reset|seed <email>` to wipe or
-  fill its months (rows and S3 photos); it refuses any account not marked as a test account. A
+- **Phase B:** **test accounts** (`node scripts/test-accounts.js`, B0.4: `.test` emails, marked
+  `users.is_test`), and `node scripts/finance-dev.js reset|seed <email>` to wipe or fill a test
+  account's months (rows and S3 photos), added once Finance has tables (B2); it refuses any account
+  not marked as a test account. A
   blurred sample MAX statement and hand-made broken ones as test fixtures.
 
 ## Goal
@@ -1122,8 +1124,22 @@ the real one**. Tests run against both, so the fake can't drift from the server.
   waits for Finance healthy), Finance's `PingController` (`{ ok: true, userId }`), `finance` probed by `/admin/status`;
   the `CONTRACT` row and over-the-wire service, Admin and ping tests. In Docker: no or a bad token → `401`, a fresh
   account's → `200` (the account deleted after). 142 backend tests.
-- [ ] **B0.4 Test tools** — the test account; `scripts/finance-dev.js reset|seed` and its tests.
-  *Moved after Stage BK (the user, 2026-12-24: "I want my gateway done") — BK is worked now, then B0.4 and on.*
+- [x] **B0.4 Test tools** — test accounts. *Redefined by the user (2026-12-25): general test
+  accounts, as many as a load test needs, marked by a flag in the database, passwords worked out
+  from a secret, `.test` emails that only a script on the Docker network can make.*
+  *Done (2026-12-25):*
+  - Users: `users.is_test` (migration `1793000000000-add-users-is-test`), set from the email
+    (`.test` ending) on register and email change.
+  - Gateway refuses a `.test` email on register and email change (`400`, KrakenD's JSON Schema
+    validator); `scripts/krakend.test.js` checks it. The app's register and change-email forms
+    refuse one too ("A .test email is only for test accounts", in English and Hebrew).
+  - `node scripts/test-accounts.js create [N] | list | password | token | delete <n|email|all>`:
+    calls Users straight from the stack's `test-accounts` compose service (`devops/test-accounts/`,
+    profile `tools`, run with `docker compose run --rm -T`, so it follows the stack's network; Users
+    stays unpublished); password = HMAC-SHA256(`TEST_ACCOUNTS_SECRET`, email), the secret in
+    `devops/.env`. Tested: `scripts/test-accounts.test.js`; live: 3 made, a token passed
+    `/finance/ping`, a password logged in through Gateway, all deleted.
+  - `scripts/finance-dev.js reset|seed` waits for B2: Finance has no tables to wipe or fill yet.
 
 **Try it** (on the PC, with Claude): after a PC restart everything is healthy; `/finance/ping`
 → `401` without a token, `200` with the test account's; nothing listens on a host port except

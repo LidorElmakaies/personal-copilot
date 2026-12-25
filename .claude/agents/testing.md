@@ -43,10 +43,14 @@ picks up every `*.spec.ts` under `apps/` and `libs/` and maps the `@app/*` alias
    - every route outside `/auth/` checks the token and sets `X-User-Id` from it;
    - open routes never pass `X-User-Id` on, and no route passes `Authorization`;
    - the service's status and body pass through unchanged (`no-op`);
-   - each route has its rate tier.
+   - each route has its rate tier;
+   - register and email change refuse a `.test` email (test accounts come only from `scripts/test-accounts.js`).
 
    When `krakend.json` changes, also try the route through `127.0.0.1:8000`: the test reads the config, it doesn't
    run KrakenD.
+   For trying the backend by hand or a load test, use test accounts, never a throwaway real-looking one:
+   `node scripts/test-accounts.js create N`, `token <n>` for a Bearer token, `delete all` when done
+   (CLAUDE.md's Commands).
 4. **Shabbat times follow Israel's calendar and clock, not the device's** (`frontend/src/lib/jewish-calendar/`).
    Pin real `@hebcal/core` output for known weeks (regular week, holiday Shabbat, Rosh Hashana's
    second day after Shabbat, a point abroad still on Israel's calendar, no-sunset location), keep

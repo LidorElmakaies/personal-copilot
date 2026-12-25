@@ -290,14 +290,14 @@ function checkEnv(ctx) {
   return out.filter((p) => !seen.has(p.file + p.message) && seen.add(p.file + p.message));
 }
 
-/** Vars `devops/.env` feeds: `${VAR}` in the app stack's compose files, and `setting('VAR')` in devops/ scripts. */
+/** Vars `devops/.env` feeds: `${VAR}` in the app stack's compose files, and each setting("…") call (single quotes) in devops/ and scripts/ scripts. */
 function devopsEnvReads(ctx) {
   const stack = ctx.read('devops/docker-compose.yml') ?? '';
   const compose = [...stack.matchAll(/^\s*-\s*path:\s*(\S+)/gm)].map((m) => `devops/${m[1]}`);
   for (const f of [...compose]) {
     for (const [, ext] of (ctx.read(f) ?? '').matchAll(/^\s*file:\s*(\S+)/gm)) compose.push(path.posix.join(path.posix.dirname(f), ext));
   }
-  const scripts = ctx.files.filter((f) => /^devops\/[^/]+\/[^/]+\.js$/.test(f) && !f.endsWith('.test.js'));
+  const scripts = ctx.files.filter((f) => /^(?:devops\/[^/]+|scripts)\/[^/]+\.js$/.test(f) && !f.endsWith('.test.js'));
   const reads = new Map();
   for (const f of [...new Set(compose), 'devops/docker-compose.yml', ...scripts]) {
     const text = ctx.read(f) ?? '';

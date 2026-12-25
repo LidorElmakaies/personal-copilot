@@ -44,6 +44,7 @@ export class AdminSeedService implements OnApplicationBootstrap {
         passwordHash: hash,
         passwordSalt: salt,
         role: 'admin',
+        isTest: false,
       },
       EMPTY_PROFILE_DETAILS,
     );

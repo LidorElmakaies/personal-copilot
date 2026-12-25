@@ -48,6 +48,17 @@
         "Content-Type"
       ],
       "extra_config": {
+        "validation/json-schema": {
+          "type": "object",
+          "properties": {
+            "email": {
+              "type": "string",
+              "not": {
+                "pattern": "[.][tT][eE][sS][tT]\\s*$"
+              }
+            }
+          }
+        },
         "qos/ratelimit/router": {
           "client_max_rate": 5,
           "client_capacity": 5,
@@ -152,6 +163,17 @@
         "Content-Type"
       ],
       "extra_config": {
+        "validation/json-schema": {
+          "type": "object",
+          "properties": {
+            "newEmail": {
+              "type": "string",
+              "not": {
+                "pattern": "[.][tT][eE][sS][tT]\\s*$"
+              }
+            }
+          }
+        },
         "qos/ratelimit/router": {
           "client_max_rate": 5,
           "client_capacity": 5,
