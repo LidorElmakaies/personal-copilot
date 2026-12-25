@@ -1,6 +1,6 @@
 ---
 name: testing
-description: QA/test engineer for personal-copilot's Expo Android app and NestJS backend. Use for writing or reviewing unit/integration tests — the app's calendar maths and reminder scheduling, auth token issuance/verification and Gateway's proxy behavior, plus whatever a new feature adds. Tests must run with a single simple command.
+description: QA/test engineer for personal-copilot's Expo Android app and NestJS backend. Use for writing or reviewing unit/integration tests — the app's calendar maths and reminder scheduling, auth token issuance and Gateway's (KrakenD's) config rules, plus whatever a new feature adds. Tests must run with a single simple command.
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, WebFetch, WebSearch
 ---
 
@@ -16,36 +16,37 @@ features land, extend this file's priority list rather than starting from scratc
 | Layer | What you test | How |
 |---|---|---|
 | **Application** | Use-case logic (`*.service.ts` in `application/`) | Unit tests, interfaces mocked (manual fakes/`jest.fn()`) — no real Postgres/HTTP |
-| **Infrastructure** | The TypeORM repositories, `SaltPepperSha256Hasher`, `JsonWebTokenService`, `ServiceHttpClient` | Integration tests against the real dependency where practical, opt-in: the Users repositories against the stack's Postgres, run in a container on its network (command atop `typeorm-repositories.it.spec.ts`) |
+| **Infrastructure** | The TypeORM repositories, `SaltPepperSha256Hasher`, `JsonWebTokenService` | Integration tests against the real dependency where practical, opt-in: the Users repositories against the stack's Postgres, run in a container on its network (command atop `typeorm-repositories.it.spec.ts`) |
 | **API** | Controllers | HTTP tests — boot the Nest module with `app.listen(0)` and call it with Node's `fetch` (no `supertest` installed); fake the next service down via `overrideProvider` |
 
 ## Where tests live
 
 Unit tests colocated `*.spec.ts` next to the file under test. HTTP-level tests in each app's
-`test/*.spec.ts` (e.g. `apps/gateway/test/admin.api.spec.ts`; Gateway's
-`test/proxy-app.ts` boots the proxy module with every internal service faked, or pointed at real stand-ins). `backend/jest.config.js`
+`test/*.spec.ts` (e.g. `apps/users/test/users.api.spec.ts`). Gateway is KrakenD, a config file:
+`scripts/krakend.test.js` checks its rules on the host. `backend/jest.config.js`
 picks up every `*.spec.ts` under `apps/` and `libs/` and maps the `@app/*` aliases. Test helpers stay in the app that uses them (e.g. Users'
 `test/in-memory-store.ts`); a shared testing lib under `backend/libs/` is worth creating only once a second app needs the same one.
 
 ## What actually matters here, in priority order
 
-1. **JWT sign/verify round-trips identically across `users` and `gateway`.** Both import
-   `JsonWebTokenService` from the same `@app/auth-kernel`, but a `JWT_SECRET` mismatch between the
-   two services' actual runtime config is a real deployment failure mode (every token the Users Service
-   issues gets rejected by Gateway) that a unit test against one service in isolation can't catch —
-   worth at least one test that signs with one `ConfigService`-backed instance and verifies with
-   another using the same secret. Every role in `USER_ROLES` must verify and any other must not;
-   `AdminGuard` answers `401` without a valid token and `403` for a non-admin
-   (`libs/auth-kernel/src/guards/guards.spec.ts`).
+1. **Users' tokens are what Gateway (KrakenD) accepts.** `JsonWebTokenService` must sign HS256 with
+   `JWT_SECRET`, with `sub`, `role` and `email` and a 15-minute `exp`
+   (`libs/auth-kernel/src/jsonwebtoken.service.spec.ts`).
+   - A `JWT_SECRET` mismatch between `backend/.env` and `devops/.env`, or a secret under 32 bytes, is a real
+     deployment failure mode: every token gets a `401`, or KrakenD won't start.
+   - No unit test catches that, so after changing either secret, log in through `127.0.0.1:8000` once.
 2. **`AuthService.refresh` actually rotates.** A used refresh token must be revoked regardless of
    whether the rotation that follows succeeds — assert the *old* token is unusable in an
    immediately-following `refresh` call, not just that a new token pair comes back.
-3. **Gateway's proxies forward faithfully.** A pass-through route relays the internal service's
-   status and body unchanged, including a 4xx error shape, and forwards only what it should. A guarded route forwards the token's user id as
-   `X-User-Id` and never a client-sent one; unlisted routes are `404`. Covered by
-   `src/proxy/infrastructure/service-http.client.spec.ts` and `test/proxy.api.spec.ts`, whose
-   `CONTRACT` pins every route's service, guard and rate limit apart from `PROXY_ROUTES` — a new
-   route gets a row in both.
+3. **Gateway forwards faithfully and safely.** `scripts/krakend.test.js` checks every endpoint of
+   `devops/krakend/krakend.json`, with no edit needed for a new route:
+   - every route outside `/auth/` checks the token and sets `X-User-Id` from it;
+   - open routes never pass `X-User-Id` on, and no route passes `Authorization`;
+   - the service's status and body pass through unchanged (`no-op`);
+   - each route has its rate tier.
+
+   When `krakend.json` changes, also try the route through `127.0.0.1:8000`: the test reads the config, it doesn't
+   run KrakenD.
 4. **Shabbat times follow Israel's calendar and clock, not the device's** (`frontend/src/lib/jewish-calendar/`).
    Pin real `@hebcal/core` output for known weeks (regular week, holiday Shabbat, Rosh Hashana's
    second day after Shabbat, a point abroad still on Israel's calendar, no-sunset location), keep

@@ -21,6 +21,7 @@ const DOCS_MAP = [
   { match: /^backend\/(package(-lock)?\.json|nest-cli\.json|tsconfig\.json|jest\.config\.js)$/, docs: () => ['.claude/agents/backend.md', 'CLAUDE.md — Repo layout, Architecture, Commands', 'backend/README.md'] },
   { match: /^backend\/\.env\.example$/, docs: () => ['docs/<app>/environment.md — each app reading a changed variable', 'CLAUDE.md — First run'] },
   { match: /^devops\/apk\//, docs: () => ['docs/specs/services.md — ## apk', 'frontend/README.md — APK registry'] },
+  { match: /^(?:devops\/krakend\/|scripts\/krakend\.test\.js$)/, docs: () => ['docs/specs/services.md — ## gateway', 'docs/gateway/environment.md', 'devops/krakend/README.md', 'CLAUDE.md — What\'s implemented: gateway'] },
   { match: /^devops\/(?:([^/]+)\/)?/, docs: ([, dir]) => ['docs/specs/architecture.md — System topology, Compose & build layout', 'docs/devops/environment.md', ...(dir ? [`docs/${dir}/environment.md?`] : []), '.claude/agents/devops.md'] },
   { match: /^frontend\/((src|app)\/|index\.js$)/, docs: () => ['docs/specs/services.md — ## frontend', 'frontend/README.md', '.claude/agents/frontend.md', "CLAUDE.md — What's implemented: frontend"] },
   { match: /^frontend\/src\/lib\/jewish-calendar\//, docs: () => ['docs/specs/services.md — ## Calendar maths', 'frontend/src/lib/jewish-calendar/README.md'] },
@@ -50,9 +51,9 @@ const PATH_ALLOWLIST = [
   '../version', // build-info's lookup, relative to the working directory
 ];
 
-// `## <name>` sections in services.md / topology nodes that aren't backend/apps.
-const NON_APP_SECTIONS = ['frontend', 'apk'];
-const NON_APP_NODES = ['frontend', 'apk', 'tailscale'];
+// `## <name>` sections in services.md / topology nodes that aren't backend/apps. gateway is KrakenD (devops/krakend).
+const NON_APP_SECTIONS = ['frontend', 'apk', 'gateway'];
+const NON_APP_NODES = ['frontend', 'apk', 'tailscale', 'gateway'];
 
 const PLAN_REF = [/\b(?:plan\s+)?tasks?\s+\d+\.\d+[a-z]?\b/i, /\bplan\s+tasks?\b/i];
 

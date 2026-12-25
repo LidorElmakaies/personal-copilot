@@ -1,4 +1,4 @@
-// Extend this list to add a role — the JWT payload, token verification and the `users.role` column
+// Extend this list to add a role — the JWT payload and the `users.role` column
 // (plain `text`, no enum constraint) all follow from it, so no schema change is needed to grow the set.
 export const USER_ROLES = ['user', 'admin'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
@@ -10,8 +10,7 @@ export interface JwtPayload {
   email: string;
 }
 
-/** Implemented by JsonWebTokenService, consumed wherever a service needs to sign/verify access tokens. */
+/** Implemented by JsonWebTokenService; Users signs access tokens, Gateway (KrakenD) checks them. */
 export interface IJwtService {
   sign(payload: JwtPayload, expiresIn: string): string;
-  verify(token: string): JwtPayload | null;
 }

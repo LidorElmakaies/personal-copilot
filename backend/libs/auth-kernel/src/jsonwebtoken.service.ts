@@ -1,11 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import jwt from 'jsonwebtoken';
-import {
-  USER_ROLES,
-  type IJwtService,
-  type JwtPayload,
-  type UserRole,
+import type {
+  IJwtService,
+  JwtPayload,
 } from './interfaces/jwt-service.interface';
 
 // The only class allowed to import `jsonwebtoken` — see backend.md's non-negotiables.
@@ -17,28 +15,6 @@ export class JsonWebTokenService implements IJwtService {
     return jwt.sign(payload, this.getSecret(), {
       expiresIn,
     } as jwt.SignOptions);
-  }
-
-  verify(token: string): JwtPayload | null {
-    try {
-      const decoded = jwt.verify(token, this.getSecret());
-      if (
-        typeof decoded === 'string' ||
-        !decoded.sub ||
-        !USER_ROLES.includes(decoded.role as UserRole) ||
-        typeof decoded.email !== 'string'
-      ) {
-        return null;
-      }
-      return {
-        sub: String(decoded.sub),
-        role: decoded.role as UserRole,
-        email: decoded.email,
-      };
-    } catch {
-      // Expired, malformed, or bad signature — all treated the same: unauthenticated.
-      return null;
-    }
   }
 
   private getSecret(): string {

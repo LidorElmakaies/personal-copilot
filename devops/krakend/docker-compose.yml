@@ -1,4 +1,5 @@
 services:
+  # KrakenD CE is the Gateway (krakend.json) — see this folder's README.
   krakend:
     extends:
       file: ../common.yml
@@ -8,16 +9,32 @@ services:
     env_file: !reset []
     environment:
       - JWT_SECRET=${JWT_SECRET}
+      # Flexible config: krakend.json is a template, so /admin/status reports Gateway's version from versions.json.
+      - FC_ENABLE=1
+      - FC_SETTINGS=/etc/krakend/settings
+      # KrakenD reports anonymous usage stats to its makers by default: off.
+      - USAGE_DISABLE=1
     entrypoint: ["/bin/sh", "/etc/krakend/entrypoint.sh"]
     command: ["krakend", "run", "-c", "/etc/krakend/krakend.json"]
     volumes:
       - ./krakend.json:/etc/krakend/krakend.json:ro
       - ./entrypoint.sh:/etc/krakend/entrypoint.sh:ro
-    # Stage BK.1: next to the NestJS Gateway (8000) on a test port, 127.0.0.1 only; BK.5 moves it to 8000.
+      - ../../version/versions.json:/etc/krakend/settings/versions.json:ro
+    # The only service published to the host (see .claude/memory/feedback_gateway_only_service_access.md) — on
+    # 127.0.0.1 only: phones reach it through tailscale serve, a local proxy. That's what makes trusting
+    # X-Forwarded-For from loopback and private networks safe (krakend.json's trusted_proxies).
     ports:
-      - "127.0.0.1:8010:8080"
+      - "127.0.0.1:8000:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/__health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     depends_on:
+      users:
+        condition: service_healthy
       finance:
         condition: service_healthy
     networks:
       - personal-copilot
+      - observability

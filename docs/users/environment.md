@@ -7,9 +7,10 @@ with defaults.
 Shared by every backend app (OpenTelemetry): [docs/backend/environment.md](../backend/environment.md).
 
 - **`PORT`** — deliberately not set in the shared `backend/.env`. Users defaults to `8001` in its
-  own `main.ts` when unset — see [docs/gateway/environment.md](../gateway/environment.md) for why
+  own `main.ts` when unset — see [docs/backend/environment.md](../backend/environment.md) for why
   this file never sets `PORT` directly.
-- **`JWT_SECRET`** — must match Gateway's copy exactly (Users signs, Gateway verifies).
+- **`JWT_SECRET`** — must match Gateway's copy exactly (Users signs, Gateway checks), and be at least 32 bytes
+  (KrakenD refuses a shorter HS256 key; `devops/krakend/entrypoint.sh` won't start with one).
 - **`PASSWORD_PEPPER`** — mixed into every password hash (`infrastructure/hashing/salt-pepper-
   sha256.hasher.ts`: `sha256(pepper + salt + plaintext)`). Must stay identical across restarts, or
   every existing password hash stops verifying.

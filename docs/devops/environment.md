@@ -6,15 +6,15 @@ behind this.
 
 - **`backend/.env`** (gitignored) — the same file every backend app also reads for local
   (non-Docker) dev. Supplied to every backend container as `common.yml`'s base `env_file:` (`apk`
-  resets it to none), so the stack needs it, copied from `backend/.env.example`. See
-  each app's page — [gateway](../gateway/environment.md), [users](../users/environment.md) — and
+  and `krakend` reset it to none), so the stack needs it, copied from `backend/.env.example`. See
+  each app's page ([users](../users/environment.md), [finance](../finance/environment.md)) and
   [docs/backend/environment.md](../backend/environment.md) for what's in it.
 - **`devops/docker.env`** (checked into git — no secrets) — container-network overrides layered on
   top of `backend/.env` via each backend service's own `env_file:` list: `DATABASE_URL` (one
   database, a schema each) and `OTEL_EXPORTER_OTLP_ENDPOINT`, pointed at Docker service names
   instead of `localhost`.
 - **`devops/.env`** (gitignored, copy of `devops/.env.example`) — read directly by `docker compose`
-  when invoked from `devops/`: `JWT_SECRET`, passed explicitly into Gateway's `environment:` — it
+  when invoked from `devops/`: `JWT_SECRET`, passed explicitly into Gateway's (`krakend`'s) `environment:` — it
   must match `backend/.env`'s copy, which the Users Service signs with. `node devops/android/apk.js
   build` also reads it (an env var of the same name wins): `APK_REGISTRY_URL` — where the APK
   checks for updates, default `https://<GATEWAY_PUBLIC_URL's host>/apk/`; the build refuses when

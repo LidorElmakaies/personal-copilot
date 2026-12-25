@@ -20,7 +20,6 @@ const up = (service, startedAt) => ({
   status: 'up',
   version: '0.3.0',
   startedAt,
-  latencyMs: 4,
 });
 const down = (service) => ({ service, status: 'down' });
 

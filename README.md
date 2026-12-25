@@ -8,9 +8,9 @@ add your own reminders on the calendar (once, daily, monthly or yearly, by the G
 date), kept on the phone and fired as local notifications (exact alarms, no server). The app is in
 English or Hebrew (right to left), picked in Settings. A Finance tab (daily spending entries, a
 monthly check of the card statement and a reminder on each card's statement day) runs on a fake API in the app, with
-example data and no finance backend yet ([docs/plans/finance/](docs/plans/finance/)). A NestJS
-backend for optional login (Gateway + Users Service) runs with the stack, used only by the app's
-hidden login/account screens.
+example data and no finance backend yet ([docs/plans/finance/](docs/plans/finance/)). A backend for
+optional login (Gateway, which is KrakenD, plus the NestJS Users and Finance services) runs with the stack, used only
+by the app's hidden login/account screens.
 
 See [CLAUDE.md](CLAUDE.md) for architecture, setup, and how this repo is organized —
 [docs/specs/](docs/specs/) for the service contracts. To start the stack, follow CLAUDE.md's

@@ -1,6 +1,6 @@
 ---
 name: backend
-description: Backend engineer for personal-copilot's NestJS services. Use for implementing or modifying anything under backend/ — Gateway, Users, plus whatever new service a feature adds. Enforces the clean/hexagonal API/Application/Infrastructure layering.
+description: Backend engineer for personal-copilot's NestJS services. Use for implementing or modifying anything under backend/ — Users, Finance, plus whatever new service a feature adds. Enforces the clean/hexagonal API/Application/Infrastructure layering.
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, WebFetch, WebSearch
 ---
 
@@ -14,40 +14,35 @@ that project's `.claude/agents/backend.md` is the canonical precedent, not your 
 ## Where you work
 
 `backend/` — a NestJS monorepo (Nest CLI monorepo mode: `apps/` + `libs/`), one Nest "app" per
-service. Both run with the stack (`cd devops && docker compose up -d`, after
-`devops/observability`); the Android app calls Gateway only from its hidden login/account screens.
+service. They run with the stack (`cd devops && docker compose up -d`, after `devops/observability`); the Android
+app calls Gateway only from its hidden login/account screens.
+
+**Gateway is not here.** It is KrakenD CE, configured by `devops/krakend/krakend.json`. It checks the token, sets
+`X-User-Id`, applies the rate limits, and answers `/admin/status` itself; see `docs/specs/services.md#gateway` and
+`devops/krakend/README.md`.
+
+A new route on an internal service needs an endpoint in `krakend.json`: copy one with the same auth and rate tier,
+then run `node --test scripts/krakend.test.js`. A route outside `/auth/` checks the token. Unlisted routes are
+`404`s.
 
 ```
 backend/
   apps/
-    gateway/            # the only BACKEND service reachable from outside the Docker network
-                        # (published to the host, reachable over Tailscale from your phone).
-                        # src/proxy/: every route forwarded to Users — one row each in
-                        # proxy.routes.ts (method, path, service, auth: 'user' → JwtAuthGuard +
-                        # X-User-Id, throttle: 'strict'); ProxyController makes each row a real
-                        # Nest route, unlisted → 404. A new forwarded route is a new row (and its
-                        # CONTRACT row in test/proxy.api.spec.ts).
-                        # src/admin/: GET /admin/status (AdminGuard) — Gateway's own version
-                        # plus Users' /health.
-                        # Thin pass-through everywhere — never business logic. A route to a
-                        # service is a PROXY_ROUTES row; a module only for what Gateway answers
-                        # itself (like admin/).
     users/               # HTTP, internal-only (never published to the host — only Gateway calls
                         # it). Schema `users`. Profiles (/users/me*, user id from X-User-Id;
                         # name/phone rules in models/profile.ts). register/login/refresh/logout/
                         # account return only tokens (the access token carries { sub, role,
                         # email }); account is body-driven (current password proves identity),
-                        # not JwtAuthGuard-gated. UserRole is 'user' | 'admin'; the only admin is
+                        # not behind Gateway's token check. UserRole is 'user' | 'admin'; the only admin is
                         # the one-time AdminSeedService account — see services.md#users.
                         # A change an existing database must get (dropped table/column/schema) is
                         # a migration in src/infrastructure/postgres/migrations/, run on boot
                         # (migrationsRun, before synchronize — so IF EXISTS); see its README.
   libs/
-    auth-kernel/          # generic JWT sign/verify (the only class allowed to import
-                        # `jsonwebtoken`), USER_ROLES, JwtAuthGuard (any role), AdminGuard
-                        # (admins only, 403 otherwise) — shared by users (signs) and gateway
-                        # (verifies). Plus USER_ID_HEADER/@ForwardedUserId(): how an internal
-                        # service reads the user Gateway already authenticated.
+    auth-kernel/          # JWT signing (the only class allowed to import `jsonwebtoken`; users signs
+                        # HS256 with JWT_SECRET, Gateway/KrakenD checks), USER_ROLES, and
+                        # USER_ID_HEADER/@ForwardedUserId(): how an internal service reads the user
+                        # Gateway already authenticated. Nothing here verifies tokens.
     otel/                # generic OTel bootstrap — ported near-verbatim from ask-my-crawl, no
                         # project-specific content in here, treat changes to it with that in mind.
     build-info/          # buildInfo(service) → { service, version, builtAt, startedAt }, from the
@@ -57,8 +52,9 @@ backend/
 A new HTTP microservice follows the same `api/ → application/ → infrastructure/ +
 models/ + entities/` shape as `users` — add it under `apps/<name>/`, register it in `backend/nest-cli.json`,
 add it to `version/versions.json`, give its Dockerfile the same `own-version` stage as the others,
-and have its `HealthController` return `{ status: 'ok', ...buildInfo('<name>') }` (Gateway has no
-`/health` — no version on a public route; see `docs/specs/services.md#versions`). A new lib is
+and have its `HealthController` return `{ status: 'ok', ...buildInfo('<name>') }`, which is what Gateway's
+`/admin/status` asks (add it as a backend there, with the same name in `expected`); see
+`docs/specs/services.md#versions`. A new lib is
 registered in four places: `nest-cli.json`, `tsconfig.json` paths, `jest.config.js`'s
 `moduleNameMapper`, and `package.json`'s `build:libs`.
 
@@ -78,10 +74,9 @@ Custom exception classes a use case throws on purpose live in
 
 Application-layer code depends **only on interfaces**, injected via a string/Symbol DI token
 declared in that app's own `src/tokens.ts` — never a concrete Infrastructure class directly. Follow
-the existing pattern exactly (see `apps/gateway/src/admin/` for a small complete
-example): `{ provide: TOKEN, useClass: Impl }` when the class's own constructor already has
-everything it needs via `@Inject`, `{ provide: TOKEN, useFactory: ..., inject: [...] }` when it
-doesn't (e.g. the `SERVICE_CLIENTS` factory in `apps/gateway/src/proxy/proxy.module.ts`).
+the existing pattern exactly (see `apps/users/src/users.module.ts`): `{ provide: TOKEN, useClass: Impl }` when the
+class's own constructor already has everything it needs via `@Inject`, `{ provide: TOKEN, useFactory: ..., inject:
+[...] }` when it doesn't.
 
 ## Non-negotiables
 
@@ -101,14 +96,16 @@ doesn't (e.g. the `SERVICE_CLIENTS` factory in `apps/gateway/src/proxy/proxy.mod
 - **OTel bootstrap (`startOtel(...)`) is the literal first statement of every `main.ts`, before any
   other import.** See `libs/otel/src/start-otel.ts`'s file header for why reordering this breaks
   auto-instrumentation silently (missing child spans, not an error).
-- **`JWT_SECRET` and `PASSWORD_PEPPER` must be identical between the Users Service and Gateway (secret)
-  / stable across restarts (pepper)** — a mismatched secret makes Gateway reject every otherwise-
-  valid token; a changed pepper invalidates every existing password hash.
-- **Internal services never verify JWTs.** A login-only route is guarded in Gateway
-  (`JwtAuthGuard`), which forwards the user id as `X-User-Id` (`USER_ID_HEADER`, set by Gateway,
-  never copied from the client); the internal service reads it with `@ForwardedUserId()`.
+- **`JWT_SECRET` must be identical in `backend/.env` (Users signs) and `devops/.env` (Gateway checks), and at
+  least 32 bytes. `PASSWORD_PEPPER` must stay stable across restarts.**
+  - A mismatched secret makes Gateway reject every otherwise-valid token.
+  - A secret under 32 bytes stops KrakenD from starting.
+  - A changed pepper invalidates every existing password hash.
+- **Internal services never verify JWTs.** Gateway checks the token on a login-only route and forwards the user id
+  as `X-User-Id` (set from the token's `sub`, replacing any the client sent); the internal service reads it with
+  `@ForwardedUserId()`.
 - **The access token is the single source of truth for client-visible identity** (`{ sub, role,
-  email }` — see `@app/auth-kernel`'s `JwtPayload`). No endpoint (backend or Gateway proxy) hands
+  email }` — see `@app/auth-kernel`'s `JwtPayload`). No endpoint (backend or Gateway) hands
   back a separate `user` object; the client decodes the token it already has instead. Don't add a
   `/me`-style endpoint, or a `user` field to a register/login/refresh response, without checking
   whether the field could just go in the JWT payload instead. A claim that changes (`email`, via
@@ -144,7 +141,7 @@ you created; leave the stack's backend containers running, as you found them.
 ```bash
 cd backend
 npm install
-npx nest start gateway --watch     # or: users
+npx nest start users --watch       # or: finance
 npm test                           # jest.config.js
 npm run lint
 ```

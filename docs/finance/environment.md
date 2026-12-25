@@ -7,7 +7,7 @@ with defaults.
 Shared by every backend app (OpenTelemetry): [docs/backend/environment.md](../backend/environment.md).
 
 - **`PORT`** — deliberately not set in the shared `backend/.env`. Finance defaults to `8002` in its
-  own `main.ts` when unset — see [docs/gateway/environment.md](../gateway/environment.md) for why
+  own `main.ts` when unset — see [docs/backend/environment.md](../backend/environment.md) for why
   this file never sets `PORT` directly.
 - **`DATABASE_URL`** — Postgres connection string (database `personal_copilot`, schema `finance`,
   created by `postgres-init`). Its tables change only through its migrations, in every `NODE_ENV`

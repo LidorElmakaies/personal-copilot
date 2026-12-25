@@ -9,8 +9,7 @@ import { formatTime } from '../../../shared/utils/time';
 const NAMES = {
   gateway: 'Gateway',
   users: 'Users',
-  reminders: 'Reminders',
-  notifications: 'Notifications',
+  finance: 'Finance',
 };
 const nameOf = (service) => NAMES[service] ?? service;
 
@@ -145,11 +144,6 @@ export default function SystemStatus({ services, checkedAt }) {
                 >
                   {up ? (s.version ?? '—') : translate('admin.down')}
                 </Text>
-                {up && s.latencyMs !== null ? (
-                  <Text style={[styles.small, { color: colors.textFaint }]}>
-                    {s.latencyMs} ms
-                  </Text>
-                ) : null}
               </View>
             </View>
           );

@@ -17,6 +17,26 @@
         "192.168.0.0/16",
         "fc00::/7"
       ]
+    },
+    "telemetry/logging": {
+      "level": "INFO",
+      "prefix": "[GATEWAY]",
+      "stdout": true
+    },
+    "telemetry/opentelemetry": {
+      "service_name": "gateway",
+      "metric_reporting_period": 60,
+      "trace_sample_rate": 1,
+      "exporters": {
+        "otlp": [
+          {
+            "name": "collector",
+            "host": "otel-collector",
+            "port": 4317,
+            "use_http": false
+          }
+        ]
+      }
     }
   },
   "endpoints": [
@@ -331,6 +351,65 @@
           "url_pattern": "/finance/ping",
           "method": "GET",
           "encoding": "no-op"
+        }
+      ]
+    },
+    {
+      "endpoint": "/admin/status",
+      "method": "GET",
+      "output_encoding": "json",
+      "timeout": "3s",
+      "extra_config": {
+        "auth/validator": {
+          "alg": "HS256",
+          "jwk_local_path": "/tmp/jwk.json",
+          "disable_jwk_security": true,
+          "roles_key": "role",
+          "roles": [
+            "admin"
+          ]
+        },
+        "qos/ratelimit/router": {
+          "client_max_rate": 100,
+          "client_capacity": 100,
+          "every": "1m",
+          "strategy": "ip"
+        },
+        "proxy": {
+          "static": {
+            "strategy": "always",
+            "data": {
+              "gateway": {
+                "status": "ok",
+                "service": "gateway",
+                "version": "{{ .versions.gateway }}"
+              },
+              "expected": [
+                "users",
+                "finance"
+              ]
+            }
+          }
+        }
+      },
+      "backend": [
+        {
+          "host": [
+            "http://users:8001"
+          ],
+          "url_pattern": "/health",
+          "method": "GET",
+          "encoding": "json",
+          "group": "users"
+        },
+        {
+          "host": [
+            "http://finance:8002"
+          ],
+          "url_pattern": "/health",
+          "method": "GET",
+          "encoding": "json",
+          "group": "finance"
         }
       ]
     }

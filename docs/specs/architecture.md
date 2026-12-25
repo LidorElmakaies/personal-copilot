@@ -14,7 +14,7 @@ flowchart LR
         Apk["apk\n127.0.0.1:8081 (Caddy, /apk/)"]
         ApkRegistry[("devops/data/apk\nAPK registry: latest.json, APKs")]
         subgraph Backend["backend"]
-            Gateway["gateway\n127.0.0.1:8000"]
+            Gateway["gateway (KrakenD)\n127.0.0.1:8000"]
             subgraph Docker["Docker network: personal-copilot"]
                 Users["users"]
                 Finance["finance"]
@@ -42,23 +42,23 @@ notifications. What the PC serves it is `apk`, a Caddy container published on
 (`devops/tailscale/serve.js`) puts it behind HTTPS with the machine's `*.ts.net` certificate,
 `https://<pc>.ts.net/apk/` — Android blocks plain HTTP.
 
-`gateway`, `users`, `postgres` (and the one-shot `postgres-init`) start with `apk` in the same
-`docker compose up -d --build`. Dashed is the path only the app's hidden login/account screens use:
+Gateway (compose service `krakend`), `users`, `finance`, `postgres` and the one-shot `postgres-init` start with
+`apk` in the same `docker compose up -d --build`. Gateway is KrakenD CE, configured by `devops/krakend/krakend.json`,
+with no code of ours. Dashed is the path only the app's hidden login/account screens use:
 `tailscale serve` forwards `:8443` to Gateway, the address the APK bakes in when
 `GATEWAY_PUBLIC_URL` is set. Gateway's `:8000` is
 bound to `127.0.0.1`, so nothing reaches it without going through `tailscale serve`. `users` is
 internal-only: accounts, tokens and profiles, behind Gateway's `/auth/*` and `/users/me*`. `finance` is
 internal-only too, schema `finance`, behind Gateway's `/finance/*` — so far only `GET /finance/ping` (Finance plan Phase B).
 
-Gateway rate-limits globally (`@nestjs/throttler`, `THROTTLE_TTL_MS`/`THROTTLE_LIMIT`) plus a
-tighter per-route limit on `/auth/register`, `/auth/login`, `/auth/refresh` and `/auth/account`
-(both methods; `AUTH_THROTTLE_TTL_MS`/`AUTH_THROTTLE_LIMIT`) — see `docs/specs/services.md#gateway`.
-The limiter keys on client IP. Gateway's port is published on `127.0.0.1` only, so the only way in
-is a local proxy — `tailscale serve` — which reaches the container through Docker's bridge, never as
-the real client, and sets `X-Forwarded-For`. `src/trust-proxy.ts`'s `TRUST_PROXY` (loopback +
-private networks) trusts exactly those hops (Express's `trust proxy`), so the limiter sees the
-client's own IP. Nothing can reach the port from outside the machine to send a forged header —
-that's what makes the trust safe, so the port must stay bound to `127.0.0.1`.
+Gateway rate-limits per client IP: 5 a minute on `/auth/register`, `/auth/login`, `/auth/refresh` and
+`/auth/account` (both methods), and 100 a minute on each other route; see `docs/specs/services.md#gateway`.
+
+Gateway's port is published on `127.0.0.1` only, so the only way in is a local proxy, `tailscale serve`. It
+reaches the container through Docker's bridge and sets `X-Forwarded-For`. `krakend.json`'s `trusted_proxies`
+(loopback and private networks) trusts exactly those hops, so the limiter sees the client's own IP. Nothing outside
+the machine can reach the port to send a forged header. That's what makes the trust safe, so the port must stay
+bound to `127.0.0.1`.
 
 ## Flow: register / login
 
@@ -92,7 +92,7 @@ sequenceDiagram
     participant Gateway
 
     Frontend->>Gateway: e.g. GET /users/me (Bearer token)
-    Gateway-->>Frontend: 401 (JwtAuthGuard rejects the token)
+    Gateway-->>Frontend: 401 (KrakenD rejects the token)
     alt token is still the current one
         Frontend->>Gateway: POST /auth/refresh { refresh_token } (one at a time, shared)
         alt new pair
@@ -292,16 +292,16 @@ sequenceDiagram
 ## Compose & build layout
 
 `devops/docker-compose.yml` only lists what to `include:` (one `devops/<unit>/docker-compose.yml`
-per service — `apk`, `gateway`, `users`, `postgres` today) plus the shared `networks:`.
+per service: `apk`, `krakend` (Gateway), `users`, `finance` and `postgres` today), plus the shared `networks:`.
 `docker compose up -d` starts all of them. Adding a backend service means a new Dockerfile under
 `backend/apps/<service>/`, a new `devops/<service>/docker-compose.yml`, and one more `include:`
 line — see `.claude/agents/devops.md` for the full shape.
 
 Restart policy, logging, and `env_file` live once in `devops/common.yml`'s `_defaults` service,
 applied per-service via `extends:` (YAML anchors don't resolve across the split files, so that's not
-an option here). `apk` extends it too, with `env_file: !reset []`: the registry needs no
-`backend/.env`.
-`networks:` stays out of `common.yml` and per-service instead, since the Nest services need
+an option here). `apk` and `krakend` extend it too, with `env_file: !reset []`: the registry needs no
+`backend/.env`, and KrakenD gets only `JWT_SECRET`.
+`networks:` stays out of `common.yml` and per-service instead, since the Nest services and KrakenD need
 `[personal-copilot, observability]` (they export telemetry) while `postgres` needs just
 `[personal-copilot]` and `apk` none (Compose's default network).
 Two `env_file` layers apply to the backend services in order: `backend/.env` (local-dev defaults,

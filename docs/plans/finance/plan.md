@@ -1167,7 +1167,7 @@ The user chose [KrakenD CE](https://github.com/krakend/krakend-ce) (Apache 2.0, 
 - **Admin's status needs a new home.** KrakenD can't probe services and report up or down the way
   `/admin/status` does now.
 
-- [ ] **BK.1 KrakenD next to Gateway.**
+- [x] **BK.1 KrakenD next to Gateway.**
   - `devops/krakend/`: its compose file, with the image pinned to an exact CE 3.0.x tag (check
     Docker Hub first). For the test only it's published on `127.0.0.1:8010`; the NestJS Gateway
     keeps `8000`.
@@ -1187,7 +1187,7 @@ The user chose [KrakenD CE](https://github.com/krakend/krakend-ce) (Apache 2.0, 
     one with no token → `401`. Users' tokens have no `kid` and need none. The throwaway accounts were deleted.
   - `krakend.test.js` (host): with `auth/validator` removed from the route, two of its five tests fail.
   - A new `.gitattributes` keeps `*.sh` LF on a Windows checkout, so the script still runs in the container.
-- [ ] **BK.2 Every route.**
+- [x] **BK.2 Every route.**
   - Each `PROXY_ROUTES` row becomes an endpoint with `no-op` encoding, so status codes and bodies
     pass through.
   - The two rate-limit tiers above, and `trusted_proxies` limited to loopback and Docker's bridge
@@ -1216,20 +1216,48 @@ The user chose [KrakenD CE](https://github.com/krakend/krakend-ce) (Apache 2.0, 
       `429` a friendly message.
   - `krakend.test.js` adds two tests: each route's tier and capacity, and the trusted proxies (7 tests in all).
   - The throwaway account was deleted; Finance was stopped for the check and is healthy again.
-- [ ] **BK.3 Admin's status.** Suggested: KrakenD's `/admin/status` sends one request to each
+- [x] **BK.3 Admin's status.** Suggested: KrakenD's `/admin/status` sends one request to each
   service's `/health` and merges the answers, one group per service. Only tokens with
   `role: admin` get through (`roles_key`/`roles`). A service that doesn't answer is missing from the
   result, and the app shows it as down. `adminService.js` and `SystemStatus` read the new shape;
   KrakenD's own row shows its pinned version.
   The fallback, if that's awkward: the probe moves into Users behind `AdminGuard`.
-- [ ] **BK.4 Tests.** These replace `backend/apps/gateway/test/`:
+  *Done 2026-12-24:*
+  - KrakenD's `/admin/status`: `roles_key: role`, `roles: [admin]`; Users' and Finance's `/health` grouped under their
+    names, with a 3 s timeout; a static block (`strategy: always`) adds Gateway's entry and `expected`.
+  - Gateway's version comes from `versions.json` through flexible config (`FC_ENABLE`; the file is mounted as a
+    settings file).
+  - Checked in Docker:
+    - no token → `401`, a user token → `403`, an admin token → `200` with all three;
+    - an expired admin token → `401`. The log says `token is expired`, which confirms BK.1's expiry check;
+    - Finance stopped → `200` without Finance (`X-KrakenD-Completed: false`); both stopped → Gateway only.
+  - Found:
+    - KrakenD sends anonymous usage stats to its makers by default. Now off: `USAGE_DISABLE=1`, and a test checks it.
+    - Docker's clock runs 20 s behind Windows, and KrakenD refuses a token "issued in the future". This doesn't
+      matter in real use, because Users signs in Docker too; test tokens from Windows need their `iat` set back.
+  - App: `utils/systemStatus.js`'s `toServiceList` turns the answer into SystemStatus's rows: Gateway, then
+    `expected`, with a missing service shown as down. Until BK.5 it passes the NestJS Gateway's list through
+    unchanged. Finance is named in the list. Gateway has no `builtAt`, `startedAt` or latency any more, so those
+    aren't shown.
+  - Tests: `krakend.test.js` has 9 tests; the app has 846.
+- [x] **BK.4 Tests.** These replace `backend/apps/gateway/test/`:
   - On the host, plain `node --test`: a `CONTRACT` table checked against `krakend.json`. Every
     route, its method, its auth and its rate tier; no extra endpoint; every `auth: user` route has
     the validator and `X-User-Id`; no `auth: none` route lists `X-User-Id`.
   - `krakend check` (config lint) runs in the pinned image.
   - Opt-in, like the smoke tests: the BK.1 and BK.2 behaviour over the wire, with KrakenD in Docker
     and stub services.
-- [ ] **BK.5 The switch.**
+  *Done 2026-12-24:*
+  - `devops/krakend/contract.js` lists the routes once: the old Gateway's `CONTRACT` table plus Admin's status.
+  - `krakend.test.js` (host): 17 tests, one per route plus the rules.
+  - `krakend.docker.js` (opt-in, about 15 s): 23 tests over the wire with `test-stub.js` standing in for Users and
+    Finance, removing its containers and network afterwards. Three runs passed in a row; the very first try failed
+    oddly ("event loop already resolved") and never happened again.
+  - Found: KrakenD's JWT library refuses an HS256 key under 32 bytes, so every token got a `401`. The
+    `.env.example` placeholder was 31 bytes. `entrypoint.sh` now refuses to start with a short `JWT_SECRET`, and a
+    test checks it. The placeholders and `docs/users/environment.md` say so. The real secret is long enough.
+  - The NestJS Gateway's tests go with its code in BK.5.
+- [x] **BK.5 The switch.**
   - KrakenD takes `127.0.0.1:8000` and the compose service name `gateway`, so `serve.js` and the app
     are unchanged. It waits for Users and Finance to be healthy.
   - `backend/apps/gateway` goes: its code, Dockerfile, the `nest-cli.json` entry and the
@@ -1237,13 +1265,69 @@ The user chose [KrakenD CE](https://github.com/krakend/krakend-ce) (Apache 2.0, 
   - The `gateway` entry in `versions.json` now versions the KrakenD config. Ask the user how to bump
     it; this suggests a major.
   - `auth-kernel`'s JWT guards stay for now, because the services still use `ForwardedUserId`.
-- [ ] **BK.6 Docs.**
+  *Done 2026-12-24:*
+  - **Compose:** `devops/gateway/` now holds KrakenD: compose service `gateway` (`krakend:3.0.7`, `127.0.0.1:8000`
+    → 8080), health from `/__health`, after Users and Finance are healthy, on the `observability` network.
+    `devops/krakend/` was folded into it.
+  - **Telemetry:** `telemetry/opentelemetry` sends traces and metrics to the Collector as `gateway`; Tempo shows
+    them. Logs go to stdout only, at `INFO`.
+  - **Removed from the backend:** `backend/apps/gateway`, its `nest-cli.json` project (the default project is now
+    `users`), `build:gateway`, `@nestjs/axios`, `@nestjs/throttler` and `axios`, and Gateway's variables in
+    `backend/.env.example`.
+  - **Removed from this PC:** the old `devops-gateway` image, the orphaned `krakend` container, and dead `dist/`
+    folders (`gateway`, plus `auth`, `notifications` and `reminders` from services deleted long ago).
+  - **App:** `toServiceList` no longer passes the old list through.
+  - **New `JWT_SECRET`** (the user asked for it): 64 characters from `openssl rand -base64 48`, the same in
+    `devops/.env` and `backend/.env`. Windows' `openssl` added a carriage return, which was removed. Pushed to
+    `secrets/secrets.enc`; **upload it to Google Drive**. Older tokens are no longer valid.
+  - **Checked:**
+    - through `127.0.0.1:8000` and through `https://<pc>.ts.net:8443` (`tailscale serve`): register `201`, ping `200`,
+      Admin's status `200` with Gateway, Users and Finance, delete `204`. The test accounts are gone.
+    - KrakenD tests: 17 on the host and 23 in Docker. Backend: 71 tests (12 opt-in skipped), it builds and lint is
+      clean. App: 845 tests.
+  - `docs-check.js` fails on 24 references to the NestJS Gateway, which BK.6 fixes. Its "services documented" check
+    assumes every service is a `backend/apps/` app.
+  - Version not bumped yet (the user commits after BK.6). Suggested: Gateway major, `1.0.0-test.1`.
+  *Cleanup after BK.5 (2026-12-25):*
+  - The user didn't want to maintain JS test files, so `contract.js`, `test-stub.js` and `krakend.docker.js` were
+    deleted. That over-the-wire test did its job in BK.4.
+  - `krakend.test.js` is now a set of rules over every endpoint: 16 tests, needing no edits when a route is added.
+    Routes outside `/auth/` must check the token. With the token check removed, or `X-User-Id` added to an open
+    route, the test fails.
+  - `auth-kernel` lost what only the NestJS Gateway used: `JwtAuthGuard`, `AdminGuard` and their tests,
+    `AuthTokenService` (`AUTH_TOKEN_SERVICE`), and `JsonWebTokenService.verify`. Its spec now checks that Users signs
+    HS256 with `JWT_SECRET`, which is what KrakenD checks. Users and Finance were rebuilt and are healthy. Backend: 57
+    tests.
+  - App: `latencyMs` removed, because only the NestJS Gateway measured it. Admin rows no longer show "N ms".
+  - **Bug found:** after the PC restarted overnight, Gateway was stuck restarting with `can't create /tmp/jwk.json:
+    Permission denied`. On a container restart the last start's key file, owned by `krakend`, is still in `/tmp`,
+    and `/tmp`'s sticky bit stops even root from overwriting it. `entrypoint.sh` now removes the file first, and a
+    test checks it. Two restarts in a row both came up healthy.
+  - Checked through the tailnet HTTPS address: register, ping, Admin's status (Users and Finance `ok`) and delete
+    all work. The test account was deleted.
+- [x] **BK.6 Docs.**
   - CLAUDE.md: the gateway bullet, the key constraints (`TRUST_PROXY` → `trusted_proxies`), and the
     `ask-my-crawl` note, since this is now a deliberate difference.
   - `services.md#gateway`, `architecture.md`'s topology, and `docs/gateway/environment.md`.
   - `backend.md` and `devops.md`: how to add a route; the services keep trusting only `X-User-Id`
     from Gateway.
   - `docs-check.js`'s maps.
+  *Done 2026-12-25:*
+  - **The user's calls:** the folder is `devops/krakend/` and the compose service `krakend`, so it says which program
+    it is; its role is still `gateway` in Admin's status, Grafana and `versions.json`. Only compose, `krakend.json`,
+    `entrypoint.sh` and the README stay there; the JS test moved to `scripts/krakend.test.js`, and
+    `node --test "scripts/*.test.js"` runs it.
+  - **Rewritten:**
+    - `services.md#gateway` and `#libs/auth-kernel`;
+    - `architecture.md` (topology node, rate-limit and trust text, compose layout);
+    - `docs/gateway/environment.md` (`JWT_SECRET`, at least 32 bytes; `FC_*`; `USAGE_DISABLE`);
+    - CLAUDE.md (the summary, layout, gateway bullet, `ask-my-crawl` note, commands and key constraint);
+    - `backend.md`, `testing.md` and `devops.md`;
+    - the env pages, READMEs and repo memory notes.
+  - **`docs-check.js`:** `gateway` is a section and topology node that isn't a `backend/apps/` app. A `DOCS_MAP`
+    entry covers `devops/krakend/` and the test. `backend/.env.example` says why there's no `PORT`.
+  - **Checked:** `docs-check` passes all 6 checks. Script tests: 46. Backend: 57, and it builds clean (stale `dist/`
+    removed); lint is clean.
 
 **Try it** (on the PC, with Claude):
 - the BK.1 and BK.2 checks against `127.0.0.1:8000`;

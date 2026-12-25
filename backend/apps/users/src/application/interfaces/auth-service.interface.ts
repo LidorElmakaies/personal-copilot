@@ -34,7 +34,7 @@ export interface IAuthService {
   /** Rotates the refresh token — the old one is revoked, a new pair is issued. */
   refresh(refreshToken: string): Promise<AuthTokens>;
   logout(refreshToken: string): Promise<void>;
-  /** Body-driven, not JwtAuthGuard-based — currentPassword is the proof of identity. */
+  /** Body-driven, no login token — currentPassword is the proof of identity. */
   updateAccount(input: UpdateAccountInput): Promise<AuthTokens>;
   /** Immediate and permanent. */
   deleteAccount(input: DeleteAccountInput): Promise<void>;

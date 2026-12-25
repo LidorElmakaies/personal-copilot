@@ -8,7 +8,7 @@ metadata:
 ---
 
 **Carried over from [[askmycrawl-project]]'s equivalent rule.** "External" means anything outside
-the Docker network: your phone (over Tailscale), a browser, curl, etc. `gateway` is the only
+the Docker network: your phone (over Tailscale), a browser, curl, etc. Gateway (KrakenD, compose service `krakend`, since 2026-12-25) is the only
 *backend* service with a published port; `users` and any future internal service are internal-only
 and must stay that way. If a design under consideration would add a published port to any of them,
 stop and ask first.

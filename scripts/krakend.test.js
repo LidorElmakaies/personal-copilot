@@ -1,0 +1,84 @@
+// Safety rules for krakend.json, checked on every route it has — a new route needs no change here:
+//   node --test scripts/krakend.test.js   (also run by node --test "scripts/*.test.js")
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'devops', 'krakend', f), 'utf8');
+const config = JSON.parse(read('krakend.json'));
+const id = (e) => `${e.method} ${e.endpoint}`;
+const validatorOf = (e) => e.extra_config?.['auth/validator'];
+const lists = (e, header) => (e.input_headers ?? []).some((h) => h.toLowerCase() === header.toLowerCase());
+const ADMIN = '/admin/status';
+// /auth/* carry their own credentials (a password or a refresh token); every other route needs a login.
+const isOpen = (e) => e.endpoint.startsWith('/auth/');
+// The credential routes: 5 a minute per client IP. Logout only ends a session.
+const isStrict = (e) => isOpen(e) && e.endpoint !== '/auth/logout';
+
+test('config format 4 (KrakenD 3.x)', () => {
+  assert.equal(config.version, 4);
+});
+
+for (const e of config.endpoints) {
+  test(`${id(e)}: login, headers, rate limit`, () => {
+    const v = validatorOf(e);
+    if (isOpen(e)) {
+      assert.equal(v, undefined);
+      // Without the token check, a listed X-User-Id would be the client's own.
+      assert.ok(!lists(e, 'X-User-Id'), 'an open route must not pass X-User-Id on');
+    } else {
+      assert.ok(v, 'not under /auth/, so it must check the token');
+      assert.equal(v.alg, 'HS256');
+      assert.ok(read('entrypoint.sh').includes(`> ${v.jwk_local_path}`), 'reads the key file entrypoint.sh writes');
+      if (e.endpoint === ADMIN) {
+        assert.equal(v.roles_key, 'role');
+        assert.deepEqual(v.roles, ['admin']);
+      } else {
+        // KrakenD sets X-User-Id from the token, replacing any the client sent; it must be listed to be set.
+        assert.deepEqual(v.propagate_claims, [['sub', 'X-User-Id']]);
+        assert.ok(lists(e, 'X-User-Id'));
+      }
+    }
+    assert.ok(!lists(e, 'Authorization'), 'services never see the token');
+
+    const rate = isStrict(e) ? 5 : 100;
+    // Without client_capacity KrakenD lets a client one request at a time.
+    assert.deepEqual(e.extra_config['qos/ratelimit/router'], {
+      client_max_rate: rate, client_capacity: rate, every: '1m', strategy: 'ip',
+    });
+
+    if (e.endpoint !== ADMIN) {
+      // The service's status and body come back unchanged.
+      assert.equal(e.output_encoding, 'no-op');
+      for (const b of e.backend) assert.equal(b.encoding, 'no-op');
+    }
+  });
+}
+
+test(`${ADMIN}: one /health per service, the same names in "expected"`, () => {
+  const e = config.endpoints.find((x) => x.endpoint === ADMIN);
+  for (const b of e.backend) assert.equal(b.url_pattern, '/health', b.group);
+  const { data } = e.extra_config.proxy.static;
+  // The app lists Gateway, then `expected`, and shows one missing from the answer as down.
+  assert.deepEqual(data.expected, e.backend.map((b) => b.group));
+  assert.equal(data.gateway.version, '{{ .versions.gateway }}');
+});
+
+test('the client IP comes from X-Forwarded-For only through loopback and private networks', () => {
+  const { router } = config.extra_config;
+  assert.equal(router.forwarded_by_client_ip, true);
+  assert.deepEqual(router.remote_ip_headers, ['X-Forwarded-For']);
+  // tailscale serve and Docker's bridge; never the internet, or a caller could pick its own IP.
+  assert.deepEqual(router.trusted_proxies, ['127.0.0.0/8', '::1/128', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7']);
+});
+
+test('entrypoint.sh removes the last key file first, or a restart fails (Permission denied)', () => {
+  const sh = read('entrypoint.sh');
+  assert.ok(sh.indexOf('rm -f /tmp/jwk.json') >= 0 && sh.indexOf('rm -f /tmp/jwk.json') < sh.indexOf('> /tmp/jwk.json'));
+});
+
+test("usage stats to KrakenD's makers are off", () => {
+  assert.match(read('docker-compose.yml'), /- USAGE_DISABLE=1/);
+});

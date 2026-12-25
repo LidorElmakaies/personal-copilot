@@ -6,8 +6,8 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 **personal-copilot**: an Android app (Expo/React Native, built as an APK) that computes Shabbat
 times and the Jewish calendar on the phone and keeps its reminders there as local notifications —
-no login, no server — plus a NestJS backend: Gateway and a Postgres-backed Users Service
-(login + profiles), with full OTel observability, started with the stack but called only by the
+no login, no server — plus a backend: Gateway (KrakenD) in front of NestJS services, a Postgres-backed Users
+Service (login + profiles) and Finance, with full OTel observability, started with the stack but called only by the
 app's hidden login/account screens.
 **Current work: the Finance plan** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
 design in [`docs/plans/finance/README.md`](docs/plans/finance/README.md), its screens in the Claude
@@ -22,7 +22,7 @@ phase) — never saved up for the end.
 
 Runs on the user's personal PC, reached from their phone via **Tailscale**. The PC runs `apk`
 (`devops/apk/`): a Caddy serving the APK registry the app installs and updates from, published on
-`127.0.0.1:8081` — and the backend (`gateway`, `users`, `postgres`). `tailscale serve`
+`127.0.0.1:8081` — and the backend (`krakend` as Gateway, `users`, `finance`, `postgres`). `tailscale serve`
 (`devops/tailscale/serve.js`) puts the registry behind HTTPS at `https://<pc>.ts.net/apk/`, and
 `gateway` (the only backend service published to the host, on `127.0.0.1:8000`) at `:8443` —
 Android blocks plain HTTP. See
@@ -30,12 +30,13 @@ Android blocks plain HTTP. See
 
 **Deliberately bootstrapped to match a sibling project's conventions** — `ask-my-crawl`, a separate
 repo not checked out on this machine — same NestJS Nest-CLI monorepo shape, same clean/hexagonal
-layering, same Gateway/auth-service split (here the Users Service) with a shared `auth-kernel` lib,
+layering, same Gateway/auth-service split (here the Users Service) with a shared `auth-kernel` lib (one deliberate
+difference: Gateway is KrakenD CE, a config file, not a NestJS app; Finance plan Stage BK),
 same `devops/<service>/docker-compose.yml` structure, same `.claude/agents`/`.claude/memory` setup,
 and the same frontend theme/component conventions (see the Architecture section's Frontend
 paragraph). Deliberately simpler where this project's actual shape allows it: `UserRole` is
 `'user' | 'admin'`, and the only admin is a one-time seeded account that uses the app like any user
-plus an Admin tab of service status (`AdminGuard` on `GET /admin/status`) — see
+plus an Admin tab of service status (`GET /admin/status`, `role: admin` only, checked by Gateway) — see
 `docs/specs/services.md#users`; no Gluestack dependency on the frontend (see `frontend/README.md`).
 The current look (space/glow/gradient) is a known stepping-stone, not a final design — expect it to
 be replaced by a different, more animated style later.
@@ -91,13 +92,14 @@ Applies to every agent in `.claude/agents/` too.
 ## Repo layout
 
 ```
-backend/                  NestJS monorepo — apps/{gateway,users,finance}
+backend/                  NestJS monorepo — apps/{users,finance}
                           + libs/{auth-kernel,build-info,otel}
 frontend/                 Expo/React Native app, built as an Android APK;
                           src/lib/jewish-calendar/ holds the calendar maths;
                           maestro/ the phone smoke-test flows
-devops/                   docker-compose.yml (app stack: apk, gateway, users,
-                          postgres)
+devops/                   docker-compose.yml (app stack: apk, krakend, users,
+                          finance, postgres)
+                          + krakend/ (Gateway: KrakenD's krakend.json, its compose file)
                           + apk/ (Caddy serving the APK registry at /apk/)
                           + android/ (the APK builder image + apk.js: build/publish)
                           + maestro/ (Maestro + adb image, smoke.js: phone smoke tests)
@@ -114,6 +116,7 @@ version/versions.json     every version (one per component) — see "Versions" a
 scripts/version.js        the only way to bump them (Node, + version.test.js)
 scripts/secrets.js        secrets between PCs (+ secrets.test.js) — see Commands
 scripts/docs-check.js     docs drift check (+ docs-check.test.js) — see Commands
+scripts/krakend.test.js   Gateway's safety rules, checked on every endpoint of devops/krakend/krakend.json
 ```
 
 ## What's implemented
@@ -151,16 +154,19 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
 - **apk** (`devops/apk/`) — `caddy:2-alpine` serving `devops/data/apk` (written by
   `node devops/android/apk.js publish`) read-only at `/apk/`: the download page, `latest.json` and
   every published APK.
-- **gateway** (`backend/apps/gateway`) — runs with the stack; the app calls it only from its hidden
-  login/account screens. HTTP, the only backend service
-  reachable from outside the Docker network. Rate-limited per client IP: a global limit
-  (`THROTTLE_TTL_MS`/`THROTTLE_LIMIT`, default 60 s/100) and a strict one (`AUTH_THROTTLE_TTL_MS`/
-  `AUTH_THROTTLE_LIMIT`, 60 s/5) on `/auth/register`, `/login`, `/refresh` and `/account`. Modules:
-  - `src/proxy/` — every route forwarded to an internal service is one row of `PROXY_ROUTES`
-    (`proxy.routes.ts`): method, path, target service, `auth: 'user'` (`JwtAuthGuard`, the user id
-    forwarded as `X-User-Id`) or `'none'`, `throttle`. Unlisted → `404`. To Users: `/auth/*`,
-    `/users/me*`; to Finance: `GET /finance/ping` (`auth: 'user'`).
-  - `src/admin/` — `GET /admin/status` (`AdminGuard`): Gateway's, Users' and Finance's versions and up/down.
+- **gateway** (`devops/krakend/`, compose service `krakend`) — [KrakenD CE](https://github.com/krakend/krakend-ce)
+  (`krakend:3.0.7`), configured by `krakend.json` with no code of ours. It runs with the stack, and the app calls it
+  only from its hidden login/account screens. HTTP; the only backend service reachable from outside the Docker
+  network (`127.0.0.1:8000`).
+  - **Routes:** each route is one endpoint in `krakend.json`, and anything unlisted is a `404`. To Users:
+    `/auth/*` and `/users/me*`. To Finance: `GET /finance/ping`.
+  - **The token check:** every route outside `/auth/` checks Users' HS256 access token against `JWT_SECRET`
+    (at least 32 bytes) and sets `X-User-Id` from its `sub`, replacing any `X-User-Id` the client sent.
+  - **Rate limits:** per client IP, 5 a minute on `/auth/register`, `/login`, `/refresh` and `/account`, and 100 a
+    minute on each other route.
+  - **`GET /admin/status`:** `role: admin` only. It merges Users' and Finance's `/health` with Gateway's own
+    version.
+  - **Test:** `scripts/krakend.test.js` checks those rules on every endpoint. See `docs/specs/services.md#gateway`.
 - **users** (`backend/apps/users`) — runs with the stack. Internal-only, schema `users`.
   Register/login/refresh/logout return only tokens: a 15-min access token carrying
   `{ sub, role, email }` (no `/me`) and a 30-day rotating refresh token. `POST`/`DELETE
@@ -183,7 +189,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
    `APK_REGISTRY_URL` (or the Gateway URL into `GATEWAY_PUBLIC_URL`, whose host it defaults to).
 3. `cd devops/observability && docker compose up -d` first (the backend services join its network,
    declared `external: true`), then `cd devops && docker compose up -d --build` — starts `apk` (the
-   registry at `https://<pc>.ts.net/apk/`), `gateway`, `users` and `postgres`.
+   registry at `https://<pc>.ts.net/apk/`), `krakend` (Gateway), `users`, `finance` and `postgres`.
 4. Build and publish the APK (see Commands), then install it from that page on the phone.
 
 ## Commands
@@ -191,7 +197,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
 Backend (run from `backend/`):
 ```bash
 npm install
-npx nest start gateway --watch     # or: users
+npx nest start users --watch       # or: finance (Gateway is KrakenD, in Docker only)
 npm test                           # jest.config.js — unit + API tests
 # Opt-in real-Postgres tests run on the stack's network — see the command atop
 # apps/users/test/typeorm-repositories.it.spec.ts
@@ -237,7 +243,7 @@ Docs drift check (from the repo root, plain Node — a task isn't done while it 
 ```bash
 node scripts/docs-check.js            # every doc ↔ code check; file:line for each problem, exit 1 if any
 node scripts/docs-check.js --changed  # first lists the docs your uncommitted changes touch (DOCS_MAP)
-node --test "scripts/*.test.js"       # tests of version.js, docs-check.js and secrets.js
+node --test "scripts/*.test.js"       # tests of version.js, docs-check.js, secrets.js and krakend.json
 ```
 
 Stack: see "First run" above — `devops/observability` up first, then `docker compose up -d` in
@@ -249,7 +255,7 @@ NestJS monorepo, clean/hexagonal layering (API → Application → Infrastructur
 domain layer and an `entities/` folder for TypeORM table mappings) enforced in every app — see
 `.claude/agents/backend.md` before writing backend code.
 Shared code lives in `backend/libs/` (each described in `docs/specs/services.md`): `auth-kernel`
-(JWT sign/verify, `JwtAuthGuard`, `AdminGuard`, the forwarded user id), `build-info` (what `/health`
+(signing the access tokens Gateway checks, the user roles, the forwarded user id), `build-info` (what `/health`
 reports), `otel` (generic OTel bootstrap, ported unmodified from `ask-my-crawl`). Postgres is one instance: one database, `personal_copilot`, a
 schema per table-owning service, each writing only its own.
 
@@ -294,9 +300,9 @@ the rules to follow when adding one per service.
 - `OTEL_EXPORTER_OTLP_ENDPOINT` defaults to the Docker network address (`http://otel-
   collector:4317`) — override to `localhost:4317` for a local (non-Docker) run, or telemetry export
   fails silently.
-- Gateway's port is published on `127.0.0.1` only (`devops/gateway/docker-compose.yml`): every
+- Gateway's port is published on `127.0.0.1` only (`devops/krakend/docker-compose.yml`): every
   connection comes through a local proxy (`tailscale serve`) arriving through Docker's
-  bridge. That is what makes `src/trust-proxy.ts`'s `TRUST_PROXY` (loopback + private networks)
+  bridge. That is what makes `krakend.json`'s `trusted_proxies` (loopback + private networks)
   safe, so the rate limiter keys on the real client IP. Never publish the port on all interfaces or
-  widen the trust to `true`: a directly-reached caller could then pick its own IP. See
+  add a public range to `trusted_proxies`: a directly-reached caller could then pick its own IP. See
   `docs/specs/architecture.md`'s "System topology".

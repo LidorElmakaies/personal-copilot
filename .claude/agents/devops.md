@@ -15,12 +15,16 @@ Two independent Compose projects, joined by a shared `observability` Docker netw
 - `devops/` — the app stack; `docker compose up -d --build` starts all of it. `apk` (`devops/apk/`:
   `caddy:2-alpine` serving `devops/data/apk` read-only at `/apk/`, `/` and `/apk` redirecting
   there; published on `127.0.0.1:8081` — a static file server, not a backend service; root
-  `CLAUDE.md`'s "Key constraints"), and the backend: `gateway` (the only *backend* service published
-  to the host, port 8000, on `127.0.0.1` only), `users` (internal-only, no published port,
-  healthcheck on `/health`), `postgres` (one instance, one database, a schema per table-owning
-  service — today only `users` — created by the one-shot `postgres-init`).
+  `CLAUDE.md`'s "Key constraints"), and the backend:
+  - `krakend`, the Gateway: `devops/krakend/`, `krakend:3.0.7` configured by `krakend.json`. It's the only *backend*
+    service published to the host, port 8000 on `127.0.0.1` only, with health on `/__health`. It gets only
+    `JWT_SECRET` (`env_file: !reset []`), at least 32 bytes; `entrypoint.sh` writes it as a JWK file at start,
+    removing the last one first so a restart doesn't fail. See its README.
+  - `users` and `finance`: internal-only, no published port, healthcheck on `/health`.
+  - `postgres`: one instance, one database, a schema per table-owning service (`users`, `finance`), created by the
+    one-shot `postgres-init`.
 - `devops/tailscale/serve.js` — not a compose project: puts `apk` (`https://<pc>.ts.net/apk/`) and
-  `gateway` (`:8443`) behind Tailscale HTTPS. `tailscale serve` config persists on the host;
+  Gateway (`:8443` → `127.0.0.1:8000`) behind Tailscale HTTPS. `tailscale serve` config persists on the host;
   `tailscale serve reset` removes it.
 - `devops/android/` — not a compose project: `Dockerfile` (the APK builder image), `apk.js`,
   `apk.test.js`. `node devops/android/apk.js build` builds in the image into
@@ -87,7 +91,7 @@ Hand off to the `docs` agent before considering an infra change finished: it syn
 
 ## Clean up after yourself
 
-CLAUDE.md's rule, here: leave the stack in its documented state — `apk`, `gateway`, `users` and
+CLAUDE.md's rule, here: leave the stack in its documented state — `apk`, `krakend`, `users`, `finance` and
 `postgres` running, and the observability stack, unless the task says otherwise; remove containers, images, networks and volumes you created for a check; after
 deleting a service, `docker compose up -d --remove-orphans` and remove its image. Another project's
 containers, images or volumes (other compose projects on this PC) are never yours to remove.

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
-/** Set by Gateway after JwtAuthGuard; trusted only because internal services aren't reachable from outside. */
+/** Set by Gateway (KrakenD) from the checked token's sub; trusted only because internal services aren't reachable from outside. */
 export const USER_ID_HEADER = 'x-user-id';
 
 /** The user id Gateway forwarded (`X-User-Id`), or 401. */

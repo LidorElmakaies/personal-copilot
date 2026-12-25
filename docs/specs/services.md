@@ -1,57 +1,65 @@
 # Services
 
-Two NestJS apps in `backend/apps/` (`gateway`, `users`), shared libs in `backend/libs/`, the
-Android app (`frontend/`, with its calendar maths in `frontend/src/lib/jewish-calendar/`) and
-`apk`, the static APK registry. Both backend services run with the rest of the compose
-stack, called only by the app's hidden login/account screens (see [frontend](#frontend)). See
+Gateway (KrakenD, `devops/krakend/`), two NestJS apps in `backend/apps/` (`users`, `finance`), shared libs in
+`backend/libs/`, the Android app (`frontend/`, with its calendar maths in `frontend/src/lib/jewish-calendar/`) and
+`apk`, the static APK registry. The backend runs with the rest of the compose stack, and only the app's hidden
+login and account screens call it (see [frontend](#frontend)). See
 `architecture.md` for the topology diagram.
 
 ## gateway
 
-The only backend service reachable from outside the Docker network, through `tailscale serve`
-(`architecture.md`'s "System topology"). HTTP only.
+[KrakenD CE](https://github.com/krakend/krakend-ce) (`krakend:3.0.7`, Apache 2.0): no code of ours, only
+`devops/krakend/krakend.json`, with how-tos in `devops/krakend/README.md`. Its compose service is `krakend`; its role
+and name everywhere else is `gateway`. It is the only backend service reachable from outside the Docker network,
+on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topology"). HTTP only.
 
-- `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/account`,
-  `DELETE /auth/account` → the Users Service route of the same name, body untouched. No guard on any of them (for
-  the first four, that's how you get a token in the first place; `account` is body-driven the same
-  way — see [users](#users)).
-- `GET /users/me`, `PATCH /users/me`, `PUT /users/me/location` (`JwtAuthGuard`) → Users Service's
-  routes of the same name. Body relayed untouched.
-- `GET /finance/ping` (`JwtAuthGuard`) → the Finance Service's route of the same name: `{ ok: true, userId }` — the
-  signed-in path to Finance, proved (Finance plan B0.3). Finance's real routes join it from B2.
-- Every forwarded route above (`/auth/*`, `/users/me*`, `/finance/*`) is one row of `PROXY_ROUTES` (`src/proxy/proxy.routes.ts`): method, path (the same on Gateway and the
-  service; a `:param` is filled in from the request, URL-encoded so it stays one path segment, and
-  a `GET`'s query string is passed on as sent — `api/forwarded-path.ts`), target service, `auth: 'user'` (`JwtAuthGuard` + `X-User-Id`) or `'none'`, and
-  `throttle: 'strict'` where it applies. `ProxyController` turns each row into its own Nest route,
-  so anything unlisted is a `404` — never a wildcard. `ProxyService` sends it through that service's
-  `ServiceHttpClient` (base URL from `USERS_SERVICE_URL` / `FINANCE_SERVICE_URL`); an unreachable service answers
-  `502 { error: { code: 'users_service_unreachable' | 'finance_service_unreachable', message } }`. Adding a route is one row there,
-  plus the same row in `test/proxy.api.spec.ts`'s `CONTRACT`.
-- **User identity for internal services:** a guarded route forwards only the token's user id, in
-  an `X-User-Id` header Gateway sets itself (`USER_ID_HEADER` in `@app/auth-kernel`). Client
-  headers are never passed through, so a client can't supply its own. The internal service reads
-  it with `@ForwardedUserId()` (401 if absent) and trusts it because only Gateway can reach it.
-- `GET /admin/status` (`AdminGuard`, `src/admin/`) — **answered by Gateway itself**: its own
-  [`buildInfo`](#libsbuild-info) read in-process, plus the Users and Finance services' `/health` (the same
-  `*_SERVICE_URL` the proxy uses), asked with a timeout (`ADMIN_STATUS_TIMEOUT_MS`, default 2000). No answer, a non-200 or a body without
-  `status: 'ok'` → `down`, never an error. `Cache-Control: no-store`. Gateway first:
+- **Routes:** each route is one endpoint in `krakend.json`, with the same method and path on Gateway and on the
+  service. Anything unlisted is a `404`, and a known path with the wrong method a `405`. `no-op` encoding passes the
+  service's status and body through unchanged, and each endpoint lists the headers it forwards (`input_headers`):
+  `Content-Type`, plus `X-User-Id` on routes behind login. A `GET` passes its query string on as sent.
+  - `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/account` and
+    `DELETE /auth/account` → Users. No token check: each carries its own proof (a password or a refresh token);
+    see [users](#users).
+  - `GET /users/me`, `PATCH /users/me` and `PUT /users/me/location` (token checked) → Users.
+  - `GET /finance/ping` (token checked) → Finance: `{ ok: true, userId }`. Finance's real routes join it from B2.
+- **The token check:** KrakenD's JWT validator checks Users' HS256 access token against `JWT_SECRET`: the signature,
+  `exp` and `iat`, so a token "issued in the future" is refused too. No token, or a bad or expired one, is a `401`
+  with an empty body.
+  - `JWT_SECRET` must be at least 32 bytes; see [its environment](../gateway/environment.md).
+  - `devops/krakend/entrypoint.sh` writes the key as a JWK file when the container starts.
+- **User identity for internal services:** a route behind login sets `X-User-Id` from the token's `sub`
+  (`propagate_claims`), replacing any `X-User-Id` the client sent. Open routes never pass the header on, and no
+  route passes on `Authorization`. The internal service reads it with `@ForwardedUserId()` from
+  [`@app/auth-kernel`](#libsauth-kernel), which answers `401` if it's absent. The service trusts the header because
+  only Gateway can reach it.
+- **`GET /admin/status`:** admins only. The token must carry `role: admin` (`roles_key`/`roles`), so a user gets a
+  `403`.
+  - KrakenD asks Users' and Finance's `/health` with a 3 s timeout and merges the answers under each service's
+    name. A static block adds Gateway's own entry, with its version from `version/versions.json` (flexible config,
+    `FC_ENABLE`), and the list of services expected.
+  - A service that doesn't answer is left out of the result (`X-KrakenD-Completed: false`), and the app shows it as
+    down (`frontend/src/features/account/utils/systemStatus.js`).
+
   ```json
-  [{ "service": "gateway", "status": "up", "version": "0.1.0", "builtAt": "…", "startedAt": "…", "latencyMs": null },
-   { "service": "users", "status": "down", "version": null, "builtAt": null, "startedAt": null, "latencyMs": null },
-   { "service": "finance", "status": "up", "version": "0.1.0", "builtAt": "…", "startedAt": "…", "latencyMs": 4 }]
+  { "expected": ["users", "finance"],
+    "gateway": { "status": "ok", "service": "gateway", "version": "0.5.0" },
+    "users": { "status": "ok", "service": "users", "version": "0.3.2", "builtAt": "…", "startedAt": "…" } }
   ```
-- Rate limiting (`@nestjs/throttler`): a global limit (`THROTTLE_TTL_MS`/`THROTTLE_LIMIT`, default
-  60 s/100) on every route, plus a strict one (`AUTH_THROTTLE_TTL_MS`/`AUTH_THROTTLE_LIMIT`,
-  default 60 s/5) on `register`/`login`/`refresh`/`account` (both methods). `logout`
-  and `/users/me*` stay on the global one. Why two tiers: `backend/apps/gateway/README.md`. Keyed on client IP: `main.ts` sets
-  `trust proxy` to `src/trust-proxy.ts`'s `TRUST_PROXY` (loopback + private networks — safe
-  because the port is published on `127.0.0.1` only), so that IP is the one `tailscale serve`
-  forwarded — see `architecture.md`.
-- CORS is permissive (`origin: true`, reflects any origin) — why
-  that's safe: `backend/apps/gateway/README.md`.
-- No `/health`, and versions only behind `AdminGuard` (`GET /admin/status`) — Gateway is the
-  public entry. Its image bakes in its version like the others (see
-  [Versions](#versions)).
+- **Rate limits** (per client IP, in memory): 5 a minute on `register`, `login`, `refresh` and `account` (both
+  methods), and 100 a minute on each other route.
+  - KrakenD CE has no limit across all routes; that's Enterprise-only.
+  - Over the limit is a `429` with an empty body.
+  - The client IP is read from `X-Forwarded-For` only when the request comes from loopback or a private network
+    (`trusted_proxies`). That's safe because the port is published on `127.0.0.1` alone, so every connection is
+    `tailscale serve` or a container; see `architecture.md`.
+- **No request-size limit:** that's Enterprise-only in KrakenD. Each Nest service keeps Express's 100 kB JSON limit.
+- **No CORS headers:** the app is native, so CORS doesn't apply to it.
+- **Errors:** a service that's down gives a `500`.
+- **Health:** `/__health`, used by the compose healthcheck.
+- **Telemetry:** traces and metrics go to the Collector as `gateway`; its logs go to stdout only.
+- **Usage stats** to KrakenD's makers are off (`USAGE_DISABLE=1`).
+- **Test:** `scripts/krakend.test.js` (host, no Docker) applies the safety rules above to every endpoint in
+  `krakend.json`.
 
 ## users
 
@@ -79,7 +87,7 @@ you log in (`users`, `refresh_tokens`) and who you are (`profiles`).
   endpoints couldn't guarantee.
 - `DELETE /auth/account` — `{ email, currentPassword }` → `204`. Verified like `login`, then
   deletes the user, profile and refresh tokens in one transaction. Immediate, no undo. An
-  access token issued before keeps passing `JwtAuthGuard` until it expires (≤ 15 min), but every
+  access token issued before keeps passing Gateway's token check until it expires (≤ 15 min), but every
   `/users/me` call with it answers `404`.
 - `GET /users/me` → `{ firstName, lastName, phone, location: { lat, lon, updatedAt } | null }`
   (user from `X-User-Id`); `404` for a user that no longer exists.
@@ -101,7 +109,7 @@ profile row first, so a write either finishes before it or finds nothing.
 None of these return a `user` object — the access token itself carries `{ sub, role, email }`
 (`@app/auth-kernel`'s `JwtPayload`), so there's nothing left for a `GET /me` endpoint to return
 that the client can't already decode. `account` is body-driven (`currentPassword` is the proof of
-identity) rather than `JwtAuthGuard`-gated, deliberately consistent with this service's existing
+identity) rather than behind Gateway's token check, deliberately consistent with this service's existing
 stateless pattern rather than introducing bearer-token auth for just this one caller. `account`
 always reissues a token pair, even on a password-only change: a token issued before the change
 would otherwise keep showing a stale `email` claim until it naturally expired if only the email
@@ -117,10 +125,9 @@ plaintext). Access tokens: 15-min TTL, `{ sub, role, email }` payload; refresh t
 rotated on every use. `UserRole` is
 `'user' | 'admin'` (`USER_ROLES` in `@app/auth-kernel`); `register` always creates `'user'`. The
 only `'admin'` is the one `AdminSeedService` creates once at boot from `ADMIN_EMAIL`/`ADMIN_PASSWORD`
-(see `docs/users/environment.md`). `JsonWebTokenService.verify` accepts any role in `USER_ROLES`
-(anything else → unauthenticated), so the admin signs in and uses every `JwtAuthGuard` route like
-any user. `AdminGuard` (same lib) is `JwtAuthGuard` plus `role === 'admin'`: no or
-a bad token → `401`, a non-admin → `403 Admins only`. Used by Gateway's `GET /admin/status`.
+(see `docs/users/environment.md`). The admin signs in and uses every route behind login like any user;
+Gateway's `GET /admin/status` also requires `role: admin`: no token or a bad one → `401`, a non-admin → `403`
+(see [gateway](#gateway)).
 
 An email is unique by the `users.email` constraint alone: `register` and `account` write and turn a
 duplicate-key error into `409`, with no lookup first, so two requests for one email at the same
@@ -136,7 +143,7 @@ issues a new pair, so a stolen-and-replayed refresh token only ever works once.
 HTTP, internal-only (only Gateway calls it; never published to the host), schema `finance` in the shared
 database, `http://finance:8002` on the Docker network. The Finance feature's server (`docs/plans/finance/`):
 a skeleton so far, no tables: `GET /health` (compose healthcheck and Admin's status: `{ status: 'ok', ...buildInfo }`,
-like Users') and `GET /finance/ping` (behind Gateway's `JwtAuthGuard`: `{ ok: true, userId }` from `@ForwardedUserId()`,
+like Users') and `GET /finance/ping` (behind Gateway's token check: `{ ok: true, userId }` from `@ForwardedUserId()`,
 401 without it). Its tables change only through migrations, run on boot (`FINANCE_MIGRATIONS`, recorded in
 `finance.migrations`), never TypeORM's `synchronize` — `backend/apps/finance/README.md`. The app's Finance
 screens still talk to the fake API in the app (`#frontend`) until Phase B switches each area over.
@@ -344,9 +351,9 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   (see [Versions](#versions)).
 - `(tabs)/admin` — hidden (direct link only, see above); admins only: `requiresRole: 'admin'` in
   `TABS` would leave it out of the bar and the swipe order for everyone else, and the screen checks again (`useRequireAuth`, `useHasRole('admin')`) for a direct
-  link, showing `RequireAuthNotice` otherwise; the server checks the role too (`AdminGuard`).
+  link, showing `RequireAuthNotice` otherwise; Gateway checks the role too (`role: admin`).
   `SystemStatus` lists `GET /admin/status` (`adminSlice.fetchSystemStatus`, not persisted, reset on
-  sign-out): each service up/down with its version, build time and uptime. Refreshed on every
+  sign-out): each service up/down with its version, build time and uptime (Gateway: its version only). Refreshed on every
   visit, by its button and by pull; then `VersionInfo`.
 - **Notifications** — `notificationsSlice` is this phone's permission to show the reminders it
   schedules itself (see Reminder notifications below): Android's notification permission, with no
@@ -532,7 +539,8 @@ files go out as `application/vnd.android.package-archive`; the page and `latest.
 ## Versions
 
 `version/versions.json` (repo root) holds one version per deployable component (`frontend`,
-`gateway`, `users`, `finance`), each its own. Bumped only by
+`gateway`, `users`, `finance`), each its own; `gateway` versions `devops/krakend/`'s config, which reads it at
+start for Admin's status (there's no image to bake it into). Bumped only by
 `node scripts/version.js` (bump rules: `CLAUDE.md`'s "Versions" section; tests:
 `node --test scripts/version.test.js`):
 
@@ -562,14 +570,11 @@ backend services' versions from `GET /admin/status`).
 
 ## libs/auth-kernel
 
-Shared JWT sign/verify (`IJwtService`/`JsonWebTokenService`, the only class allowed to import
-`jsonwebtoken`), the higher-level `IAuthTokenService`/`AuthTokenService` used by every guard,
-`JwtAuthGuard` (any role in `USER_ROLES`) and
-`AdminGuard` (`JwtAuthGuard` + admins only → `403`). Used by `apps/users` (signs, on
-login/register/refresh/account) and `apps/gateway` (verifies — `JwtAuthGuard` on every
-`auth: 'user'` row of `PROXY_ROUTES`, `AdminGuard` on `GET /admin/status`). Also `USER_ID_HEADER` +
-`@ForwardedUserId()`, the internal-service side of Gateway's forwarded user id (see Gateway above)
-— used by `apps/users`.
+`IJwtService`/`JsonWebTokenService` signs access tokens; it's the only class allowed to import `jsonwebtoken`. Users
+uses it to sign on login, register, refresh and account changes: HS256 with `JWT_SECRET`, which Gateway (KrakenD)
+checks. The library also holds `USER_ROLES`, `USER_ID_HEADER` and `@ForwardedUserId()`, the internal-service side of
+Gateway's `X-User-Id` (see [gateway](#gateway)), used by Users and Finance. Nothing here verifies tokens: Gateway
+does that.
 
 ## libs/build-info
 

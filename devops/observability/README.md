@@ -1,8 +1,8 @@
 # Observability stack
 
 OTel Collector -> fans out to Loki (logs), Prometheus (metrics), Tempo (traces) -> all viewable in
-Grafana. Every backend app (`gateway`, `users`) sends
-telemetry here via `backend/libs/otel`.
+Grafana. Every backend app (`users`, `finance`) sends
+telemetry here via `backend/libs/otel`; Gateway (KrakenD) sends traces and metrics as `gateway`.
 
 ```bash
 docker compose up -d      # or: make up (same thing, nicer aliases — see Makefile)
