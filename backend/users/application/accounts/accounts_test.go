@@ -1,4 +1,4 @@
-package application_test
+package accounts_test
 
 import (
 	"cmp"
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"personal-copilot/users/application"
+	"personal-copilot/users/application/accounts"
 	"personal-copilot/users/models"
 )
 
@@ -97,30 +97,30 @@ func (u users) EnsureWhile(ctx context.Context, _ models.UserID, isTest bool, do
 func (u users) Delete(ctx context.Context, _ models.UserID) error { return u.step(ctx, "delete-row") }
 
 func TestSteps(t *testing.T) {
-	register := func(ctx context.Context, a *application.Accounts) error {
+	register := func(ctx context.Context, a *accounts.Service) error {
 		_, err := a.Register(ctx, "a@x.com", "old", models.Details{})
 		return err
 	}
-	change := func(c models.CredentialsChange) func(context.Context, *application.Accounts) error {
-		return func(ctx context.Context, a *application.Accounts) error {
+	change := func(c models.CredentialsChange) func(context.Context, *accounts.Service) error {
+		return func(ctx context.Context, a *accounts.Service) error {
 			_, err := a.Change(ctx, "a@x.com", "old", c)
 			return err
 		}
 	}
-	remove := func(ctx context.Context, a *application.Accounts) error { return a.Delete(ctx, "a@x.com", "old") }
+	remove := func(ctx context.Context, a *accounts.Service) error { return a.Delete(ctx, "a@x.com", "old") }
 	cases := []struct {
 		name  string
-		run   func(context.Context, *application.Accounts) error
+		run   func(context.Context, *accounts.Service) error
 		fails string
 		with  error
 		want  error
 		steps []string
 	}{
 		{"register", register, "", nil, nil, []string{"create a@x.com", "row real", "login a@x.com old"}},
-		{"register: email taken", register, "create", application.ErrEmailTaken, application.ErrEmailTaken, []string{"create a@x.com"}},
+		{"register: email taken", register, "create", models.ErrEmailTaken, models.ErrEmailTaken, []string{"create a@x.com"}},
 		{"register: no row, so no account", register, "row", errDown, errDown, []string{"create a@x.com", "row real", "delete-row", "delete"}},
 		{"register: no login, so no account", register, "login", errDown, errDown, []string{"create a@x.com", "row real", "login a@x.com old", "delete-row", "delete"}},
-		{"login repairs the row", func(ctx context.Context, a *application.Accounts) error {
+		{"login repairs the row", func(ctx context.Context, a *accounts.Service) error {
 			_, err := a.Login(ctx, "a@x.TEST", "old")
 			return err
 		}, "", nil, nil, []string{"login a@x.TEST old", "ensure test"}},
@@ -130,15 +130,15 @@ func TestSteps(t *testing.T) {
 			[]string{"login a@x.com old", "end r-old", "hold real", "login a@x.com old", "end-all", "change", "end-all", "login a@x.com new"}},
 		{"both", change(models.CredentialsChange{Email: new("b@x.com"), Password: new("new")}), "", nil, nil,
 			[]string{"login a@x.com old", "end r-old", "hold real", "login a@x.com old", "end-all", "change", "end-all", "login b@x.com new"}},
-		{"change: wrong password", change(models.CredentialsChange{Password: new("new")}), "login", application.ErrInvalidCredentials, application.ErrInvalidCredentials,
+		{"change: wrong password", change(models.CredentialsChange{Password: new("new")}), "login", models.ErrInvalidCredentials, models.ErrInvalidCredentials,
 			[]string{"login a@x.com old"}},
 		{"change: the check stays open, so no change", change(models.CredentialsChange{Password: new("new")}), "end", errDown, errDown,
 			[]string{"login a@x.com old", "end r-old"}},
 		{"change: no row, so no change", change(models.CredentialsChange{Password: new("new")}), "hold", errDown, errDown,
 			[]string{"login a@x.com old", "end r-old", "hold real"}},
-		{"change: email taken, its session ends", change(models.CredentialsChange{Email: new("b@x.com")}), "change", application.ErrEmailTaken, application.ErrEmailTaken,
+		{"change: email taken, its session ends", change(models.CredentialsChange{Email: new("b@x.com")}), "change", models.ErrEmailTaken, models.ErrEmailTaken,
 			[]string{"login a@x.com old", "end r-old", "hold real", "login a@x.com old", "change", "end r-old"}},
-		{"change: refused with a password", change(models.CredentialsChange{Email: new("b@x.com"), Password: new("new")}), "change", application.ErrEmailTaken, application.ErrEmailTaken,
+		{"change: refused with a password", change(models.CredentialsChange{Email: new("b@x.com"), Password: new("new")}), "change", models.ErrEmailTaken, models.ErrEmailTaken,
 			[]string{"login a@x.com old", "end r-old", "hold real", "login a@x.com old", "end-all", "change"}},
 		{"change: maybe saved, so every session ends", change(models.CredentialsChange{Password: new("new")}), "change", errDown, errDown,
 			[]string{"login a@x.com old", "end r-old", "hold real", "login a@x.com old", "end-all", "change", "end-all"}},
@@ -155,7 +155,7 @@ func TestSteps(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			w := &world{failing: map[string]error{c.fails: c.with}}
-			if err := c.run(t.Context(), application.NewAccounts(identity{w}, users{w})); !errors.Is(err, c.want) {
+			if err := c.run(t.Context(), accounts.New(identity{w}, users{w})); !errors.Is(err, c.want) {
 				t.Errorf("err = %v", err)
 			}
 			if !slices.Equal(w.steps, c.steps) {
@@ -167,9 +167,9 @@ func TestSteps(t *testing.T) {
 
 func TestTheSecondOfTwoChangesIsRefused(t *testing.T) {
 	w := &world{failing: map[string]error{}}
-	w.meanwhile = func() { w.failing["login a@x.com old"] = application.ErrInvalidCredentials }
-	_, err := application.NewAccounts(identity{w}, users{w}).Change(t.Context(), "a@x.com", "old", models.CredentialsChange{Password: new("mine")})
-	if !errors.Is(err, application.ErrInvalidCredentials) || slices.Contains(w.steps, "change") || slices.Contains(w.steps, "end-all") {
+	w.meanwhile = func() { w.failing["login a@x.com old"] = models.ErrInvalidCredentials }
+	_, err := accounts.New(identity{w}, users{w}).Change(t.Context(), "a@x.com", "old", models.CredentialsChange{Password: new("mine")})
+	if !errors.Is(err, models.ErrInvalidCredentials) || slices.Contains(w.steps, "change") || slices.Contains(w.steps, "end-all") {
 		t.Errorf("err = %v, steps = %q", err, w.steps)
 	}
 }
@@ -178,18 +178,18 @@ func TestAChangeSurvivesTheCallerLeaving(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	w := &world{}
-	if _, err := application.NewAccounts(identity{w}, users{w}).Register(ctx, "a@x.com", "old", models.Details{}); err != nil {
+	if _, err := accounts.New(identity{w}, users{w}).Register(ctx, "a@x.com", "old", models.Details{}); err != nil {
 		t.Error(err)
 	}
 }
 
 func TestSetRole(t *testing.T) {
-	w := &world{failing: map[string]error{"role user": application.ErrAccountNotFound}}
-	a := application.NewAccounts(identity{w}, users{w})
+	w := &world{failing: map[string]error{"role user": models.ErrAccountNotFound}}
+	a := accounts.New(identity{w}, users{w})
 	if err := a.SetRole(t.Context(), "id", models.RoleAdmin); err != nil {
 		t.Error(err)
 	}
-	if err := a.SetRole(t.Context(), "id", models.RoleUser); !errors.Is(err, application.ErrAccountNotFound) {
+	if err := a.SetRole(t.Context(), "id", models.RoleUser); !errors.Is(err, models.ErrAccountNotFound) {
 		t.Errorf("err = %v", err)
 	}
 	if err := a.SetRole(t.Context(), "id", "owner"); err == nil || len(w.steps) != 2 {

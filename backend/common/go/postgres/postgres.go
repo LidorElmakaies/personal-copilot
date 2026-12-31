@@ -39,6 +39,23 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
+// OpenSchema opens a service's database, then runs its migrations: the .sql files in the folder migrations of files.
+func OpenSchema(ctx context.Context, url, schema string, files fs.FS) (*pgxpool.Pool, error) {
+	migrations, err := fs.Sub(files, "migrations")
+	if err != nil {
+		return nil, fmt.Errorf("find the migrations: %w", err)
+	}
+	pool, err := Open(ctx, url)
+	if err != nil {
+		return nil, fmt.Errorf("open the database: %w", err)
+	}
+	if err := Migrate(ctx, pool, schema, migrations); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return pool, nil
+}
+
 // Migrate runs the .sql files of files that haven't run yet, and keeps track of them in the service's own schema.
 // Two copies of a service starting at once take turns. No files is fine.
 func Migrate(ctx context.Context, pool *pgxpool.Pool, schema string, files fs.FS) (err error) {

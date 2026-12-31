@@ -6,13 +6,12 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 **personal-copilot**: an Android app (Expo/React Native, built as an APK) that computes Shabbat
 times and the Jewish calendar on the phone and keeps its reminders there as local notifications —
-no login, no server — plus the start of a backend: Gateway (KrakenD), the `users` service (Go, login and profiles), Keycloak and Postgres, with
-OTel observability, started with the stack. **There is no `finance` service yet:** the Finance tab needs login, but its data
+no login, no server — plus the start of a backend: Gateway (KrakenD), two Go services, `users` (login and profiles) and `finance` (no tables yet), Keycloak and Postgres, with
+OTel observability, started with the stack. **The app doesn't call `finance` yet:** the Finance tab needs login, but its data
 is a fake API in the app. Login is optional: only Finance, the Account screen and the hidden Admin tab need it.
-**Current work: the backend in Go, with Keycloak for login** —
-[`docs/plans/go-backend/plan.md`](docs/plans/go-backend/plan.md), before Finance B2: `users` is done, `finance`
-is next. **At the start of a session on the backend, ask the user the questions at the top of that plan.** What the services must answer: [`contract.md`](docs/plans/go-backend/contract.md).
-Then **the Finance plan** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
+**The backend is in Go, with Keycloak for login** —
+[`docs/plans/go-backend/plan.md`](docs/plans/go-backend/plan.md), done. **At the start of a session on the backend, ask the user the questions at the top of that plan.** What the services must answer: [`contract.md`](docs/plans/go-backend/contract.md).
+**Current work: the Finance plan, from Stage B2** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
 design in [`docs/plans/finance/README.md`](docs/plans/finance/README.md), its screens in the Claude
 design canvas linked at the top of the plan; read them before working on the feature. The Hebrew plan
 ([`docs/plans/hebrew/plan.md`](docs/plans/hebrew/plan.md)) is done (signed off 2026-11-14), so every
@@ -25,7 +24,7 @@ phase) — never saved up for the end.
 
 Runs on the user's personal PC, reached from their phone via **Tailscale**. The PC runs `apk`
 (`devops/apk/`): a Caddy serving the APK registry the app installs and updates from, published on
-`127.0.0.1:8081` — and `krakend` (Gateway), `users`, `keycloak` and `postgres`. `tailscale serve`
+`127.0.0.1:8081` — and `krakend` (Gateway), `users`, `finance`, `keycloak` and `postgres`. `tailscale serve`
 (`devops/tailscale/serve.js`) puts the registry behind HTTPS at `https://<pc>.ts.net/apk/`, and
 `gateway` (the only backend service published to the host, on `127.0.0.1:8000`) at `:8443` —
 Android blocks plain HTTP. See
@@ -67,7 +66,7 @@ every agent in `.claude/agents/` too. Also in [README.md](README.md).
 
 Every version lives in [`version/versions.json`](version/versions.json), one per deployable
 component (`frontend`, `gateway`, `users`, `finance`) — each component's own;
-there's no project-wide version. `finance` has an entry but no service yet. Semver `MAJOR.MINOR.PATCH`: major = breaks or changes how the app
+there's no project-wide version. Semver `MAJOR.MINOR.PATCH`: major = breaks or changes how the app
 works, minor = a feature or an important API/route change, patch = a small fix; bumping one part
 resets the parts to its right. Test builds while fixing are `-test.N` (`1.3.0-test.1`, `-test.2`, …);
 the release drops it (`1.3.0`). Bump only with `node scripts/version.js` — it applies those rules; it
@@ -100,14 +99,14 @@ Applies to every agent in `.claude/agents/` too.
 ## Repo layout
 
 ```
-backend/                  one folder per service: users/ (Go); common/go/, the code Go services share; go.mod and
+backend/                  one folder per service: users/ and finance/ (Go); common/go/, the code Go services share; go.mod and
                           Dockerfile, for every Go service
 frontend/                 Expo/React Native app, built as an Android APK;
                           src/lib/jewish-calendar/ holds the calendar maths;
                           maestro/ the phone smoke-test flows
-devops/                   docker-compose.yml (app stack: apk, krakend, users, keycloak, postgres)
+devops/                   docker-compose.yml (app stack: apk, krakend, users, finance, keycloak, postgres)
                           + krakend/ (Gateway: KrakenD's krakend.json, its compose file)
-                          + users/ (the users service's compose file)
+                          + users/, finance/ (the Go services' compose files)
                           + keycloak/ (Keycloak: its realm file, its compose file)
                           + test-accounts/ (the tool scripts/test-accounts.js runs, profile "tools")
                           + apk/ (Caddy serving the APK registry at /apk/)
@@ -120,7 +119,7 @@ devops/                   docker-compose.yml (app stack: apk, krakend, users, ke
                           Gateway via a shared Docker network)
 docs/specs/               services.md, architecture.md (Mermaid diagrams) —
                           source of truth for how it's wired
-docs/<name>/              environment.md — every variable it reads (devops, frontend, gateway, users)
+docs/<name>/              environment.md — every variable it reads (devops, finance, frontend, gateway, users)
 docs/backend/             conventions.md — the rules of every backend service, in any language
 docs/plans/               staged feature plans; each links its screens, a Claude design
                           canvas (see .claude/agents/frontend.md) — no HTML mockups in the repo
@@ -145,7 +144,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   bell), Calendar (Jewish-calendar month; the user's own reminders, added and edited in a bottom
   sheet), Finance (`docs/plans/finance/`; every screen's data from `financeSlice` over a fake API in the app —
   `finance/services/`, `EXPO_PUBLIC_FAKE_API`, seeded from `finance/mocks/` and kept in memory until the app reloads;
-  no finance backend yet; entry changes the server didn't get wait in
+  the app doesn't call the `finance` service yet; entry changes the server didn't get wait in
   a persisted outbox, sent by `OutboxSender` on start, in the foreground and every minute: the month's entries with search, filters and sort, "Spent this
   month", the add/edit sheet with photos (the real camera and gallery, `shared/device/photoPickerService.js`; sent after their entry from a persisted photo queue, with their progress), an entry's details, the monthly check of a card statement (the file from Android's file picker, `shared/device/documentPickerService.js`) —
   upload or paste, reading (followed on the fake by its status), the review, answering its charges, the month closed, all on the fake — and its settings
@@ -177,8 +176,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   every published APK.
 - **gateway** (`devops/krakend/`, compose service `krakend`) — [KrakenD CE](https://github.com/krakend/krakend-ce)
   (`krakend:3.0.7`), configured by `krakend.json` with no code of ours. It runs with the stack; the app calls it to
-  log in (the Finance tab), from Account and from the hidden Admin tab. **`finance`, which one
-  route names, doesn't exist yet**: that route's requests get a `500`. HTTP; the only backend service reachable from outside the Docker
+  log in (the Finance tab), from Account and from the hidden Admin tab. HTTP; the only backend service reachable from outside the Docker
   network (`127.0.0.1:8000`).
   - **Routes:** each route is one endpoint in `krakend.json`, and anything unlisted is a `404`. To `users`:
     `/auth/*` and `/users/me*`. To `finance`: `GET /finance/ping`.
@@ -196,12 +194,15 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   sees: the app has its own login screens. It keeps only the account's id, `is_test` and the profile, in the schema
   `users`. A change over both systems is undone or can be repeated when half of it fails. Nobody is made an admin
   automatically: `scripts/admin.js` does it. See `docs/specs/services.md#users`, `docs/users/environment.md`.
+- **finance** (`backend/finance/`, `devops/finance/`) — Go, port 8002, Docker network only. So far only `GET /finance/ping` and
+  `/health`; its tables and routes come with Finance B2. It connects to Postgres as its own user, `finance`, which reaches only the
+  schema `finance` and may reference `users.users(id)`. See `docs/specs/services.md#finance`, `docs/finance/environment.md`.
 - **keycloak** (`devops/keycloak/`) — [Keycloak](https://www.keycloak.org) 26.8.4: accounts, passwords, sessions and token
   keys, for the `users` service. No published port, no admin account, no web pages. The
   realm is a file, `personal-copilot-realm.json`, read only when the realm doesn't exist yet (see its README). Its data is
   the schema `keycloak`. Test: `scripts/keycloak.test.js`. See `docs/specs/services.md#keycloak`.
 - **postgres** (`devops/postgres/`) — `postgres:16-alpine`, database `personal_copilot`. `postgres-init` is
-  where each service's schema gets created: `keycloak` and `users`.
+  where each service's schema gets created: `keycloak`, `users` and `finance`, with `finance`'s database user.
 
 ## First run
 
@@ -212,7 +213,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
    `APK_REGISTRY_URL` (or the Gateway URL into `GATEWAY_PUBLIC_URL`, whose host it defaults to).
 3. `cd devops/observability && docker compose up -d` first (Gateway joins its network,
    declared `external: true`), then `cd devops && docker compose up -d` — starts `apk` (the
-   registry at `https://<pc>.ts.net/apk/`), `krakend` (Gateway), `users`, `keycloak` and `postgres`.
+   registry at `https://<pc>.ts.net/apk/`), `krakend` (Gateway), `users`, `finance`, `keycloak` and `postgres`.
 4. Build and publish the APK (see Commands), then install it from that page on the phone.
 
 ## Commands
@@ -289,10 +290,10 @@ Stack: see "First run" above — `devops/observability` up first, then `docker c
 
 ## Architecture
 
-**Backend** — Gateway, `users`, Keycloak and Postgres run. Before writing a service, read
+**Backend** — Gateway, `users`, `finance`, Keycloak and Postgres run. Before writing a service, read
 `docs/backend/conventions.md` (clean/hexagonal layering: API → Application → Infrastructure, plus a `models/` domain
 layer) and `.claude/agents/backend/backend-go.md`. Postgres is one instance: one database, `personal_copilot`, a
-schema per table-owning service, each writing only its own; today `users`, and `keycloak`, which is Keycloak's.
+schema per table-owning service, each writing only its own; today `users`, `finance`, and `keycloak`, which is Keycloak's.
 
 **Frontend** — Expo Router, file-based routing, `(auth)`/`(tabs)` groups; the route files only
 render a screen from a feature folder, `src/features/<name>/` (`shabbat`, `calendar`, `reminders`,
@@ -308,7 +309,7 @@ Theming is a two-layer pipeline ported from `ask-my-crawl`, minus its Gluestack 
 `isDark`/`colors`/`colorMode` — the only way a screen should read colors). `src/shared/theme/colors.js`
 holds the two static palettes. See `frontend/README.md` and `.claude/agents/frontend.md`.
 
-**Observability** — `devops/observability/`: Gateway (traces and metrics), `users` (traces, metrics and logs) and Keycloak (traces) → OTLP/gRPC → Collector → fans out to Loki
+**Observability** — `devops/observability/`: Gateway (traces and metrics), `users` and `finance` (traces, metrics and logs) and Keycloak (traces) → OTLP/gRPC → Collector → fans out to Loki
 (logs), Prometheus (metrics), Tempo (traces), viewable in Grafana (`127.0.0.1:3001`, on this PC only, no JWT gate like `ask-my-crawl`'s admin-only proxy;
 every observability port is on `127.0.0.1` — the services reach them over the `observability` network). No
 dashboards are provisioned yet; see `.claude/agents/devops.md`'s "Grafana dashboards" section for
@@ -321,7 +322,7 @@ the rules to follow when adding one per service.
   whose Auth Service still publishes its port). `apk` is the one intentional exception (a static
   file server on `127.0.0.1:8081`, not a backend service) — see
   `.claude/memory/feedback_gateway_only_service_access.md`.
-- Backend: Application-layer code depends only on interfaces, never on a concrete Infrastructure type
+- Backend: Application-layer code depends only on the interfaces in `infrastructure`, never on a technology below them
   (`docs/backend/conventions.md`).
 - **The frontend only ever talks to Gateway, never a service behind it
   directly** — same hard rule as `ask-my-crawl`, carried over deliberately. The one exception is

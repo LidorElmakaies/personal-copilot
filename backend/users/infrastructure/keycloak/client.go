@@ -1,24 +1,20 @@
-// Package keycloak is the application's Identity: accounts, passwords and sessions, over Keycloak's token and admin APIs.
+// Package keycloak is infrastructure's Identity: accounts, passwords and sessions, over Keycloak's token and admin APIs.
 package keycloak
 
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
-	"path"
-	"strings"
 	"sync"
 	"time"
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
-	"personal-copilot/users/application"
 	"personal-copilot/users/models"
 )
 
@@ -47,140 +43,6 @@ func New(address, secret string) *Client {
 		users:  address + "/admin/realms/" + realm + "/users",
 		secret: secret,
 	}
-}
-
-// Create makes an account, with the role user, and returns its id.
-func (c *Client) Create(ctx context.Context, email, password string) (models.UserID, error) {
-	answer, err := c.manage(ctx, http.MethodPost, "", map[string]any{
-		"email":       email,
-		"enabled":     true,
-		"attributes":  roleAttribute(models.RoleUser),
-		"credentials": passwordCredential(password),
-	})
-	if err != nil {
-		return "", err
-	}
-	if answer.status != http.StatusCreated {
-		return "", refused(answer)
-	}
-	id := path.Base(answer.location)
-	if answer.location == "" {
-		return "", errors.New("keycloak didn't say the new account's id")
-	}
-	return models.UserID(id), nil
-}
-
-// SetRole changes an account's role and nothing else.
-func (c *Client) SetRole(ctx context.Context, id models.UserID, role models.Role) error {
-	route := "/" + url.PathEscape(string(id))
-	found, err := c.manage(ctx, http.MethodGet, route, nil)
-	if err != nil {
-		return err
-	}
-	if found.status != http.StatusOK {
-		return refused(found)
-	}
-	// Keycloak takes sent attributes as all there are, the email among them: without it, it would be cleared.
-	var account struct {
-		Email string `json:"email"`
-	}
-	if err := json.Unmarshal(found.body, &account); err != nil || account.Email == "" {
-		return errors.New("keycloak's account has no email")
-	}
-	return c.expectDone(ctx, http.MethodPut, route, map[string]any{"email": account.Email, "attributes": roleAttribute(role)})
-}
-
-// Change saves an email and a password in one call: Keycloak keeps both or neither.
-func (c *Client) Change(ctx context.Context, id models.UserID, change models.CredentialsChange) error {
-	body := map[string]any{}
-	if change.Email != nil {
-		body["email"] = *change.Email
-	}
-	if change.Password != nil {
-		body["credentials"] = passwordCredential(*change.Password)
-	}
-	return c.expectDone(ctx, http.MethodPut, "/"+url.PathEscape(string(id)), body)
-}
-
-// Delete removes an account and its sessions. One that's already gone is fine.
-func (c *Client) Delete(ctx context.Context, id models.UserID) error {
-	err := c.expectDone(ctx, http.MethodDelete, "/"+url.PathEscape(string(id)), nil)
-	if errors.Is(err, application.ErrAccountNotFound) {
-		return nil
-	}
-	return err
-}
-
-// EndAllSessions makes every refresh token of an account useless.
-func (c *Client) EndAllSessions(ctx context.Context, id models.UserID) error {
-	return c.expectDone(ctx, http.MethodPost, "/"+url.PathEscape(string(id))+"/logout", nil)
-}
-
-// Login checks a password and starts a session.
-func (c *Client) Login(ctx context.Context, email, password string) (models.UserID, models.Tokens, error) {
-	tokens, err := c.token(ctx, url.Values{"grant_type": {"password"}, "username": {email}, "password": {password}})
-	if errors.Is(err, errRefusedGrant) {
-		return "", models.Tokens{}, application.ErrInvalidCredentials
-	}
-	if err != nil {
-		return "", models.Tokens{}, err
-	}
-	id, err := subject(tokens.Access)
-	if err != nil {
-		return "", models.Tokens{}, err
-	}
-	return id, models.Tokens{Access: tokens.Access, Refresh: tokens.Refresh}, nil
-}
-
-// Refresh trades a refresh token for a new pair.
-func (c *Client) Refresh(ctx context.Context, refreshToken string) (models.Tokens, error) {
-	tokens, err := c.token(ctx, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}})
-	if errors.Is(err, errRefusedGrant) {
-		return models.Tokens{}, application.ErrInvalidRefreshToken
-	}
-	if err != nil {
-		return models.Tokens{}, err
-	}
-	return models.Tokens{Access: tokens.Access, Refresh: tokens.Refresh}, nil
-}
-
-// EndSession ends a refresh token's session. One that's no good is fine.
-func (c *Client) EndSession(ctx context.Context, refreshToken string) error {
-	answer, err := c.postForm(ctx, "/logout", url.Values{"refresh_token": {refreshToken}})
-	if err != nil {
-		return err
-	}
-	if answer.status == http.StatusNoContent || answer.refusedGrant() {
-		return nil
-	}
-	return answer.unexpected()
-}
-
-func roleAttribute(role models.Role) map[string][]string {
-	return map[string][]string{"role": {string(role)}}
-}
-
-func passwordCredential(password string) []map[string]any {
-	return []map[string]any{{"type": "password", "value": password, "temporary": false}}
-}
-
-// subject reads whose token it is. It came straight from Keycloak, so there's nothing to verify.
-func subject(accessToken string) (models.UserID, error) {
-	parts := strings.Split(accessToken, ".")
-	if len(parts) != 3 {
-		return "", errors.New("keycloak's access token isn't a JWT")
-	}
-	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return "", errors.New("keycloak's access token isn't base64")
-	}
-	var claims struct {
-		Subject string `json:"sub"`
-	}
-	if err := json.Unmarshal(payload, &claims); err != nil || claims.Subject == "" {
-		return "", errors.New("keycloak's access token has no sub")
-	}
-	return models.UserID(claims.Subject), nil
 }
 
 var errRefusedGrant = errors.New("keycloak refused the password or token")
@@ -319,11 +181,11 @@ func refused(a answer) error {
 	_, field := a.problem()
 	switch {
 	case a.status == http.StatusConflict:
-		return application.ErrEmailTaken
+		return models.ErrEmailTaken
 	case a.status == http.StatusNotFound:
-		return application.ErrAccountNotFound
+		return models.ErrAccountNotFound
 	case a.status == http.StatusBadRequest && (field == "email" || field == "username"):
-		return application.ErrEmailRefused
+		return models.ErrEmailRefused
 	default:
 		return a.unexpected()
 	}

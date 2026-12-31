@@ -1,6 +1,6 @@
 # Users environment
 
-What the `users` service reads (`backend/users/main.go`). It listens on 8001 and finds Keycloak at
+What the `users` service reads (`backend/users/config.go`). It listens on 8001 and finds Keycloak at
 `http://keycloak:8080`; neither is a variable. In Docker, the values
 come from `devops/docker.env` and its compose file's `environment:`; see
 [docs/devops/environment.md](../devops/environment.md).

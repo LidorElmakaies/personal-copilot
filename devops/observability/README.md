@@ -1,8 +1,8 @@
 # Observability stack
 
 OTel Collector -> fans out to Loki (logs), Prometheus (metrics), Tempo (traces) -> all viewable in
-Grafana. Gateway sends traces and metrics, `users` traces, metrics and logs, and Keycloak traces. The logs of Gateway and
-Keycloak go to stdout only, so Loki has only those of `users`.
+Grafana. Gateway sends traces and metrics, `users` and `finance` traces, metrics and logs, and Keycloak traces. The logs of Gateway and
+Keycloak go to stdout only, so Loki has only those of `users` and `finance`.
 
 ```bash
 docker compose up -d      # or: make up (same thing, nicer aliases — see Makefile)

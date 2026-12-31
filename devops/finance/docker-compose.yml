@@ -1,0 +1,26 @@
+services:
+  finance:
+    extends:
+      file: ../common.yml
+      service: _defaults
+    build:
+      context: ../../backend
+      args:
+        SERVICE: finance
+      additional_contexts:
+        version: ../../version
+    env_file:
+      - ../docker.env
+    environment:
+      # Its own database user, not docker.env's: it reaches only the schema finance (devops/postgres/docker-compose.yml).
+      - DATABASE_URL=postgres://finance:finance@postgres:5432/personal_copilot
+    # No ports: — internal-only (see .claude/memory/feedback_gateway_only_service_access.md).
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+      # Its migrations let finance's tables reference users.users.
+      users:
+        condition: service_healthy
+    networks:
+      - personal-copilot
+      - observability

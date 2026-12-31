@@ -29,8 +29,9 @@ Calendar, reminders and the app's updates keep working: none of them uses the ba
 ```
 backend/
   users/                      Go
-    main.go
-    api/  application/  models/  infrastructure/
+    main.go  config.go
+    api/                      one package per way in: httpapi/, cli/
+    application/  models/  infrastructure/
   finance/                    Go, the same
   llm/                        Python, from Finance B9
     pyproject.toml
@@ -205,12 +206,24 @@ grant, which the app's own login screens need.
 
 ## Stage G5: `finance` in Go
 
-- [ ] **G5.1 The service** — `backend/finance`: `/health`, `GET /finance/ping`, an empty `finance` schema with migrations on
+- [x] **G5.1 The service** — `backend/finance`: `/health`, `GET /finance/ping`, an empty `finance` schema with migrations on
   start, its compose file. It doesn't connect as `postgres` but as its own database user, `finance` (decided 2026-12-31),
-  which reaches only its own tables. Tried in the review: it owns the schema `finance`, and has `USAGE` on the schema `users` and
-  `REFERENCES (id)` on `users.users`, so the foreign key and its cascade work while reading `users` or `keycloak` is
-  refused. That grant goes in a `users` migration, because `postgres-init` runs before the table exists.
-- [ ] **G5.2 Docs sweep** — `docs/specs/`, CLAUDE.md, the READMEs and the agents describe the Go backend.
+  which reaches only its own tables.
+  *Done 2026-12-31:* `postgres-init` makes the user and its schema; a `users` migration lets it reference `users.users(id)` and
+  nothing more, with a test that the cascade works and that reading, deleting or adding anything there is refused.
+- [x] **G5.2 Docs sweep** — `docs/specs/`, CLAUDE.md, the READMEs and the agents describe the Go backend.
+  *Done 2026-12-31:* "Try it" below passed on the running stack, with a forged `X-User-Id` replaced by the token's. On the phone,
+  over Tailscale, the Admin tab showed all three services up.
+
+- [x] **G5.3 The ways in, apart** (asked 2026-12-31) — settings in `config.go`, HTTP in `api/httpapi`, with a folder each for
+  handlers, requests and answers, so
+  gRPC or a queue can join over the same application layer. The rule is in `backend-go.md`.
+  *Done 2026-12-31:* both services; `common/go/service` holds the start both had copied. No answer changed.
+- [x] **G5.4 Interfaces between the layers, and factories** (asked 2026-12-31) — `application` and `infrastructure` are
+  interfaces, with each implementation in a package below them, and a layer sees only the interfaces of the next. A factory for `infrastructure` and one for `application` decide what's built and whether it's shared.
+  The rules are in `backend-go.md`.
+  *Done 2026-12-31:* `users`, with `common/go/di`. `finance` has no store or use case yet, so its factories come with its first,
+  in Finance B2.
 
 **Try it:** `/finance/ping` through Gateway gives `401` without a token and `200` with one. The Admin tab shows Users and
 Finance with their versions. One request is one trace, from Gateway to Finance.

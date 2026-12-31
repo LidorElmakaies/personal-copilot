@@ -60,22 +60,26 @@ linters:
           files: ["**/application/**"]
           deny:
             - { pkg: personal-copilot/users/api, desc: application doesn't know its callers }
-            - { pkg: personal-copilot/users/infrastructure, desc: depend on an interface }
+            - { pkg: personal-copilot/users/infrastructure/, desc: "only the interfaces: infrastructure itself, never a technology" }
             - { pkg: personal-copilot/finance/api, desc: application doesn't know its callers }
-            - { pkg: personal-copilot/finance/infrastructure, desc: depend on an interface }
+            - { pkg: personal-copilot/finance/infrastructure/, desc: "only the interfaces: infrastructure itself, never a technology" }
             - { pkg: github.com/jackc/pgx, desc: SQL belongs in infrastructure }
             - { pkg: database/sql, desc: SQL belongs in infrastructure }
             - { pkg: net/http, desc: HTTP belongs in api and infrastructure }
         api:
-          files: ["**/api/**"]
+          files: ["**/api/**", "!$test"] # its tests fake the interfaces
           deny:
             - { pkg: personal-copilot/users/infrastructure, desc: api calls application }
+            - { pkg: personal-copilot/users/application/, desc: "only the interfaces: application itself, never an implementation" }
             - { pkg: personal-copilot/finance/infrastructure, desc: api calls application }
+            - { pkg: personal-copilot/finance/application/, desc: "only the interfaces: application itself, never an implementation" }
         infrastructure:
           files: ["**/infrastructure/**"]
           deny:
             - { pkg: personal-copilot/users/api, desc: infrastructure doesn't know the routes }
+            - { pkg: personal-copilot/users/application, desc: infrastructure doesn't know who uses it }
             - { pkg: personal-copilot/finance/api, desc: infrastructure doesn't know the routes }
+            - { pkg: personal-copilot/finance/application, desc: infrastructure doesn't know who uses it }
     forbidigo:
       analyze-types: true
       forbid:

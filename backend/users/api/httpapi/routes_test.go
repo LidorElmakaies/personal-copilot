@@ -1,17 +1,18 @@
-package api_test
+package httpapi_test
 
 import (
 	"context"
 	"errors"
-	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"personal-copilot/common/go/httpx"
-	"personal-copilot/users/api"
-	"personal-copilot/users/application"
+	"personal-copilot/common/go/buildinfo"
+	"personal-copilot/common/go/di"
+	"personal-copilot/users/api/httpapi"
+	"personal-copilot/users/application/factory"
+	"personal-copilot/users/infrastructure"
 	"personal-copilot/users/models"
 )
 
@@ -26,7 +27,7 @@ func (*stores) check(email, password string) (models.UserID, models.Tokens, erro
 		return "", models.Tokens{}, errors.New("secret detail")
 	}
 	if password != "password" {
-		return "", models.Tokens{}, application.ErrInvalidCredentials
+		return "", models.Tokens{}, models.ErrInvalidCredentials
 	}
 	return "me", models.Tokens{Access: "A", Refresh: "R"}, nil
 }
@@ -36,16 +37,16 @@ type identity struct{ *stores }
 func (identity) Create(_ context.Context, email, _ string) (models.UserID, error) {
 	switch email {
 	case "taken@x.com":
-		return "", application.ErrEmailTaken
+		return "", models.ErrEmailTaken
 	case "a..b@x.com":
-		return "", application.ErrEmailRefused
+		return "", models.ErrEmailRefused
 	}
 	return "me", nil
 }
 
 func (identity) Change(_ context.Context, _ models.UserID, change models.CredentialsChange) error {
 	if change.Email != nil && *change.Email == "taken@x.com" {
-		return application.ErrEmailTaken
+		return models.ErrEmailTaken
 	}
 	return nil
 }
@@ -57,7 +58,7 @@ func (i identity) Login(_ context.Context, email, password string) (models.UserI
 
 func (identity) Refresh(_ context.Context, token string) (models.Tokens, error) {
 	if token != "R" {
-		return models.Tokens{}, application.ErrInvalidRefreshToken
+		return models.Tokens{}, models.ErrInvalidRefreshToken
 	}
 	return models.Tokens{Access: "A2", Refresh: "R2"}, nil
 }
@@ -79,7 +80,7 @@ func (users) Delete(context.Context, models.UserID) error { return nil }
 
 func (u users) Find(_ context.Context, id models.UserID) (models.Profile, error) {
 	if id != "me" {
-		return models.Profile{}, application.ErrAccountNotFound
+		return models.Profile{}, models.ErrAccountNotFound
 	}
 	return models.Profile{Details: u.details, Location: u.at}, nil
 }
@@ -156,15 +157,18 @@ func TestRoutes(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			s := &stores{}
-			mux := http.NewServeMux()
-			api.AddRoutes(mux, application.NewAccounts(identity{s}, users{s}), application.NewProfiles(users{s}, now))
+			routes := httpapi.Routes(buildinfo.Info{}, factory.New(infrastructure.Providers{
+				Identity: di.Singleton(func() infrastructure.Identity { return identity{s} }),
+				Users:    di.Singleton(func() infrastructure.UserStore { return users{s} }),
+				Profiles: di.Singleton(func() infrastructure.ProfileStore { return users{s} }),
+			}, now))
 			method, path, _ := strings.Cut(c.route, " ")
 			request := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(c.body))
 			if c.user != "" {
 				request.Header.Set("X-User-Id", c.user)
 			}
 			answer := httptest.NewRecorder()
-			httpx.Wrap(mux).ServeHTTP(answer, request)
+			routes.ServeHTTP(answer, request)
 			if answer.Code != c.status || answer.Body.String() != c.want {
 				t.Errorf("%d %s", answer.Code, answer.Body)
 			}

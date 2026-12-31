@@ -19,7 +19,8 @@ services:
       timeout: 5s
       retries: 5
 
-  # One-shot, idempotent: the place to create each service's schema in personal_copilot, one line per schema.
+  # One-shot, idempotent: the place to create each service's schema in personal_copilot, and its database user if it has
+  # one. Finance's password is no secret, like postgres's: the user is there so a mistake in finance can't reach other data.
   # Runs on every `up` — the data dir already exists, so Postgres's own first-boot init scripts never would.
   postgres-init:
     extends:
@@ -41,6 +42,8 @@ services:
         psql -v ON_ERROR_STOP=1 <<'SQL'
         CREATE SCHEMA IF NOT EXISTS keycloak;
         CREATE SCHEMA IF NOT EXISTS users;
+        SELECT 'CREATE ROLE finance LOGIN PASSWORD ''finance''' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'finance') \gexec
+        CREATE SCHEMA IF NOT EXISTS finance AUTHORIZATION finance;
         SQL
     restart: "no"
     networks:

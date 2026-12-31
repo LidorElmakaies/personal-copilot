@@ -1,13 +1,14 @@
 # backend
 
 The services behind Gateway. What each one answers is in [docs/specs/services.md](../docs/specs/services.md), what's built
-next in [docs/plans/go-backend/plan.md](../docs/plans/go-backend/plan.md), and the rules they follow in [docs/backend/conventions.md](../docs/backend/conventions.md).
+next in [docs/plans/finance/plan.md](../docs/plans/finance/plan.md), and the rules they follow in [docs/backend/conventions.md](../docs/backend/conventions.md).
 
 Each service gets one folder here, named for what it does, whatever its language:
 
 | Folder | Language | |
 |---|---|---|
 | `users/` | Go | login, accounts and profiles, in front of Keycloak |
+| `finance/` | Go | the Finance tab's data: no tables yet |
 | `common/go/` | Go | the code Go services share |
 
 - `go.mod`, `.golangci.yml`, `Dockerfile`, `.dockerignore` — one of each for every Go service: the module, the linter's

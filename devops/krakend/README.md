@@ -7,8 +7,6 @@ to the host, on `127.0.0.1:8000` (container port 8080), and `tailscale serve` ex
 Its health check is KrakenD's `/__health`. It sends traces and
 metrics to the Collector as `gateway`; its logs go to stdout only (`docker compose logs krakend`), not to Loki.
 
-**`finance`, which one route names, isn't in the stack yet**: that route's requests get a `500`.
-
 To add a route: copy an endpoint in `krakend.json` with the same auth and rate tier, then run `node --test scripts/krakend.test.js`. Routes under
 `/auth/` are open and every other route must check the token; the test enforces both.
 

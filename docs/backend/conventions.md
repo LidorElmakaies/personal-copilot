@@ -1,8 +1,7 @@
 # Backend conventions — every language
 
 The rules every backend service follows, whatever it's written in. What's specific to Go is in its agent guide,
-[`backend-go.md`](../../.claude/agents/backend/backend-go.md). `users` is the first service;
-[the Go backend plan](../plans/go-backend/plan.md) builds the rest.
+[`backend-go.md`](../../.claude/agents/backend/backend-go.md). `users` and `finance` follow them.
 
 ## Boundaries
 
@@ -20,10 +19,19 @@ The rules every backend service follows, whatever it's written in. What's specif
 
 ## Layers
 
-`api` (HTTP, jobs: any entry point) → `application` (use cases, and the interfaces they need) → `infrastructure`
-(Postgres, HTTP clients: what implements those interfaces). `models` holds the domain types and imports nothing of ours.
+`api` (the ways in: HTTP, commands, later gRPC or a queue) → `application` (the use cases) → `infrastructure` (what's
+outside: Postgres, Keycloak). The last two are interfaces, with each implementation in a package below them, and a layer sees only
+the interfaces of the next one. `models` holds the domain types and imports nothing of ours.
 
-- Application code depends on interfaces, never on a concrete adapter, a framework or SQL.
+- Application code depends on the interfaces in `infrastructure`, never on a technology below them, a framework or SQL. They're
+  named for what they keep (`UserStore`), so files, SQL, NoSQL or the cloud can be behind them, and every implementation passes
+  the same tests.
+- Objects get what they need through their constructor. A factory for `infrastructure` chooses the technology, one for
+  `application` the implementation of each use case, and each says in one word whether an object is shared or new at each use.
+- A use case is written once, in `application`. Each way in is a package of its own under `api`, which only translates to and
+  from it, so another protocol never copies what the service does.
+- A file has one job: settings in one, routes in one, each handler in its own. Several files of one kind get a folder named
+  for it (`handlers`, `requests`, `answers`).
 - Table mappings stay in infrastructure; the application works with `models`.
 - Look for an existing helper before writing a check again. Changing one that other callers use is a cross-cutting
   change: propose it first.
@@ -31,7 +39,8 @@ The rules every backend service follows, whatever it's written in. What's specif
 ## Data
 
 - **One Postgres, one database (`personal_copilot`), a schema per service.** A service writes only its own schema. Add a
-  new schema to `postgres-init` in `devops/postgres/docker-compose.yml`.
+  new schema to `postgres-init` in `devops/postgres/docker-compose.yml`, with a database user of its own that owns it, as
+  `finance` has: Postgres then refuses it everything else.
 - A user's tables reference `users.users(id)` with `ON DELETE CASCADE`, so deleting an account deletes its data.
 - **Migrations only**, run when the service starts, never edited once committed.
 - **Money is whole agorot in an integer**, never a float. A day of spending is a `date` in Israel time.

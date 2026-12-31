@@ -15,18 +15,18 @@ Two independent Compose projects, joined by a shared `observability` Docker netw
 - `devops/` — the app stack; `docker compose up -d` starts all of it. `apk` (`devops/apk/`:
   `caddy:2-alpine` serving `devops/data/apk` read-only at `/apk/`, `/` and `/apk` redirecting
   there; published on `127.0.0.1:8081` — a static file server, not a backend service; root
-  `CLAUDE.md`'s "Key constraints"), and what runs of the backend — `finance` is still to come
-  (`docs/plans/go-backend/plan.md`):
+  `CLAUDE.md`'s "Key constraints"), and the backend:
   - `krakend`, the Gateway: `devops/krakend/`, `krakend:3.0.7` configured by `krakend.json`. It's the only *backend*
     service published to the host, port 8000 on `127.0.0.1` only, with health on `/__health`. It gets no
-    secret: it checks tokens with the public keys it fetches from `keycloak`. One route names
-    `finance`, which the stack doesn't have: a `500`. See its README.
+    secret: it checks tokens with the public keys it fetches from `keycloak`. See its README.
   - `users` (`devops/users/`): `backend/users`, port 8001, no `ports:`. It starts once `keycloak` is healthy.
+  - `finance` (`devops/finance/`): `backend/finance`, port 8002, no `ports:`. It connects as its own database user, `finance`, and
+    starts once `users` is healthy, whose migrations let its tables reference `users.users`.
   - `keycloak` (`devops/keycloak/`): accounts and tokens, for `users`. No
     `ports:`. It gets only `KEYCLOAK_USERS_SECRET` (at least 32 characters, or it won't start) and reads its realm file
     only when the realm doesn't exist: see its README before editing the file. `scripts/keycloak.test.js` checks it.
   - `postgres`: one instance, one database, a schema per table-owning service, each created by the
-    one-shot `postgres-init` (`keycloak` and `users`).
+    one-shot `postgres-init` (`keycloak`, `users`, and `finance` with its database user).
   - `test-accounts` (`devops/test-accounts/`): not a service but a tool, profile `tools` so `up` skips it;
     `node scripts/test-accounts.js` runs it (`docker compose run --rm -T`) to call `users` on the stack's network.
   - Every one of them extends `devops/common.yml`'s `_defaults` (restart, log rotation 10 MB × 3), a new
@@ -62,14 +62,14 @@ cd devops/observability && docker compose up -d          # first, every time
 cd devops && docker compose up -d
 ```
 `devops/docker-compose.yml` references `observability` as `external: true`, and Gateway,
-`users` and Keycloak join it — `docker compose up` in `devops/` fails outright ("network observability not
+`users`, `finance` and Keycloak join it — `docker compose up` in `devops/` fails outright ("network observability not
 found") if the telemetry stack has never been started. `apk` itself doesn't join it.
 
 ## Non-negotiables
 
 - **Reuse existing shared infrastructure** — a new service that needs Postgres points at the
   existing `postgres` container, it never gets its own instance. A new service with tables gets
-  one more `CREATE SCHEMA IF NOT EXISTS` line in `postgres-init` (`devops/postgres/docker-compose.yml`)
+  its own database user and schema in `postgres-init`, as `finance` has (`devops/postgres/docker-compose.yml`),
   in the shared `personal_copilot` database — never a database of its own — and `depends_on`
   `postgres-init: service_completed_successfully`, plus `users: service_healthy` if its tables reference `users.users`.
 - **A backend service's compose file**: `extends` `_defaults`, `env_file:` with `devops/docker.env`, each secret it needs named in `environment:` (from `devops/.env`), its own

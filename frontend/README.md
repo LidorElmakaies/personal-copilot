@@ -4,7 +4,7 @@ Expo/React Native app, built as an Android APK — optional login/register (the 
 tab (clock, dates, Shabbat times for the device's location, and a candle-lighting reminder bell),
 a Calendar tab (the Jewish-calendar month; the user's own reminders on it, added and
 edited in a bottom sheet), and a Finance tab (daily entries, the monthly card-statement check and its settings — all on
-the fake API in the app, no finance backend yet — `docs/plans/finance/`; it needs login). Each
+the fake API in the app, not connected to its service yet — `docs/plans/finance/`; it needs login). Each
 tab's top corner has two round buttons (`docs/plans/app-frame/`): a gear opening Settings
 (language — Hebrew mirrors the app right to left after a restart — theme, notifications,
 version) and the account button (your initial opening Account: email/password, profile, logout,

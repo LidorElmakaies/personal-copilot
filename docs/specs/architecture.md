@@ -17,6 +17,7 @@ flowchart LR
             Gateway["gateway (KrakenD)\n127.0.0.1:8000"]
             subgraph Docker["Docker network: personal-copilot"]
                 Users["users (Go)\n:8001, login and profiles"]
+                Finance["finance (Go)\n:8002, no tables yet"]
                 Keycloak["keycloak\n:8080, accounts and tokens"]
                 Postgres[("postgres\nDB personal_copilot, a schema per service")]
             end
@@ -29,15 +30,17 @@ flowchart LR
     TsServe -.->|":8443 → :8000"| Gateway
     Apk -->|"serves /apk/ (read-only)"| ApkRegistry
     Gateway -->|"/auth/*, /users/me*"| Users
+    Gateway -->|"/finance/ping"| Finance
     Gateway -->|"public keys"| Keycloak
     Users -->|"accounts, sessions, tokens"| Keycloak
     Users -->|"schema users"| Postgres
+    Finance -->|"schema finance, as its own user"| Postgres
     Keycloak -->|"schema keycloak"| Postgres
 ```
 
 `users` answers login and profiles, with the accounts in Keycloak; the phone never reaches either directly. Gateway checks
-each access token by itself, with Keycloak's public keys. One route of Gateway names `finance`, which the stack doesn't have
-yet ([`docs/plans/go-backend/plan.md`](../plans/go-backend/plan.md)): the Finance tab's data is a fake API in the app.
+each access token by itself, with Keycloak's public keys. `finance` has only its health and `/finance/ping`:
+the Finance tab's data is a fake API in the app.
 
 Without login, the app needs no backend: it computes the calendar on the phone
 (`frontend/src/lib/jewish-calendar/`), keeps its reminders there and fires them as local
@@ -47,7 +50,7 @@ notifications. What the PC serves it is `apk`, a Caddy container published on
 (`devops/tailscale/serve.js`) puts it behind HTTPS with the machine's `*.ts.net` certificate,
 `https://<pc>.ts.net/apk/` — Android blocks plain HTTP.
 
-Gateway (compose service `krakend`), `users`, `keycloak`, `postgres` and the one-shot `postgres-init` start with
+Gateway (compose service `krakend`), `users`, `finance`, `keycloak`, `postgres` and the one-shot `postgres-init` start with
 `apk` in the same `docker compose up -d`. Gateway is KrakenD CE, configured by `devops/krakend/krakend.json`,
 with no code of ours. Dashed is the path only logging in (the Finance tab), Account and the hidden Admin tab use:
 `tailscale serve` forwards `:8443` to Gateway, the address the APK bakes in when
@@ -303,7 +306,7 @@ sequenceDiagram
 ## Compose & build layout
 
 `devops/docker-compose.yml` only lists what to `include:` (one `devops/<unit>/docker-compose.yml`
-per unit: `apk`, `krakend` (Gateway), `users`, `keycloak` and `postgres` today), plus the shared `networks:`.
+per unit: `apk`, `krakend` (Gateway), `users`, `finance`, `keycloak` and `postgres` today), plus the shared `networks:`.
 `docker compose up -d` starts all of them. One more include, `test-accounts`, is a tool, not a service:
 its `tools` profile keeps `up` from starting it, and `node scripts/test-accounts.js` runs it
 (`docker compose run --rm -T test-accounts`) to call `http://users:8001` on the stack's own network, so a change to
@@ -316,17 +319,19 @@ applied per-service via `extends:` (YAML anchors don't resolve across the split 
 an option here). Every service of the app stack extends it, so each one's logs rotate the same way
 (json-file, 10 MB × 3). The two one-shots, `postgres-init` and `test-accounts`, also set `restart: "no"`.
 A new service extends `_defaults` too.
-`networks:` stays out of `common.yml` and per-service instead, since KrakenD, `users` and Keycloak, like anything that exports telemetry,
+`networks:` stays out of `common.yml` and per-service instead, since KrakenD, `users`, `finance` and Keycloak, like anything that exports telemetry,
 need `[personal-copilot, observability]` while `postgres` needs just
 `[personal-copilot]` and `apk` none (Compose's default network).
 A backend service's compose file has `env_file: devops/docker.env` (container-network addresses), and names each secret it needs
 in `environment:`, from `devops/.env`.
 
 **Postgres**: one instance, one database (`personal_copilot`, `POSTGRES_DB`), one schema per
-table-owning service, which connects with the shared `DATABASE_URL` and writes only its own schema.
+table-owning service, which writes only its own schema. `users` connects as `postgres` (`devops/docker.env`'s `DATABASE_URL`);
+`finance` as a database user of its own, which Postgres keeps out of every other schema, and so should each new service.
 `devops/postgres`'s `postgres-init` is a one-shot container where each schema is created if missing, on
 every `up` (idempotent; Postgres's own first-boot init scripts can't, once `devops/data/postgres`
-exists). It creates `users`, and `keycloak`, which Keycloak fills itself. Adding a service with tables = add its schema there.
+exists). It creates `users`, `finance` with its database user, and `keycloak`, which Keycloak fills itself. Adding a service with
+tables = add its schema and its user there.
 
 `devops/docker-compose.yml`'s `observability` network is declared `external: true` — the telemetry
 stack (`devops/observability/`) owns it and must already be running before the app stack's

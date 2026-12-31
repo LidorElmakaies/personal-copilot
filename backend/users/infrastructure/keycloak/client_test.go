@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"personal-copilot/users/application"
 	"personal-copilot/users/infrastructure/keycloak"
 	"personal-copilot/users/models"
 )
@@ -130,7 +129,7 @@ func TestSetRole(t *testing.T) {
 	}
 
 	f, client = start(t, always(http.StatusNotFound, "{}"))
-	if err := client.SetRole(t.Context(), "id-1", models.RoleAdmin); !errors.Is(err, application.ErrAccountNotFound) || len(f.calls) != 1 {
+	if err := client.SetRole(t.Context(), "id-1", models.RoleAdmin); !errors.Is(err, models.ErrAccountNotFound) || len(f.calls) != 1 {
 		t.Errorf("err = %v, calls = %q", err, f.calls)
 	}
 }
@@ -171,23 +170,23 @@ func TestRefusals(t *testing.T) {
 		body   string
 		want   error
 	}{
-		{"create: taken", create, 409, `{"errorMessage":"User exists with same email"}`, application.ErrEmailTaken},
-		{"create: bad email", create, 400, badField, application.ErrEmailRefused},
+		{"create: taken", create, 409, `{"errorMessage":"User exists with same email"}`, models.ErrEmailTaken},
+		{"create: bad email", create, 400, badField, models.ErrEmailRefused},
 		{"create: other 400", create, 400, `{"field":"role"}`, errOther},
 		{"create: 500", create, 500, `{"error":"unknown_error"}`, errOther},
-		{"login: wrong", login, 400, badGrant, application.ErrInvalidCredentials},
+		{"login: wrong", login, 400, badGrant, models.ErrInvalidCredentials},
 		{"login: 500", login, 500, `{}`, errOther},
 		{"login: our own fault", login, 400, `{"error":"unauthorized_client"}`, errOther},
 		{"login: not a token", login, 200, `<html>`, errOther},
-		{"refresh: used", refresh, 400, badGrant, application.ErrInvalidRefreshToken},
-		{"refresh: too long to read", refresh, 400, `{"error":"invalid_request"}`, application.ErrInvalidRefreshToken},
+		{"refresh: used", refresh, 400, badGrant, models.ErrInvalidRefreshToken},
+		{"refresh: too long to read", refresh, 400, `{"error":"invalid_request"}`, models.ErrInvalidRefreshToken},
 		{"refresh: 503", refresh, 503, `busy`, errOther},
 		{"end: already ended", end, 400, badGrant, nil},
 		{"end: 500", end, 500, ``, errOther},
 		{"delete: already gone", remove, 404, `{}`, nil},
 		{"delete: 500", remove, 500, ``, errOther},
 	}
-	known := []error{application.ErrInvalidCredentials, application.ErrInvalidRefreshToken, application.ErrEmailTaken, application.ErrEmailRefused, application.ErrAccountNotFound}
+	known := []error{models.ErrInvalidCredentials, models.ErrInvalidRefreshToken, models.ErrEmailTaken, models.ErrEmailRefused, models.ErrAccountNotFound}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			_, client := start(t, always(c.status, c.body))
@@ -233,7 +232,7 @@ func TestAWrongSecretIsOurFault(t *testing.T) {
 	server := httptest.NewServer(&fake{})
 	t.Cleanup(server.Close)
 	_, _, err := keycloak.New(server.URL, "wrong").Login(t.Context(), "a@x.com", "password")
-	if err == nil || errors.Is(err, application.ErrInvalidCredentials) || strings.Contains(err.Error(), "wrong") {
+	if err == nil || errors.Is(err, models.ErrInvalidCredentials) || strings.Contains(err.Error(), "wrong") {
 		t.Errorf("err = %v", err)
 	}
 }

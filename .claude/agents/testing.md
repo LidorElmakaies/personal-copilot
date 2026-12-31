@@ -17,7 +17,7 @@ features land, extend this file's priority list rather than starting from scratc
   realm file has its own, `scripts/keycloak.test.js`.
 - **Scripts and tools**: `*.test.js` beside each script in `scripts/`, `devops/android/`, `devops/go/` and
   `devops/maestro/`, run by Node's own test runner.
-- **Backend services**: `*_test.go` beside the code (`backend/users/`, `backend/common/go/`), run by `node devops/go/go.js check`.
+- **Backend services**: `*_test.go` beside the code (`backend/users/`, `backend/finance/`, `backend/common/go/`), run by `node devops/go/go.js check`.
   How they're written is in `.claude/agents/backend/backend-go.md`'s "Tests"; what each service answers is in
   `docs/specs/services.md`.
 
@@ -33,7 +33,7 @@ features land, extend this file's priority list rather than starting from scratc
 
    When `krakend.json` changes, also try the route through `127.0.0.1:8000`: the test reads the config, it doesn't
    run KrakenD. `node scripts/test-accounts.js token <n>` gives a token for it.
-2. **An account is never left in halves.** It's in Keycloak and in `users.users`: `backend/users/application/accounts_test.go`
+2. **An account is never left in halves.** It's in Keycloak and in `users.users`: `backend/users/application/accounts/accounts_test.go`
    fails each step in turn and checks what is undone.
 3. **Shabbat times follow Israel's calendar and clock, not the device's** (`frontend/src/lib/jewish-calendar/`).
    Pin real `@hebcal/core` output for known weeks (regular week, holiday Shabbat, Rosh Hashana's

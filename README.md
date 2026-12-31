@@ -8,10 +8,10 @@ add your own reminders on the calendar (once, daily, monthly or yearly, by the G
 date), kept on the phone and fired as local notifications (exact alarms, no server). The app is in
 English or Hebrew (right to left), picked in Settings. A Finance tab (daily spending entries, a
 monthly check of the card statement and a reminder on each card's statement day) runs on a fake API in the app, with
-example data and no finance backend yet ([docs/plans/finance/](docs/plans/finance/)).
+example data, not connected to its service yet ([docs/plans/finance/](docs/plans/finance/)).
 
 Login, which the Finance tab asks for, is served by the PC: Gateway (KrakenD) in front of a `users` service in Go, with
-Keycloak keeping the accounts. The `finance` service comes next ([docs/plans/go-backend/](docs/plans/go-backend/)).
+Keycloak keeping the accounts. A `finance` service in Go runs beside it, with no data yet.
 Everything else in the app works without a backend.
 
 See [CLAUDE.md](CLAUDE.md) for architecture, setup, and how this repo is organized —

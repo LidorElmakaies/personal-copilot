@@ -1,12 +1,11 @@
 # Services
 
-Gateway (KrakenD, `devops/krakend/`), `users` (Go, `backend/users/`), Keycloak (`devops/keycloak/`), the Android app
+Gateway (KrakenD, `devops/krakend/`), `users` and `finance` (Go, `backend/`), Keycloak (`devops/keycloak/`), the Android app
 (`frontend/`, with its calendar maths in `frontend/src/lib/jewish-calendar/`) and `apk`, the static APK registry. All but
 the app run in the compose stack. The app calls Gateway only to log in, from Account and from the hidden Admin tab (see
 [frontend](#frontend)); everything else in it works without a backend. See `architecture.md` for the topology diagram.
 
-There is no `finance` service yet ([`docs/plans/go-backend/plan.md`](../plans/go-backend/plan.md) builds it): the Finance
-tab needs login, but its data is a fake API in the app.
+`finance` runs, but the app doesn't call it yet: the Finance tab needs login, and its data is a fake API in the app.
 
 ## gateway
 
@@ -16,8 +15,7 @@ and name everywhere else is `gateway`. It is the only backend service reachable 
 on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topology"). HTTP only.
 
 - **Routes:** each route is one endpoint in `krakend.json`, with the same method and path on Gateway and on the
-  service it names (`http://users:8001`, `http://finance:8002`). There is no `finance` yet, so its route
-  answers `500` with an empty body. Anything unlisted is a `404`, and a known path with the wrong method a `405`. `no-op` encoding passes the
+  service it names (`http://users:8001`, `http://finance:8002`). Anything unlisted is a `404`, and a known path with the wrong method a `405`. `no-op` encoding passes the
   service's status and body through unchanged, and each endpoint lists the headers it forwards (`input_headers`):
   `Content-Type`, plus `X-User-Id` on routes behind login. A `GET` passes its query string on as sent.
   - `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/account` and
@@ -38,7 +36,7 @@ on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topol
     name. A static block adds Gateway's own entry, with its version from `version/versions.json` (flexible config,
     `FC_ENABLE`), and the list of services expected.
   - A service that doesn't answer is left out of the result (`X-KrakenD-Completed: false`), and the app shows it as
-    down (`frontend/src/features/account/utils/systemStatus.js`). For example, with no `finance`:
+    down (`frontend/src/features/account/utils/systemStatus.js`). For example, with `finance` down:
 
   ```json
   { "expected": ["users", "finance"],
@@ -112,6 +110,21 @@ Go, `backend/users/`, port 8001 on the Docker network only. Login, accounts and 
 - **Data:** the schema `users`. `users.users` (Keycloak's id, `is_test`, `created_at`) is what other services' tables
   reference, with `ON DELETE CASCADE`; `users.profiles` has the details. Emails, passwords and roles are only in Keycloak.
   `is_test` marks an account whose email ends in `.test`.
+
+## finance
+
+Go, `backend/finance/`, port 8002 on the Docker network only. It will keep the Finance tab's data; so far it has no tables, and
+the app doesn't call it ([`docs/plans/finance/plan.md`](../plans/finance/plan.md)'s Stage B2). Its variables are in
+[docs/finance/environment.md](../finance/environment.md).
+
+| Route | Answers |
+|---|---|
+| `GET /finance/ping` | `200` `{ ok: true, userId }`, from `X-User-Id` · `401` without it |
+| `GET /health` | `200` `{ status, service, version, builtAt, startedAt }` |
+
+- **Data:** the schema `finance`, over its own database user, `finance`. That user can reference `users.users(id)`, so a table's
+  `ON DELETE CASCADE` works, but it can't read or change any other schema. `postgres-init` makes the user and the schema; a `users`
+  migration gives the reference.
 
 ## keycloak
 
@@ -544,7 +557,7 @@ files go out as `application/vnd.android.package-archive`; the page and `latest.
 
 `version/versions.json` (repo root) holds one version per deployable component (`frontend`,
 `gateway`, `users`, `finance`), each its own; `gateway` versions `devops/krakend/`'s config, which reads it at
-start for Admin's status (there's no image to bake it into). `finance` has an entry but no service yet.
+start for Admin's status (there's no image to bake it into).
 Bumped only by
 `node scripts/version.js` (bump rules: `CLAUDE.md`'s "Versions" section; tests:
 `node --test scripts/version.test.js`):

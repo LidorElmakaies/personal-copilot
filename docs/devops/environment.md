@@ -5,8 +5,8 @@ scope — see `docs/specs/architecture.md#compose--build-layout` for the include
 behind this.
 
 - **`devops/docker.env`** (checked into git — no secrets) — `DATABASE_URL` and `OTEL_EXPORTER_OTLP_ENDPOINT` the
-  addresses on the Docker network, for each backend service's own `env_file:`. What each service reads is on its own page
-  ([users](../users/environment.md)).
+  addresses on the Docker network, for each backend service's own `env_file:`. `finance` sets its own `DATABASE_URL` over it. What each service reads is on its own
+  page ([users](../users/environment.md), [finance](../finance/environment.md)).
 - **`devops/.env`** (gitignored, copy of `devops/.env.example`) — read directly by `docker compose`
   when invoked from `devops/`: `KEYCLOAK_USERS_SECRET`, passed to Keycloak and to `users`:
   what the `users` service logs in to it with, at least 32 characters, or Keycloak won't start. Keycloak reads it
@@ -24,4 +24,4 @@ behind this.
   any of this).
 
 Startup order: `devops/observability` first, then `docker compose up -d` here (Gateway,
-`users` and Keycloak join its network, declared `external: true`). See root `CLAUDE.md`'s "First run".
+`users`, `finance` and Keycloak join its network, declared `external: true`). See root `CLAUDE.md`'s "First run".
