@@ -88,3 +88,20 @@ finds its own words (English or Hebrew) by the exact text of the ones marked *, 
 - Passwords, sessions, roles and emails are in Keycloak. `users.users` keeps only the id and `is_test`, so
   `test-accounts.js` has to get the emails some other way.
 - Tokens are signed with Keycloak's key (RS256). `JWT_SECRET` and `PASSWORD_PEPPER` go away.
+- Sending a used refresh token again also ends its session, so the pair that replaced it stops working too: whoever
+  holds a stolen token can't go on using it. The app sends one refresh at a time, so it doesn't meet this.
+
+What Keycloak answers, tried in G3 (`devops/keycloak/`), for whoever writes `users`:
+- **Managing accounts** needs a token asked for with `grant_type=client_credentials` and `scope=kc-admin-api`; without the
+  scope every admin call is a `401`.
+- A wrong password and an unknown email are both a `400` `invalid_grant`, and so is a refused refresh token. `users` turns
+  them into the `401`s above. Anything else from Keycloak is a `5xx`.
+- **A password under 8 characters is a `500`** from the admin API, though nothing is made: check the length first.
+- An email already taken, in any case, is a `409`. Keycloak stores emails in lower case.
+- `role` is a user attribute, `user` unless set. Only the admin API can set it, to `user` or `admin`.
+- Changing a password ends no session: `users` has to end them.
+
+The settings of KrakenD's token check that accepted Keycloak's tokens, for G4.6: `"alg": "RS256"`,
+`"jwk_url": "http://keycloak:8080/realms/personal-copilot/protocol/openid-connect/certs"`, `"disable_jwk_security": true`
+(the address is HTTP, inside the Docker network), `"cache": true` and
+`"issuer": "http://keycloak:8080/realms/personal-copilot"`; `propagate_claims`, `roles_key` and `roles` stay as they are.

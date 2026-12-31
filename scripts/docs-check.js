@@ -21,6 +21,7 @@ const DOCS_MAP = [
   { match: /^(?:backend\/(?:.*\.(?:go|sql)|go\.(?:mod|sum)|Dockerfile|\.dockerignore|\.golangci\.yml)$|devops\/go\/)/, docs: () => ['.claude/agents/backend/backend-go.md', 'backend/README.md', 'CLAUDE.md — Commands'] },
   { match: /^devops\/apk\//, docs: () => ['docs/specs/services.md — ## apk', 'frontend/README.md — APK registry'] },
   { match: /^(?:devops\/krakend\/|scripts\/krakend\.test\.js$)/, docs: () => ['docs/specs/services.md — ## gateway', 'docs/gateway/environment.md', 'devops/krakend/README.md', 'CLAUDE.md — What\'s implemented: gateway'] },
+  { match: /^(?:devops\/keycloak\/|scripts\/keycloak\.test\.js$)/, docs: () => ['docs/specs/services.md — ## keycloak', 'devops/keycloak/README.md', "CLAUDE.md — What's implemented: keycloak"] },
   { match: /^devops\/(?:([^/]+)\/)?/, docs: ([, dir]) => ['docs/specs/architecture.md — System topology, Compose & build layout', 'docs/devops/environment.md', ...(dir ? [`docs/${dir}/environment.md?`] : []), '.claude/agents/devops.md'] },
   { match: /^frontend\/((src|app)\/|index\.js$)/, docs: () => ['docs/specs/services.md — ## frontend', 'frontend/README.md', '.claude/agents/frontend.md', "CLAUDE.md — What's implemented: frontend"] },
   { match: /^frontend\/src\/lib\/jewish-calendar\//, docs: () => ['docs/specs/services.md — ## Calendar maths', 'frontend/src/lib/jewish-calendar/README.md'] },
@@ -51,7 +52,7 @@ const PATH_ALLOWLIST = [
 
 // What runs on the PC with a contract of its own, beside the Go services (goServices): each needs a `## <name>` section
 // in services.md and a node in the topology diagram. gateway is KrakenD (devops/krakend).
-const SERVICES = ['apk', 'gateway'];
+const SERVICES = ['apk', 'gateway', 'keycloak'];
 // Also allowed there: the app, and Tailscale in the diagram.
 const OTHER_SECTIONS = ['frontend'];
 const OTHER_NODES = ['frontend', 'tailscale'];

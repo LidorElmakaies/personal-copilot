@@ -1,0 +1,53 @@
+services:
+  # Accounts, passwords, sessions and token keys (personal-copilot-realm.json) — see this folder's README.
+  keycloak:
+    extends:
+      file: ../common.yml
+      service: _defaults
+    image: quay.io/keycloak/keycloak:26.8.4
+    # The realm is imported once, so a missing secret would stay in it: stop instead.
+    entrypoint:
+      - bash
+      - -c
+      - |
+        [ "$${#KEYCLOAK_USERS_SECRET}" -ge 32 ] || { echo "KEYCLOAK_USERS_SECRET must be at least 32 characters (devops/.env)" >&2; exit 1; }
+        exec /opt/keycloak/bin/kc.sh start --import-realm
+    env_file: !reset []
+    environment:
+      - KC_DB=postgres
+      - KC_DB_URL=jdbc:postgresql://postgres:5432/personal_copilot
+      - KC_DB_SCHEMA=keycloak
+      - KC_DB_USERNAME=postgres
+      - KC_DB_PASSWORD=postgres
+      - KC_DB_POOL_MAX_SIZE=10
+      # The tokens' issuer, whoever asks. HTTP: it never leaves the Docker network.
+      - KC_HOSTNAME=http://keycloak:8080
+      - KC_HTTP_ENABLED=true
+      - KC_CACHE=local
+      - KC_HEALTH_ENABLED=true
+      # Only `users` talks to it, over the token and admin APIs: no web pages.
+      - KC_FEATURES_DISABLED=account,account-api,admin
+      - KC_TRACING_ENABLED=true
+      - KC_TELEMETRY_ENDPOINT=http://otel-collector:4317
+      - KC_TELEMETRY_SERVICE_NAME=keycloak
+      # Put into the realm on its first import: what the `users` service logs in to Keycloak with.
+      - KEYCLOAK_USERS_SECRET=${KEYCLOAK_USERS_SECRET}
+    volumes:
+      - ./personal-copilot-realm.json:/opt/keycloak/data/import/personal-copilot-realm.json:ro
+    # Its Java takes a share of this limit, so without one it takes a share of the PC.
+    mem_limit: 1280m
+    # No ports: — internal-only (see .claude/memory/feedback_gateway_only_service_access.md).
+    # The image has no curl or wget.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep -q 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+      start_interval: 2s
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+    networks:
+      - personal-copilot
+      - observability

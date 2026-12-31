@@ -18,4 +18,5 @@ Each service gets one folder here, named for what it does, whatever its language
 - `.env.example` — copy it to `.env`. Compose needs that file to start the stack (`devops/common.yml`), though nothing
   reads its values; see [docs/devops/environment.md](../docs/devops/environment.md).
 
-Gateway, the one backend service that runs, is KrakenD: [devops/krakend/](../devops/krakend/README.md).
+Gateway and Keycloak run too, with no code of ours: [devops/krakend/](../devops/krakend/README.md) and
+[devops/keycloak/](../devops/keycloak/README.md).

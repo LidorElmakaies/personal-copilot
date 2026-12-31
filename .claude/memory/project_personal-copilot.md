@@ -18,7 +18,7 @@ source of truth for what exists** — this file only holds context that isn't in
 **Hosting**: the user's personal PC, reached from their phone over Tailscale. `devops/apk/` — a Caddy
 serving the APK registry at `https://<pc>.ts.net/apk/` (through `tailscale serve`), where installed
 apps check for updates; that address must never change or every installed phone loses its updates.
-Gateway and Postgres run alongside it; Gateway is published on `127.0.0.1` only. Since
+Gateway, Keycloak and Postgres run alongside it; Gateway is published on `127.0.0.1` only. Since
 2026-12-25 Gateway is KrakenD CE (`devops/krakend/krakend.json`): Finance plan Stage BK.
 Decided 2026-12-31: the backend is written in Go, with Keycloak behind a Go `users` service, and a Python `llm` service at
 Finance B9 (`docs/plans/go-backend/`). The TypeScript services were deleted the same day, to maintain one language less,

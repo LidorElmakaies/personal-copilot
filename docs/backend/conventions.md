@@ -1,7 +1,7 @@
 # Backend conventions — every language
 
 The rules every backend service follows, whatever it's written in. What's specific to Go is in its agent guide,
-[`backend-go.md`](../../.claude/agents/backend/backend-go.md). No service exists yet: only Gateway and Postgres run, and
+[`backend-go.md`](../../.claude/agents/backend/backend-go.md). No service exists yet: only Gateway, Keycloak and Postgres run, and
 [the Go backend plan](../plans/go-backend/plan.md) builds the rest.
 
 ## Boundaries

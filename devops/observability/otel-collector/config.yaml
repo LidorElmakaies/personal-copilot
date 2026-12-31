@@ -11,6 +11,10 @@ processors:
     check_interval: 1s
     limit_percentage: 75
     spike_limit_percentage: 20
+  # Keycloak puts the email of whoever logs in on its spans' events: ids only in Tempo.
+  transform/no-emails:
+    trace_statements:
+      - delete_matching_keys(spanevent.attributes, "^kc[.]details[.](username|.*email)$")
   batch:
     timeout: 1s
     send_batch_size: 1024
@@ -53,5 +57,5 @@ service:
       exporters: [prometheus]
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
+      processors: [memory_limiter, transform/no-emails, batch]
       exporters: [otlp/tempo]

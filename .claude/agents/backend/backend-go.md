@@ -10,7 +10,7 @@ the standard library first. No DI container, no framework, no `IThing` names.
 **Read first:** [`docs/backend/conventions.md`](../../../docs/backend/conventions.md), the rules of every backend service
 (boundaries, layers, data, telemetry). This file is only what's specific to Go.
 
-**No service exists yet:** only Gateway and Postgres run, and the module, `backend/`, holds only `common/go/`. The
+**No service exists yet:** only Gateway, Keycloak and Postgres run, and the module, `backend/`, holds only `common/go/`. The
 layout below is the target;
 [`docs/plans/go-backend/plan.md`](../../../docs/plans/go-backend/plan.md) says which stage builds what. Work one task at a
 time. The routes,

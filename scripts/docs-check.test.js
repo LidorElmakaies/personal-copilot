@@ -19,9 +19,9 @@ const BASE = {
   'devops/android/apk.js': "const url = setting('APK_URL');\n",
   'devops/.env.example': 'JWT_SECRET=x\nIMAGE_TAG=1\n# APK_URL=\n',
   'docs/devops/environment.md': '`JWT_SECRET`, `IMAGE_TAG` and `APK_URL`.\n',
-  'docs/specs/services.md': '# Services\n\n## gateway\n\n## apk\n\n## frontend\n\n## Versions\n',
+  'docs/specs/services.md': '# Services\n\n## gateway\n\n## keycloak\n\n## apk\n\n## frontend\n\n## Versions\n',
   'docs/specs/architecture.md':
-    '# Architecture\n\n## System topology\n\n```mermaid\nflowchart LR\n    subgraph Home["Home PC"]\n        Gateway["gateway\\n:8000"]\n        Apk["apk"]\n        Frontend["frontend"]\n        Postgres[("postgres")]\n    end\n```\n',
+    '# Architecture\n\n## System topology\n\n```mermaid\nflowchart LR\n    subgraph Home["Home PC"]\n        Gateway["gateway\\n:8000"]\n        Apk["apk"]\n        Keycloak["keycloak"]\n        Frontend["frontend"]\n        Postgres[("postgres")]\n    end\n```\n',
 };
 
 function repo(changes = {}) {
@@ -79,7 +79,7 @@ test('services: each service needs a services.md section and a topology node, an
     'docs/specs/services.md': `${BASE['docs/specs/services.md']}\n## calendar\n`,
     'docs/specs/architecture.md': BASE['docs/specs/architecture.md'].replace('    end', '        Cal["calendar"]\n    end'),
   });
-  assert.deepStrictEqual(stale, ['docs/specs/services.md:11 `## calendar` names no service', 'docs/specs/architecture.md:12 topology node `calendar` names no service']);
+  assert.deepStrictEqual(stale, ['docs/specs/services.md:13 `## calendar` names no service', 'docs/specs/architecture.md:13 topology node `calendar` names no service']);
 });
 
 // A Go service on top of BASE, documented everywhere.

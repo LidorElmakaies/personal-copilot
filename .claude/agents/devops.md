@@ -16,14 +16,17 @@ Two independent Compose projects, joined by a shared `observability` Docker netw
   `caddy:2-alpine` serving `devops/data/apk` read-only at `/apk/`, `/` and `/apk` redirecting
   there; published on `127.0.0.1:8081` — a static file server, not a backend service; root
   `CLAUDE.md`'s "Key constraints"), and what runs of the backend — no service is behind Gateway yet
-  (`docs/plans/go-backend/plan.md` adds them, and Keycloak):
+  (`docs/plans/go-backend/plan.md` adds them):
   - `krakend`, the Gateway: `devops/krakend/`, `krakend:3.0.7` configured by `krakend.json`. It's the only *backend*
     service published to the host, port 8000 on `127.0.0.1` only, with health on `/__health`. It gets only
     `JWT_SECRET` (`env_file: !reset []`), at least 32 bytes; `entrypoint.sh` writes it as a JWK file at start,
     removing the last one first so a restart doesn't fail. Its routes name `users` and `finance`, which the stack
     doesn't have: a `500`. See its README.
+  - `keycloak` (`devops/keycloak/`): accounts and tokens, for the `users` service to come; nothing calls it yet. No
+    `ports:`. It gets only `KEYCLOAK_USERS_SECRET` (at least 32 characters, or it won't start) and reads its realm file
+    only when the realm doesn't exist: see its README before editing the file. `scripts/keycloak.test.js` checks it.
   - `postgres`: one instance, one database, a schema per table-owning service, each created by the
-    one-shot `postgres-init` (none today).
+    one-shot `postgres-init` (only `keycloak` today).
   - `test-accounts` (`devops/test-accounts/`): not a service but a tool, profile `tools` so `up` skips it;
     `node scripts/test-accounts.js` runs it (`docker compose run --rm -T`) to call `users` on the stack's network, so
     its calls fail until that service exists.
@@ -60,7 +63,7 @@ cd devops/observability && docker compose up -d          # first, every time
 cd devops && docker compose up -d
 ```
 `devops/docker-compose.yml` references `observability` as `external: true`, and Gateway
-joins it — `docker compose up` in `devops/` fails outright ("network observability not
+and Keycloak join it — `docker compose up` in `devops/` fails outright ("network observability not
 found") if the telemetry stack has never been started. `apk` itself doesn't join it.
 
 ## Non-negotiables
@@ -83,7 +86,7 @@ found") if the telemetry stack has never been started. `apk` itself doesn't join
   `127.0.0.1`) is the one intentional exception — a static file server, not a backend service.
 - Every observability port is published on `127.0.0.1` only, never `0.0.0.0`, which
   puts them on the LAN: Grafana `127.0.0.1:3001` (plain admin/admin, opened on this PC),
-  the Collector's 4317/4318 for a local non-Docker run. Gateway reaches them over the `observability`
+  the Collector's 4317/4318 for a local non-Docker run. Gateway and Keycloak reach them over the `observability`
   network. No JWT gate like `ask-my-crawl`'s admin-only proxy — revisit (add real auth) before Grafana is
   ever reachable from beyond this PC.
 - **A backend image bakes in only its own entry of `version/versions.json`**, in a build stage of its own, so another
@@ -101,7 +104,7 @@ Hand off to the `docs` agent before considering an infra change finished: it syn
 
 ## Clean up after yourself
 
-CLAUDE.md's rule, here: leave the stack in its documented state — `apk`, `krakend` and `postgres` running, and the
+CLAUDE.md's rule, here: leave the stack in its documented state — `apk`, `krakend`, `keycloak` and `postgres` running, and the
 observability stack, unless the task says otherwise; remove containers, images, networks and volumes you created for a
 check; after
 deleting a service, remove its container and image by name (another project on this PC also uses the compose project

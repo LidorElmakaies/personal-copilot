@@ -1,7 +1,7 @@
 # Services
 
 Gateway (KrakenD, `devops/krakend/`), the Android app (`frontend/`, with its calendar maths in
-`frontend/src/lib/jewish-calendar/`) and `apk`, the static APK registry. Gateway runs with the rest of the compose
+`frontend/src/lib/jewish-calendar/`), Keycloak (`devops/keycloak/`, which nothing calls yet) and `apk`, the static APK registry. Gateway runs with the rest of the compose
 stack, and the app calls it only to log in, from Account and from the hidden Admin tab (see [frontend](#frontend)). See
 `architecture.md` for the topology diagram.
 
@@ -65,6 +65,32 @@ on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topol
 - **Usage stats** to KrakenD's makers are off (`USAGE_DISABLE=1`).
 - **Test:** `scripts/krakend.test.js` (host, no Docker) applies the safety rules above to every endpoint in
   `krakend.json`.
+
+## keycloak
+
+[Keycloak](https://www.keycloak.org) (`quay.io/keycloak/keycloak:26.8.4`): no code of ours, only the realm
+`personal-copilot`, `devops/keycloak/personal-copilot-realm.json`; how to change it is in `devops/keycloak/README.md`. It
+keeps accounts, passwords and sessions, and signs the access tokens. **Nothing uses it yet:** Gateway doesn't check its
+tokens, and the `users` service that will call it doesn't exist. No published port: only the Docker network reaches it, at
+`http://keycloak:8080`.
+
+- **Accounts:** an email (also the username, unique in any case), a password of at least 8 characters, and `role`: `user`
+  unless set, or `admin`. Only the admin API can set any of them. Nobody can register with Keycloak directly.
+- **Tokens:** `POST /realms/personal-copilot/protocol/openid-connect/token`, with the `users` client's secret.
+  - The access token is RS256 and lasts 15 minutes. It carries `sub` (the account's id), `email` and `role`, each one
+    string. Its issuer is `http://keycloak:8080/realms/personal-copilot`, and the public keys are at
+    `/realms/personal-copilot/protocol/openid-connect/certs`.
+  - The refresh token lasts 30 days, renewed at each use, and works once. Sending a used one again ends its session.
+- **The `users` client** is the only one with a secret, `KEYCLOAK_USERS_SECRET` (at least 32 characters, or Keycloak
+  won't start). It can manage users and nothing else.
+- **No admin account and no web pages:** the admin and account pages are off.
+- **Data:** the schema `keycloak` in `personal_copilot`, which Keycloak creates its own tables in. Sessions are there too,
+  so a restart logs nobody out.
+- **Memory:** limited to 1.25 GB; it uses 600 to 800 MB.
+- **Health:** `/health/ready` on its port 9000, used by the compose healthcheck.
+- **Telemetry:** traces go to the Collector as `keycloak`, which removes the emails Keycloak puts on them. Its logs go to
+  stdout only, and a failed login's line there has the email that was typed.
+- **Test:** `scripts/keycloak.test.js` (host, no Docker) checks these rules in the realm file.
 
 ## frontend
 

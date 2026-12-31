@@ -13,7 +13,8 @@ features land, extend this file's priority list rather than starting from scratc
 ## Where tests live
 
 - **The app**: `*.spec.{ts,js}` next to the file under test (see "Frontend" below).
-- **Gateway** is KrakenD, a config file: `scripts/krakend.test.js` checks its rules on the host.
+- **Gateway** is KrakenD, a config file: `scripts/krakend.test.js` checks its rules on the host. Keycloak's
+  realm file has its own, `scripts/keycloak.test.js`.
 - **Scripts and tools**: `*.test.js` beside each script in `scripts/`, `devops/android/`, `devops/go/` and
   `devops/maestro/`, run by Node's own test runner.
 - **Backend services**: there are none yet, so no tests; `node devops/go/go.js check` runs the Go ones.

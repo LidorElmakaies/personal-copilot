@@ -13,7 +13,10 @@ behind this.
   service in the stack lists it.
 - **`devops/.env`** (gitignored, copy of `devops/.env.example`) — read directly by `docker compose`
   when invoked from `devops/`: `JWT_SECRET`, passed explicitly into Gateway's (`krakend`'s) `environment:`, which
-  won't start without it ([gateway](../gateway/environment.md)). `node devops/android/apk.js
+  won't start without it ([gateway](../gateway/environment.md)); and `KEYCLOAK_USERS_SECRET`, passed to Keycloak:
+  what the `users` service will log in to it with, at least 32 characters, or Keycloak won't start. Keycloak reads it
+  only when it first makes the realm, so changing it later means changing it in both places
+  ([devops/keycloak/README.md](../../devops/keycloak/README.md)). `node devops/android/apk.js
   build` also reads it (an env var of the same name wins): `APK_REGISTRY_URL` — where the APK
   checks for updates, default `https://<GATEWAY_PUBLIC_URL's host>/apk/`; the build refuses when
   neither is set — and `GATEWAY_PUBLIC_URL`, baked in as `EXPO_PUBLIC_GATEWAY_ORIGIN`: optional

@@ -140,13 +140,18 @@ log lines, in Grafana; then it's deleted.
 
 ## Stage G3: Keycloak
 
-- [ ] **G3.1 Keycloak in the stack** — `devops/keycloak/`: a pinned image, a memory limit, its own Postgres schema, no
+- [x] **G3.1 Keycloak in the stack** — `devops/keycloak/`: a pinned image, a memory limit, its own Postgres schema, no
   published port, the realm as a file in git with no secrets in it.
-- [ ] **G3.2 Prove the token** — before any code depends on it:
+  *Done 2026-12-31:* 26.8.4, using 600 to 800 MB of its 1.25 GB. No admin account and no web pages: `users` will log in as itself,
+  allowed to manage users only. `scripts/keycloak.test.js` checks the realm file.
+- [x] **G3.2 Prove the token** — before any code depends on it:
   - it carries `sub`, `email` and `role` as one string;
   - it lasts 15 minutes, with a 30-day refresh token that works once;
   - KrakenD accepts it by public key, checks its issuer, and sets `X-User-Id`;
   - a user can't change their own `role`.
+  - *Done 2026-12-31:* all proven on a throwaway stack with the real compose and realm files, and a KrakenD of its own.
+    Refused with `401`: no token, an expired, an edited, an unsigned and an HS256 one, a refresh token, another issuer. A
+    login survives a Keycloak restart. What `users` must know about Keycloak's answers is in `contract.md`.
 
 **Try it** (on the PC, with Claude): on a test route, a real token passes; an expired one, an edited one and one of the
 old kind get `401`.

@@ -13,6 +13,7 @@
  "devops/observability": "Grafana, Loki, Prometheus, Tempo, OTel Collector (all on 127.0.0.1)",
  "devops/maestro": "Phone smoke tests in Docker (smoke.js)",
  "devops/tailscale": "HTTPS on the tailnet (serve.js)",
+ "devops/keycloak": "Keycloak: accounts, sessions and tokens (its realm file and compose file)",
  "devops/icons": "Renders the app's PNG icons",
  "docs": "How everything is wired",
  "docs/specs": "services.md and architecture.md: the source of truth",

@@ -10,7 +10,7 @@ English or Hebrew (right to left), picked in Settings. A Finance tab (daily spen
 monthly check of the card statement and a reminder on each card's statement day) runs on a fake API in the app, with
 example data and no finance backend yet ([docs/plans/finance/](docs/plans/finance/)).
 
-**Login doesn't work yet, so the Finance tab, which needs it, can't be used.** Only Gateway (KrakenD) and Postgres run;
+**Login doesn't work yet, so the Finance tab, which needs it, can't be used.** Only Gateway (KrakenD), Keycloak and Postgres run;
 the services behind Gateway are being built in Go ([docs/plans/go-backend/](docs/plans/go-backend/)), and login comes
 with stage G4 of that plan. Everything else in the app works without a backend.
 
@@ -40,7 +40,7 @@ Then:
 ```bash
 node devops/tailscale/serve.js     # prints https://<pc>.ts.net/apk/ and the Gateway URL (:8443)
 cd devops/observability && docker compose up -d   # first: Gateway joins its network
-cd devops && docker compose up -d                  # the APK registry, Gateway and Postgres
+cd devops && docker compose up -d                  # the APK registry, Gateway, Keycloak and Postgres
 ```
 
 Set the printed registry URL as `APK_REGISTRY_URL` in `devops/.env` (or the Gateway URL as
