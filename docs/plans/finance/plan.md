@@ -1409,7 +1409,8 @@ Starts after the Go backend plan ([`../go-backend/plan.md`](../go-backend/plan.m
   *Done 2026-12-31:* the outbox is each account's own, and the phone keeps a copy of the categories and cards. "Today" is the
   real one. A service that's down is an empty `500` from Gateway, which the app now reads as out of reach, or nothing would have
   waited in the outbox. A `401`, `408` or `429` no longer marks an entry refused. Until B3 the phone adds the month's total up;
-  photos and the monthly check stay examples until B5–B8 (the user's choice). **Not yet tried on the phone.**
+  photos and the monthly check stay examples until B5–B8 (the user's choice). Tried on the phone (0.7.0-test.12, over Tailscale):
+  add, edit and delete, a restart, `finance` stopped (an entry added after a restart waited and arrived once), log out and in.
 
 **Try it:** everything from U2–L4 again on the real server; stop `finance` → the outbox holds;
 start it → entries arrive once (Claude checks Postgres); reinstall the app → your entries are back.
