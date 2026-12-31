@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import * as adminService from '../services/adminService';
+import { errorKey } from '../utils/errorKey';
 import { clearAuth, deleteAccount } from './authSlice';
 
 export const fetchSystemStatus = createAsyncThunk(
@@ -8,7 +9,7 @@ export const fetchSystemStatus = createAsyncThunk(
     try {
       return await adminService.getSystemStatus(getState().auth.accessToken);
     } catch (err) {
-      return rejectWithValue(err.message);
+      return rejectWithValue(errorKey(err));
     }
   },
 );

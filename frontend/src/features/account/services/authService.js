@@ -1,11 +1,11 @@
 import { URLS } from '../../../shared/config/urls';
 import { parseErrorMessage } from '../../../shared/http/apiError';
 
-// Gateway's own 429 (5 a minute on these routes, per IP) has no body: a dictionary key instead, which
-// the screens translate like any error text (an unknown key shows as itself).
-export const TOO_MANY_ATTEMPTS = 'auth.tooManyAttempts';
-const errorText = (response) =>
-  response.status === 429 ? TOO_MANY_ATTEMPTS : parseErrorMessage(response);
+// As authorizedFetch's errors: the server's message, with its `status` (utils/errorKey.js gives the words).
+const failure = async (response) =>
+  Object.assign(new Error(await parseErrorMessage(response)), {
+    status: response.status,
+  });
 
 // No Redux knowledge — calls Gateway only. The user comes from the access token itself (utils/jwt).
 // firstName/lastName/phone are optional — undefined ones are left out of the body.
@@ -21,7 +21,7 @@ export async function register({
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password, firstName, lastName, phone }),
   });
-  if (!response.ok) throw new Error(await errorText(response));
+  if (!response.ok) throw await failure(response);
   return response.json(); // { access_token, refresh_token }
 }
 
@@ -31,7 +31,7 @@ export async function login({ email, password }) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  if (!response.ok) throw new Error(await errorText(response));
+  if (!response.ok) throw await failure(response);
   return response.json(); // { access_token, refresh_token }
 }
 
@@ -44,7 +44,7 @@ export async function refresh(refreshToken) {
     body: JSON.stringify({ refresh_token: refreshToken }),
   });
   if (response.status === 401 || response.status === 400) return null;
-  if (!response.ok) throw new Error(await errorText(response));
+  if (!response.ok) throw await failure(response);
   return response.json(); // { access_token, refresh_token }
 }
 
@@ -55,7 +55,7 @@ export async function logout(refreshToken) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refresh_token: refreshToken }),
   });
-  if (!response.ok) throw new Error(await errorText(response));
+  if (!response.ok) throw await failure(response);
 }
 
 // Authenticated by the current password in the body. A new password signs out every other session.
@@ -70,7 +70,7 @@ export async function updateAccount({
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, currentPassword, newEmail, newPassword }),
   });
-  if (!response.ok) throw new Error(await errorText(response));
+  if (!response.ok) throw await failure(response);
   return response.json(); // { access_token, refresh_token }
 }
 
@@ -81,5 +81,5 @@ export async function deleteAccount({ email, currentPassword }) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, currentPassword }),
   });
-  if (!response.ok) throw new Error(await errorText(response));
+  if (!response.ok) throw await failure(response);
 }

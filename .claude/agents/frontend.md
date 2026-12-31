@@ -582,7 +582,7 @@ hit" below).
   its language's mark in the dictionary: right-to-left `'\u200F{details}'` in `he.js`,
   left-to-right `'\u200E{details}'` in `en.js`. A left-to-right piece inside Hebrew (`••4821`,
   a dial code "+972") is an isolate (`\u2066…\u2069`); a piece that may be in either
-  language (the user's own text, as Finance's category in `entryDetails`; a server's error) is a
+  language (the user's own text, as Finance's category in `entryDetails`) is a
   first-strong isolate (`\u2068…\u2069`), laid out by its own first letter. Write them as
   escapes — the characters are invisible.
 - **Text grows with Android's font size only to 1.5×** (`plugins/withFontScaleCap.js`, native: in a rebuilt

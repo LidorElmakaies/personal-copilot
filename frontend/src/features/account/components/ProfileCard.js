@@ -99,7 +99,7 @@ function EditForm({ profile, onDone }) {
       <ProfileFields value={details} onChange={setDetails} />
       {error ? (
         <Alert variant="error">
-          {translate('account.saveFailed', { error })}
+          {translate('account.saveFailed', { error: translate(error) })}
         </Alert>
       ) : null}
       <FormActions
@@ -116,7 +116,7 @@ function EditForm({ profile, onDone }) {
 function profileSubtitle(translate, profile, status, error) {
   if (!profile) {
     return status === 'failed'
-      ? translate('account.loadFailed', { error })
+      ? translate('account.loadFailed', { error: translate(error) })
       : translate('account.loading');
   }
   const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ');

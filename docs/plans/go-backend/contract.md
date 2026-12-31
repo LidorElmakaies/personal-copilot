@@ -28,12 +28,14 @@ A body that breaks a rule is a `400`. Fields that aren't listed are ignored.
 
 **Profile:** `{ firstName, lastName, phone, location: { lat, lon, updatedAt } | null }`; a detail not set is `null`.
 
-**Errors:** `{ "statusCode", "message", "error" }`. The app shows `message`, a string or a list of strings:
-- `Invalid email or password`: the same for an unknown email and a wrong password.
+**Errors:** `{ "statusCode", "message", "error" }`. `message` is a string or a list of strings. The app never shows it: it
+finds its own words (English or Hebrew) by the exact text of the ones marked *, in `errorKey.js`, so keep those word for word:
+- `Invalid email or password` *: the same for an unknown email and a wrong password.
 - `Invalid or expired refresh token`
 - `At least one of newEmail or newPassword is required`
 - `Nothing to update`
-- `Account not found`
+- `Email is already registered` *: the `409`.
+- `Account not found` *
 
 **Rules**
 - An email is stored in lower case and is unique. Two registers at the same moment can't both pass.

@@ -501,7 +501,12 @@ export default {
   'auth.haveAccount': 'Already have an account?',
   'auth.logInLink': 'Log in',
   'auth.continueWithout': 'Continue without logging in',
+  'auth.wrongLogin': 'Wrong email or password',
+  'auth.emailTaken': 'This email is already registered',
   'auth.tooManyAttempts': 'Too many tries — wait a minute and try again.',
+  'error.offline':
+    "Couldn't reach the server — check your connection and try again.",
+  'error.unexpected': 'Something went wrong — try again in a moment.',
   'auth.sessionEnded': 'Your session ended — please log in again.',
   'profile.firstName': 'First name',
   'profile.lastName': 'Last name',
@@ -522,6 +527,7 @@ export default {
   'settings.notifyDefault': 'Turn on to get reminders here',
   'settings.notifyAllow':
     "Allow notifications for Personal Copilot in Android's settings, then come back.",
+  'account.notFound': 'This account no longer exists',
   'account.emailRequired': 'Email is required',
   'account.newPassword': 'New password',
   'account.keepPassword': 'Leave blank to keep it',

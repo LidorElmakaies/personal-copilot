@@ -226,7 +226,7 @@ is new):
   dictionary, `country.IL`), `RequireAuthNotice`'s button. `phoneError` and the slice's
   `SESSION_ENDED_NOTICE` now give dictionary keys, translated where shown (as `titleProblem`);
   `PASSWORD_REQUIREMENTS_HINT` gone for `auth.passwordHint` (`AccountCard` too). Errors the
-  Users Service sends stay as it sends them. Found on the phone: `SelectField`'s list opened under
+  Users Service sends stay as it sends them (2026-12-31: now in both languages, `errorKey`). Found on the phone: `SelectField`'s list opened under
   the field beside it in Hebrew (`measureInWindow` counts from the left, the mirrored `left` from
   the right — now flipped), and "+972" read "972+" in the Hebrew option (an isolate). Stories:
   `LoginScreen` (English, Hebrew, session ended), `RegisterScreen`, `ProfileFields` (a phone

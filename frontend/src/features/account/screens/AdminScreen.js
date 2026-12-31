@@ -109,7 +109,9 @@ function AdminStatus() {
           </View>
         </View>
         {error ? (
-          <Alert>{translate('admin.checkFailed', { error })}</Alert>
+          <Alert>
+            {translate('admin.checkFailed', { error: translate(error) })}
+          </Alert>
         ) : null}
         {services ? (
           <SystemStatus services={services} checkedAt={checkedAt} />

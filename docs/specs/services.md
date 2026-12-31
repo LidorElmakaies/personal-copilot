@@ -421,8 +421,9 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
 - **Logging in** — the tab's Log In and Register push `/login` and `/register`; their links to each
   other replace one with the other, so once logged in `AuthGate` goes one step back, to the tab
   that asked (Home when login was opened directly). Gateway's own `429` (5 tries a minute) has no
-  body: `authService` turns it into `auth.tooManyAttempts` ("Too many tries — wait a minute and try
-  again."), and the screens translate every error they show (a server message is its own text).
+  body: `errorKey` (`utils/errorKey.js`) words it as "Too many tries — wait a minute and try
+  again." It gives every failed account, profile or admin call a dictionary key — by the server's
+  exact message, else "no connection" or "something went wrong" — so an error is always in the app's language.
 - **Session ended** — only a refresh the server refuses (`400`/`401`: revoked by Log Out, account
   deletion or a password change elsewhere, or 30 days unused) signs out:
   `clearAuth({ notice: SESSION_ENDED_NOTICE })`. Offline, a `5xx` or `429` keeps the session.

@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import * as usersService from '../services/usersService';
+import { errorKey } from '../utils/errorKey';
 import { clearAuth, deleteAccount } from './authSlice';
 
 export const fetchProfile = createAsyncThunk(
@@ -8,7 +9,7 @@ export const fetchProfile = createAsyncThunk(
     try {
       return await usersService.getProfile(getState().auth.accessToken);
     } catch (err) {
-      return rejectWithValue(err.message);
+      return rejectWithValue(errorKey(err));
     }
   },
 );
@@ -22,7 +23,7 @@ export const updateProfile = createAsyncThunk(
         details,
       );
     } catch (err) {
-      return rejectWithValue(err.message);
+      return rejectWithValue(errorKey(err));
     }
   },
 );

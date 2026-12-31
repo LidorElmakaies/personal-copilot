@@ -4,6 +4,7 @@ import {
   createSlice,
 } from '@reduxjs/toolkit';
 import * as authService from '../services/authService';
+import { errorKey } from '../utils/errorKey';
 import { getUserFromToken, msUntilExpiry } from '../../../shared/utils/jwt';
 
 // The 15-min access token is renewed with the 30-day rotating refresh token (refreshSession) —
@@ -14,7 +15,7 @@ export const registerUser = createAsyncThunk(
     try {
       return await authService.register(payload);
     } catch (err) {
-      return rejectWithValue(err.message);
+      return rejectWithValue(errorKey(err));
     }
   },
 );
@@ -25,7 +26,7 @@ export const loginUser = createAsyncThunk(
     try {
       return await authService.login(payload);
     } catch (err) {
-      return rejectWithValue(err.message);
+      return rejectWithValue(errorKey(err));
     }
   },
 );
@@ -36,7 +37,7 @@ export const updateAccount = createAsyncThunk(
     try {
       return await authService.updateAccount(payload);
     } catch (err) {
-      return rejectWithValue(err.message);
+      return rejectWithValue(errorKey(err));
     }
   },
 );
@@ -48,7 +49,7 @@ export const deleteAccount = createAsyncThunk(
     try {
       await authService.deleteAccount(payload);
     } catch (err) {
-      return rejectWithValue(err.message);
+      return rejectWithValue(errorKey(err));
     }
   },
 );

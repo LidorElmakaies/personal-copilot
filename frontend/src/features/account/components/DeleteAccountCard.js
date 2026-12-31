@@ -80,7 +80,7 @@ function ConfirmForm({ email, onCancel }) {
       />
       {error ? (
         <Alert variant="error">
-          {translate('account.deleteFailed', { error })}
+          {translate('account.deleteFailed', { error: translate(error) })}
         </Alert>
       ) : null}
       <View style={styles.actions}>
