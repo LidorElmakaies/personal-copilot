@@ -17,6 +17,8 @@ const ROOT = path.join(__dirname, '..');
 // if that file exists. A label after ` — ` names the section to look at.
 const DOCS_MAP = [
   { match: /^backend\/\.env\.example$/, docs: () => ['docs/devops/environment.md', 'CLAUDE.md — First run'] },
+  { match: /^backend\/go\/(?:cmd|internal)\/(?!platform\/)([^/]+)\//, docs: ([, name]) => [`docs/specs/services.md — ## ${name}`, `docs/${name}/environment.md`, `CLAUDE.md — What's implemented: ${name}`] },
+  { match: /^(?:backend|devops)\/go\//, docs: () => ['.claude/agents/backend/backend-go.md', 'backend/README.md', 'CLAUDE.md — Commands'] },
   { match: /^devops\/apk\//, docs: () => ['docs/specs/services.md — ## apk', 'frontend/README.md — APK registry'] },
   { match: /^(?:devops\/krakend\/|scripts\/krakend\.test\.js$)/, docs: () => ['docs/specs/services.md — ## gateway', 'docs/gateway/environment.md', 'devops/krakend/README.md', 'CLAUDE.md — What\'s implemented: gateway'] },
   { match: /^devops\/(?:([^/]+)\/)?/, docs: ([, dir]) => ['docs/specs/architecture.md — System topology, Compose & build layout', 'docs/devops/environment.md', ...(dir ? [`docs/${dir}/environment.md?`] : []), '.claude/agents/devops.md'] },
@@ -47,8 +49,8 @@ const PATH_ALLOWLIST = [
   ...['net/http', 'net/http/httptest', 'log/slog', 'testing/synctest', 'time/tzdata', 'pgx/v5'], // Go import paths
 ];
 
-// What runs on the PC with a contract of its own: each needs a `## <name>` section in services.md and a node in the
-// topology diagram. gateway is KrakenD (devops/krakend).
+// What runs on the PC with a contract of its own, beside the Go services (goServices): each needs a `## <name>` section
+// in services.md and a node in the topology diagram. gateway is KrakenD (devops/krakend).
 const SERVICES = ['apk', 'gateway'];
 // Also allowed there: the app, and Tailscale in the diagram.
 const OTHER_SECTIONS = ['frontend'];
@@ -130,6 +132,9 @@ function sections(text, level = 2) {
     body: text.slice(m.index, i + 1 < heads.length ? heads[i + 1].index : text.length),
   }));
 }
+
+/** The Go services: every folder in backend/go/cmd. */
+const goServices = (ctx) => [...new Set(ctx.files.map((f) => /^backend\/go\/cmd\/([^/]+)\//.exec(f)?.[1]).filter(Boolean))].sort();
 
 // ── a. file paths in docs exist ─────────────────────────────────────────────
 
@@ -232,17 +237,51 @@ function checkDevopsEnv(ctx) {
   return out;
 }
 
-// ── c. every service has a services.md section and a topology node ──────────
+// ── c. each Go service's variables ↔ docs/<service>/environment.md ─────────
+
+/** Variables a Go service reads, in its own code and in platform's: `env.String("X")`, `env.Or("X", …)`, `os.Getenv("X")`. */
+function goEnvReads(ctx, service) {
+  const reads = new Map();
+  const mine = new RegExp(`^backend/go/(?:cmd/${service}|internal/${service}|internal/platform)/.*\\.go$`);
+  for (const f of ctx.files.filter((x) => mine.test(x) && !x.endsWith('_test.go'))) {
+    const text = ctx.read(f);
+    for (const m of text.matchAll(/\.(?:String|Or|Getenv|LookupEnv)\(\s*"([A-Z][A-Z0-9_]*)"/g)) reads.has(m[1]) || reads.set(m[1], `${f}:${lineAt(text, m.index)}`);
+  }
+  return reads;
+}
+
+function checkGoEnv(ctx) {
+  const out = [];
+  for (const service of goServices(ctx)) {
+    const file = `docs/${service}/environment.md`;
+    const doc = ctx.read(file);
+    if (doc === null) {
+      out.push(problem(file, 1, `missing: backend/go/cmd/${service} has no environment page`));
+      continue;
+    }
+    const reads = goEnvReads(ctx, service);
+    for (const [v, where] of reads) if (!doc.includes(`\`${v}\``)) out.push(problem(file, 1, `${v} (read at ${where}) isn't documented`));
+    // A variable's own entry: - **`NAME`**
+    doc.split('\n').forEach((line, i) => {
+      const m = /^\s*- \*\*`([A-Z][A-Z0-9_]*)`/.exec(line);
+      if (m && !reads.has(m[1])) out.push(problem(file, i + 1, `${m[1]} is documented but ${service} doesn't read it`));
+    });
+  }
+  return out;
+}
+
+// ── d. every service has a services.md section and a topology node ──────────
 
 function checkServices(ctx) {
   const out = [];
+  const services = [...SERVICES, ...goServices(ctx)];
   const servicesFile = 'docs/specs/services.md';
   const heads = sections(ctx.read(servicesFile) ?? '').filter((s) => /^[a-z][\w-]*$/.test(s.title));
-  for (const name of SERVICES) {
+  for (const name of services) {
     if (!heads.some((s) => s.title === name)) out.push(problem(servicesFile, 1, `no \`## ${name}\` section`));
   }
   for (const s of heads) {
-    if (![...SERVICES, ...OTHER_SECTIONS].includes(s.title)) out.push(problem(servicesFile, s.line, `\`## ${s.title}\` names no service`));
+    if (![...services, ...OTHER_SECTIONS].includes(s.title)) out.push(problem(servicesFile, s.line, `\`## ${s.title}\` names no service`));
   }
   const archFile = 'docs/specs/architecture.md';
   const arch = ctx.read(archFile) ?? '';
@@ -255,19 +294,19 @@ function checkServices(ctx) {
     name: n[2].split(/\\n|\s/)[0],
     line: blockStart + lineAt(block[1], n.index),
   }));
-  for (const name of SERVICES) {
+  for (const name of services) {
     if (!nodes.some((n) => n.name === name)) out.push(problem(archFile, topo.line, `topology diagram has no \`${name}\` node`));
   }
   for (const n of nodes) {
     // Plain boxes are services; stores, people and external services have other shapes.
-    if (n.shape === '[' && ![...SERVICES, ...OTHER_NODES].includes(n.name)) {
+    if (n.shape === '[' && ![...services, ...OTHER_NODES].includes(n.name)) {
       out.push(problem(archFile, n.line, `topology node \`${n.name}\` names no service`));
     }
   }
   return out;
 }
 
-// ── d. versions.json ↔ CLAUDE.md's Versions section ─────────────────────────
+// ── e. versions.json ↔ CLAUDE.md's Versions section ─────────────────────────
 
 function checkVersions(ctx) {
   const versions = Object.keys(JSON.parse(ctx.read('version/versions.json') ?? '{}'));
@@ -283,7 +322,7 @@ function checkVersions(ctx) {
   ];
 }
 
-// ── e. no plan references outside docs/plans/ ──────────────────────────
+// ── f. no plan references outside docs/plans/ ──────────────────────────
 
 function checkPlanRefs(ctx) {
   const out = [];
@@ -302,6 +341,7 @@ function checkPlanRefs(ctx) {
 const CHECKS = {
   'doc paths exist': checkPaths,
   'devops/.env agrees': checkDevopsEnv,
+  "Go services' variables agree": checkGoEnv,
   'services documented': checkServices,
   'version components agree': checkVersions,
   'no plan references': checkPlanRefs,

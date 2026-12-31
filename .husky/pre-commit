@@ -1,1 +1,3 @@
-# Nothing to check before a commit yet: gofmt runs here once there is Go code (docs/plans/go-backend/plan.md, G2.1).
+# VS Code starts git without fnm's Node on PATH (Windows, then Linux).
+export PATH="$PATH:$(cygpath "$APPDATA" 2>/dev/null)/fnm/aliases/default:$HOME/.local/share/fnm/aliases/default/bin"
+npx lint-staged

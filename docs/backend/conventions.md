@@ -1,7 +1,7 @@
 # Backend conventions — every language
 
 The rules every backend service follows, whatever it's written in. What's specific to Go is in its agent guide,
-[`backend-go.md`](../../.claude/agents/backend/backend-go.md). No service exists yet: Gateway and Postgres run, and
+[`backend-go.md`](../../.claude/agents/backend/backend-go.md). No service exists yet: only Gateway and Postgres run, and
 [the Go backend plan](../plans/go-backend/plan.md) builds the rest.
 
 ## Boundaries
@@ -42,7 +42,7 @@ The rules every backend service follows, whatever it's written in. What's specif
 - `GET /health` answers `{ status, service, version, builtAt, startedAt }`; Gateway's `/admin/status` reads it. The
   version comes from `version/versions.json`, baked in by the Dockerfile. See `docs/specs/services.md#versions`.
 - Traces, metrics and logs go to the OTel Collector over OTLP/gRPC (`OTEL_EXPORTER_OTLP_ENDPOINT`), under the service's
-  own `OTEL_SERVICE_NAME`. An unreachable collector loses telemetry without failing the service.
+  own name. An unreachable collector loses telemetry without failing the service.
 - Trace context (`traceparent`) is passed on every call to another service, and into every background job.
 - Never put these in a log, a span or an error the client sees: passwords, tokens, card numbers, statement text, what an
   entry was for.

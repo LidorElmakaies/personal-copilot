@@ -143,10 +143,15 @@ Every component's version is in `version/versions.json`; `node scripts/version.j
 frontend's version. Gateway reports its own in the status the hidden Admin tab shows (admins only, so not until login
 works).
 
+## Commit hook
+
+Commits are checked by a git hook, set up once per PC with `npm install --no-package-lock` at the repo root. It runs
+`gofmt` on the staged Go files, in Docker, so Docker must be running to commit Go. Other commits aren't affected.
+
 ## Docs drift check
 
-`node scripts/docs-check.js` checks the docs against the code (paths they name, `devops/.env`'s variables,
-services, version components, no plan references) and exits
+`node scripts/docs-check.js` checks the docs against the code (paths they name, `devops/.env`'s and
+the Go services' variables, services, version components, no plan references) and exits
 1 on drift; `--changed` first lists the docs your uncommitted changes should update.
 
 ## Git rule for Claude and every agent

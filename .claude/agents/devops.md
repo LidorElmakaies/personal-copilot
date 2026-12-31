@@ -47,6 +47,9 @@ Two independent Compose projects, joined by a shared `observability` Docker netw
   mounting adb's key from the home folder (the one the phone already trusts); output in
   `devops/data/maestro/<time>/`.
   Opt-in, never part of `npm test` — see `.claude/agents/testing.md`'s "On the phone".
+- `devops/go/` — not a compose project: `Dockerfile` (Go, golangci-lint, govulncheck, all pinned; Go's version is
+  `go.mod`'s too), `go.js` and `go.test.js`. `node devops/go/go.js check | fmt | run <command>` runs them on `backend/go`,
+  with every cache in the volume `pc-go-cache`. `check` also starts a Postgres of its own for the tests and removes it.
 - `devops/icons/render.js` — not a compose project: renders the app's PNG icons in its own pinned
   Playwright image.
 - `devops/observability/` — `otel-collector`, `loki`, `prometheus`, `tempo`, `grafana`.
@@ -68,7 +71,8 @@ found") if the telemetry stack has never been started. `apk` itself doesn't join
   in the shared `personal_copilot` database — never a database of its own — and `depends_on`
   `postgres-init: service_completed_successfully`, plus `users: service_healthy` if its tables reference `users.users`.
 - **A backend service's compose file**: `extends` `_defaults`, `env_file: ../docker.env` (after `backend/.env`), its own
-  `OTEL_SERVICE_NAME`, a healthcheck on `/health`, networks `personal-copilot` and `observability`, no `ports:`.
+  networks `personal-copilot` and `observability`, no `ports:`. Its `build:` is `context: ../../backend/go`,
+  `args: SERVICE: <service>` and the `version` context below; the health check comes with the image.
 - **Pin every image version, never `:latest`.** An unpinned image silently drifting onto an
   incompatible config/schema (Tempo's 2.x -> 3.x break is the canonical example — a real historical
   incident, not a hypothetical) is a genuine failure mode here, not hygiene. Check the exact
@@ -109,6 +113,9 @@ containers, images or volumes (other compose projects on this PC) are never your
 Only Gateway sends telemetry: traces and metrics as `gateway`, set in `krakend.json`'s OpenTelemetry block; its logs
 stay on stdout. What a service must send is in `docs/backend/conventions.md`. An unreachable Collector means its data is
 lost, without an error in the service.
+
+In Grafana, a trace's "Related logs" and a log line's "Tempo" link go by the line's `trace_id` field, which a service's
+logs carry over OTLP (`devops/observability/grafana/provisioning/datasources/datasources.yaml`).
 
 ## Grafana dashboards — add one per service, following this rule
 

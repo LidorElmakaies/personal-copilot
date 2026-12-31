@@ -1,2 +1,7 @@
 # Shell scripts run inside Linux containers: keep LF even on a Windows checkout (core.autocrlf).
 *.sh text eol=lf
+# Go, its module files and the git hooks too: gofmt rewrites CRLF, and sh fails on it.
+*.go text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+.husky/* text eol=lf

@@ -10,7 +10,8 @@ the standard library first. No DI container, no framework, no `IThing` names.
 **Read first:** [`docs/backend/conventions.md`](../../../docs/backend/conventions.md), the rules of every backend service
 (boundaries, layers, data, telemetry). This file is only what's specific to Go.
 
-**No Go code exists yet, nor any other backend service:** only Gateway and Postgres run. The layout below is the target;
+**No service exists yet:** only Gateway and Postgres run, and the module, `backend/go/`, holds only `platform`. The
+layout below is the target;
 [`docs/plans/go-backend/plan.md`](../../../docs/plans/go-backend/plan.md) says which stage builds what. Work one task at a
 time. The routes,
 status codes and JSON to keep are in [`contract.md`](../../../docs/plans/go-backend/contract.md).
@@ -28,10 +29,17 @@ internal/<service>/
   application/               # use cases, and the interfaces they need
   models/                    # domain types and pure rules
   infrastructure/postgres/   # repositories, and migrations/*.sql (embedded)
-internal/platform/           # shared by services: otel, buildinfo, httpx, config, pgx pool
+internal/platform/           # shared by services: config, buildinfo, otel, httpx, postgres
 ```
 
 - A service never imports another service's package. `platform` imports no service.
+- What `platform` has, so you don't write it again:
+  - `config`: `Env.String` (required) and `Env.Or` (with a default); `Env.Err` names every missing variable at once.
+  - `buildinfo`: the service's version and build time, set by the Dockerfile.
+  - `otel`: `Start` sets up slog, traces and metrics, and returns what flushes them.
+  - `httpx`: `Handler` (a handler that returns an error), `Problem` (an error the client sees), `ReadJSON`, `WriteJSON`,
+    `UserID`, `Wrap` (span, log line, panics, unknown routes), `AddHealth`, `Serve`, `CheckHealth`.
+  - `postgres`: `Open` and `Migrate`.
 - Code moves to `platform` when a second service needs it, not before.
 - No `utils`, `common` or `helpers` package: name a package for what it provides.
 
@@ -55,8 +63,8 @@ library doesn't already do it. Check a library's current API on pkg.go.dev inste
 **Errors**
 - Wrap with what you were doing: `fmt.Errorf("load entry %s: %w", id, err)`. No "failed to".
 - Handle an error once: return it or log it, never both. The HTTP layer logs what reaches it.
-- Expected failures are sentinel errors or types in `application`, checked with `errors.Is` / `errors.As`. One function
-  in `api` turns them into status codes; anything unknown is a `500` with no detail.
+- Expected failures are sentinel errors or types in `application`, checked with `errors.Is` / `errors.AsType`. One function
+  in `api` turns them into an `httpx.Problem`; anything unknown is a `500` with no detail, logged by `httpx.Handler`.
 - Never discard an error silently. `panic` is for a bug at start-up, never for a request.
 
 **Context**
@@ -79,12 +87,14 @@ library doesn't already do it. Check a library's current API on pkg.go.dev inste
 - Tests run with `-race`.
 
 **HTTP**
-- Set `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout` and `IdleTimeout`; the zero values never time out.
+- `httpx.Serve` sets the server's timeouts; the zero values never time out.
   Upload and download routes set their own deadlines with `http.ResponseController`.
-- Limit every body with `http.MaxBytesReader` (`413` when passed). Decode with `DisallowUnknownFields`, then validate.
+- Read a JSON body with `httpx.ReadJSON` (100 kB, `413` when passed), then validate. Unknown fields are ignored: the
+  contract says so. Any other body gets its own `http.MaxBytesReader`.
 - One shared `http.Client` with a timeout per dependency. `http.DefaultClient` has none.
 - Always close a response body, and read it to the end so the connection is reused.
-- On `SIGTERM`: stop taking requests (`Server.Shutdown`), stop River, flush telemetry, close the pool — in that order.
+- On `SIGTERM`: stop taking requests (`httpx.Serve` returns), stop River, close the pool, flush telemetry — in that order,
+  within the 10 seconds Docker gives.
 
 **JSON**
 - A nil slice encodes as `null`: return an empty slice where the app expects a list.
@@ -94,7 +104,7 @@ library doesn't already do it. Check a library's current API on pkg.go.dev inste
 **Postgres**
 - Parameters (`$1`) always; never build SQL from input.
 - `pgx.CollectRows` with `RowToStructByName`, so rows are closed and errors checked.
-- Transactions through one helper that rolls back on error. No HTTP call inside a transaction.
+- Transactions through `pgx.BeginFunc`, which rolls back on error. No HTTP call inside a transaction.
 - Enqueue a job with River's `InsertTx`, in the transaction that writes its row.
 - Rely on constraints, not on a lookup first: turn a `23505` into the domain's "already exists".
 
@@ -108,7 +118,8 @@ library doesn't already do it. Check a library's current API on pkg.go.dev inste
 - Hand-written fakes of small interfaces; no mock generator.
 - **Rules** (matching, totals, parsing) are pure functions with plain unit tests. This is where most tests belong.
 - **API**: `httptest` against the real mux with fake stores: status, body, and that another user's id gets a `404`.
-- **Repositories**: real Postgres, behind `//go:build integration`, in a schema made for the run and dropped after.
+- **Repositories**: real Postgres, behind `//go:build integration`, each test in a schema of its own. `go.js check` starts
+  an empty Postgres for the run and puts its address in `TEST_DATABASE_URL`.
 - Fuzz the parsers of files and pasted text.
 - `t.Context()`, `t.Cleanup()` and `t.TempDir()` in place of hand-made clean-up.
 
@@ -116,9 +127,11 @@ library doesn't already do it. Check a library's current API on pkg.go.dev inste
 
 Telemetry starts first in `main`, through `platform`'s `otel` package, and is flushed on shutdown.
 
-- `otelhttp` around the server **and** every client's transport. Name server spans by route pattern, never by raw URL:
-  ids in names make every request its own series.
-- `otelpgx` as the pool's tracer. Keep query parameters off spans.
+- `httpx.Wrap` puts `otelhttp` around the server, with spans named by route pattern: ids in names make every request its
+  own series. Put `otelhttp` around every client's transport yourself.
+- `postgres.Open` traces each query, without its parameters.
+- A refused request's span says why: `app.problem` is the message the client got, and `app.request.unknown_fields` names
+  the body's top-level fields we don't know (names only, never values). So a `Problem`'s message must hold nothing private.
 - Go has no auto-instrumentation: a missing `ctx` is the usual cause of a missing child span. Check each call passes the
   one it received.
 - A job doesn't inherit the request's trace. Put the trace context in the job's metadata and link the job's span to it.
@@ -148,26 +161,30 @@ port. Benchmark before optimizing, and compare with `benchstat`.
 
 ## Docker
 
-- Multi-stage: build with `CGO_ENABLED=0` and `-trimpath`, run as non-root on a minimal pinned image.
-- A minimal image has no `wget`: give the binary a `healthcheck` subcommand, and use it in compose.
-- Copy `go.mod` and `go.sum` and download before copying the code, so the layer is cached.
-- Version info as in the conventions. The compose file extends `devops/common.yml`; see `.claude/agents/devops.md`.
+- One `backend/go/Dockerfile` for every service: the build argument `SERVICE` names `cmd/<service>` and its entry in
+  `version/versions.json`. The image holds the static program and the CA certificates, nothing else, and runs as non-root.
+- Its `HEALTHCHECK` runs `/service healthcheck`, as there's no shell or `wget`: each `main` answers that argument with
+  `httpx.CheckHealth` on its own port.
+- The compose file extends `devops/common.yml`; see `.claude/agents/devops.md`.
 
 ## Commands
 
-Run Go in its pinned Docker image, so a PC without Go works too. From the module's folder:
+Go and its checkers run in a pinned Docker image (`devops/go/`), so a PC without Go works too. From the repo root:
 
 ```bash
-gofmt -l .                  # prints nothing when clean
-go vet ./...
-golangci-lint run
-go test -race ./...         # needs cgo: the Debian-based golang image, not alpine
-govulncheck ./...
+node devops/go/go.js check             # every check at once: gofmt, go mod tidy, go vet, golangci-lint, go test -race, govulncheck
+node devops/go/go.js fmt
+node devops/go/go.js run go test -race -run 'Name/case' ./internal/...   # any command in the module
 ```
+
+- The linter's settings, `backend/go/.golangci.yml`, also enforce the layers and that services don't import each other. A
+  new service gets its own `depguard` rules there.
+- Silence a finding with `//nolint:<linter> // <why>`: the linter's name and the reason are required.
+- A new Go version goes in `go.mod`, `devops/go/Dockerfile` and `backend/go/Dockerfile` together.
 
 ## When you're done
 
-- The commands above pass, and you tried the route through Gateway, not only in tests.
+- `go.js check` passes, and you tried the route through Gateway, not only in tests.
 - Clean up (CLAUDE.md's rule): containers, test schemas and accounts you made.
 - Hand off to the `docs` agent: `docs/specs/`, the service's environment page, CLAUDE.md and this file.
 - Never stage or commit, and ask before bumping a version.

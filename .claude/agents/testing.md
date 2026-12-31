@@ -14,9 +14,10 @@ features land, extend this file's priority list rather than starting from scratc
 
 - **The app**: `*.spec.{ts,js}` next to the file under test (see "Frontend" below).
 - **Gateway** is KrakenD, a config file: `scripts/krakend.test.js` checks its rules on the host.
-- **Scripts and tools**: `*.test.js` beside each script in `scripts/`, `devops/android/` and `devops/maestro/`, run by
-  Node's own test runner.
-- **Backend services**: there is no service code, so no tests. How the Go services will be tested is in
+- **Scripts and tools**: `*.test.js` beside each script in `scripts/`, `devops/android/`, `devops/go/` and
+  `devops/maestro/`, run by Node's own test runner.
+- **Backend services**: there are none yet, so no tests; `node devops/go/go.js check` runs the Go ones.
+  How the Go services will be tested is in
   `.claude/agents/backend/backend-go.md`'s "Tests"; what they must answer is `docs/plans/go-backend/contract.md`.
 
 ## What actually matters here, in priority order
@@ -113,6 +114,10 @@ npm test            # Jest (jest-expo), every *.spec.{ts,js} under src/
 # from the repo root: the scripts' and Gateway's tests, then the APK publisher's
 node --test "scripts/*.test.js"
 node --test devops/android/apk.test.js
+
+# from the repo root: every Go check, then the tests of its script
+node devops/go/go.js check
+node --test devops/go/go.test.js
 
 # from the repo root: the phone smoke test (opt-in) and its own tests
 node devops/maestro/smoke.js [--quick] [--device <ip:port>]

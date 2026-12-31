@@ -1,0 +1,89 @@
+# The linter's settings; run with the other checks: node devops/go/go.js check
+version: "2"
+
+run:
+  build-tags: [integration]
+
+linters:
+  # On top of the default set (errcheck, govet, ineffassign, staticcheck, unused).
+  enable:
+    - bodyclose
+    - containedctx
+    - contextcheck
+    - copyloopvar
+    - depguard
+    - durationcheck
+    - errorlint
+    - exhaustive
+    - fatcontext
+    - forbidigo
+    - gocheckcompilerdirectives
+    - gosec
+    - makezero
+    - misspell
+    - modernize
+    - nilerr
+    - nilnesserr
+    - noctx
+    - nolintlint
+    - revive
+    - rowserrcheck
+    - sloglint
+    - spancheck
+    - sqlclosecheck
+    - unconvert
+    - unparam
+    - usetesting
+    - wastedassign
+  settings:
+    # The layers and boundaries of docs/backend/conventions.md. A new service gets its own rules here.
+    depguard:
+      rules:
+        platform:
+          files: ["**/internal/platform/**"]
+          deny:
+            - { pkg: personal-copilot/internal/users, desc: platform imports no service }
+            - { pkg: personal-copilot/internal/finance, desc: platform imports no service }
+        users:
+          files: ["**/internal/users/**"]
+          deny:
+            - { pkg: personal-copilot/internal/finance, desc: a service never imports another }
+        finance:
+          files: ["**/internal/finance/**"]
+          deny:
+            - { pkg: personal-copilot/internal/users, desc: a service never imports another }
+        models:
+          files: ["**/internal/*/models/**"]
+          deny:
+            - { pkg: personal-copilot, desc: models imports nothing of ours }
+        application:
+          files: ["**/internal/*/application/**"]
+          deny:
+            - { pkg: personal-copilot/internal/users/api, desc: application doesn't know its callers }
+            - { pkg: personal-copilot/internal/users/infrastructure, desc: depend on an interface }
+            - { pkg: personal-copilot/internal/finance/api, desc: application doesn't know its callers }
+            - { pkg: personal-copilot/internal/finance/infrastructure, desc: depend on an interface }
+            - { pkg: github.com/jackc/pgx, desc: SQL belongs in infrastructure }
+            - { pkg: database/sql, desc: SQL belongs in infrastructure }
+            - { pkg: net/http, desc: HTTP belongs in api and infrastructure }
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^http\.(DefaultClient|Get|Head|Post|PostForm)$
+          msg: no timeout; use a client of your own
+        - pattern: ^fmt\.Print(f|ln)?$
+          msg: log with slog
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    sloglint:
+      context: scope
+
+  exclusions:
+    presets: [comments] # comments only where the code can't say it: no required ones
+
+issues:
+  # Show everything: by default one problem hides the others on its line, and long lists are cut.
+  uniq-by-line: false
+  max-issues-per-linter: 0
+  max-same-issues: 0

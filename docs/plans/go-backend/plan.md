@@ -121,13 +121,22 @@ reminders work on the phone. No TypeScript is left in `backend/`.
 
 ## Stage G2: the Go module
 
-- [ ] **G2.1 The module and its checks** — `backend/go` with `go.mod`, the linter's settings, and one command that runs
+- [x] **G2.1 The module and its checks** — `backend/go` with `go.mod`, the linter's settings, and one command that runs
   format, vet, lint, tests with `-race`, and the vulnerability check in Docker. `gofmt` runs before a commit.
-- [ ] **G2.2 `platform`** — config from the environment, telemetry (traces, metrics, logs with the trace id), build info,
+  *Done 2026-12-31:* `node devops/go/go.js check` (Go 1.27.5) runs them at the same time, and `go mod tidy` too. Tried in
+  a throwaway clone: each one catches a planted fault, and the linter also refuses an import that breaks the layers or
+  crosses services. The hook formats staged Go through lint-staged; it works once `npm install` was run at the repo root.
+- [x] **G2.2 `platform`** — config from the environment, telemetry (traces, metrics, logs with the trace id), build info,
   the HTTP server (timeouts, body limit, errors in the contract's shape, clean shutdown), the Postgres pool, migrations
   and transactions. Tests for each.
-- [ ] **G2.3 The image** — one Dockerfile for every service: non-root, minimal, the service's version baked in, its own
+  *Done 2026-12-31:* transactions are pgx's own `BeginFunc`, which needs nothing from us. Unknown JSON fields are ignored,
+  as the contract says, and named on the trace, with the reason a request was refused. `go.js check`
+  gives the database tests a Postgres of their own. Grafana's links between a trace and its logs now go by the log line's `trace_id` field.
+- [x] **G2.3 The image** — one Dockerfile for every service: non-root, minimal, the service's version baked in, its own
   health check. `docs-check.js` finds Go services and the variables they read.
+  *Done 2026-12-31:* `backend/go/Dockerfile`, 32 MB with a service that uses all of `platform`. Tried with a throwaway one,
+  deleted since: one request was one trace with its query and its log lines, linked both ways in Grafana; a stop took
+  under a second; another service's bump rebuilt nothing.
 
 **Try it** (on the PC, with Claude): the check command passes. A throwaway service on `platform` shows one trace, with its
 log lines, in Grafana; then it's deleted.

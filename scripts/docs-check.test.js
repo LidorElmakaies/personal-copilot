@@ -82,6 +82,39 @@ test('services: each service needs a services.md section and a topology node, an
   assert.deepStrictEqual(stale, ['docs/specs/services.md:11 `## calendar` names no service', 'docs/specs/architecture.md:12 topology node `calendar` names no service']);
 });
 
+// A Go service on top of BASE, documented everywhere.
+const GO = {
+  'backend/go/cmd/users/main.go': 'package main\n\nvar url = env.String("DATABASE_URL")\n',
+  'backend/go/cmd/users/main_test.go': 'var x = os.Getenv("ONLY_IN_A_TEST")\n',
+  'backend/go/internal/users/api/a.go': 'var p = env.Or("PORT", "8001")\n',
+  'backend/go/internal/finance/api/a.go': 'var p = env.Or("OTHER_SERVICE", "1")\n',
+  'backend/go/internal/platform/otel/otel.go': 'var e = os.Getenv("OTEL_ENDPOINT")\n',
+  'docs/users/environment.md': '- **`DATABASE_URL`** — x\n- **`PORT`** — x\n- **`OTEL_ENDPOINT`** — x\n',
+  'docs/specs/services.md': `${BASE['docs/specs/services.md']}\n## users\n`,
+  'docs/specs/architecture.md': BASE['docs/specs/architecture.md'].replace('    end', '        Users["users"]\n    end'),
+};
+
+test('a Go service is found by its folder in cmd/, and passes when it is documented', () => {
+  const ctx = context(repo(GO));
+  for (const [name, check] of Object.entries(CHECKS)) assert.deepStrictEqual(check(ctx), [], name);
+  assert.deepStrictEqual(run('services documented', { ...GO, 'docs/specs/services.md': BASE['docs/specs/services.md'], 'docs/specs/architecture.md': BASE['docs/specs/architecture.md'] }), [
+    'docs/specs/services.md:1 no `## users` section',
+    'docs/specs/architecture.md:3 topology diagram has no `users` node',
+  ]);
+});
+
+test("a Go service's variables, platform's too, must be on its environment page, and nothing more", () => {
+  const name = "Go services' variables agree";
+  assert.deepStrictEqual(run(name, { ...GO, 'docs/users/environment.md': '- **`DATABASE_URL`** — x\n- **`OLD`** — x\n' }), [
+    "docs/users/environment.md:1 OTEL_ENDPOINT (read at backend/go/internal/platform/otel/otel.go:1) isn't documented",
+    "docs/users/environment.md:1 PORT (read at backend/go/internal/users/api/a.go:1) isn't documented",
+    "docs/users/environment.md:2 OLD is documented but users doesn't read it",
+  ]);
+  assert.deepStrictEqual(run(name, { ...GO, 'docs/users/environment.md': null }), [
+    'docs/users/environment.md:1 missing: backend/go/cmd/users has no environment page',
+  ]);
+});
+
 test("versions: versions.json and CLAUDE.md's Versions list must agree", () => {
   const extra = run('version components agree', { 'version/versions.json': '{ "gateway": "1.0.0", "frontend": "1.0.0", "ntfy": "1.0.0" }' });
   assert.deepStrictEqual(extra, ['CLAUDE.md:3 Versions list lacks `ntfy` (version/versions.json)']);
@@ -108,6 +141,8 @@ test('--changed maps each changed path to its docs, listing optional ones only i
     'scripts/tool.js',
     'docs/specs/services.md',
     'package.json',
+    'backend/go/internal/users/api/a.go',
+    'backend/go/internal/platform/httpx/server.go',
   ]);
   const get = (d) => docs.get(d) ?? [];
   assert.deepStrictEqual(get('CLAUDE.md — First run'), ['backend/.env.example']);
@@ -123,6 +158,8 @@ test('--changed maps each changed path to its docs, listing optional ones only i
   assert.deepStrictEqual(get('frontend/README.md'), ['frontend/src/x.js', 'frontend/src/lib/jewish-calendar/a.ts', 'frontend/src/x.spec.js', 'frontend/app.json']);
   assert.deepStrictEqual(get('.claude/agents/frontend.md'), ['frontend/src/x.js', 'frontend/src/lib/jewish-calendar/a.ts', 'frontend/src/x.spec.js', 'frontend/app.json']);
   assert.deepStrictEqual(get('CLAUDE.md — Versions, Commands'), ['scripts/tool.js']);
+  assert.deepStrictEqual(get('docs/users/environment.md'), ['backend/go/internal/users/api/a.go']);
+  assert.deepStrictEqual(get('.claude/agents/backend/backend-go.md'), ['backend/go/internal/users/api/a.go', 'backend/go/internal/platform/httpx/server.go']);
   assert.deepStrictEqual(unmapped, ['package.json']);
 });
 

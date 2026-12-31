@@ -100,7 +100,7 @@ Applies to every agent in `.claude/agents/` too.
 ## Repo layout
 
 ```
-backend/                  no code yet: README.md and .env.example, the variables services will share
+backend/                  go/: the Go module, with the code services share and no service yet; .env.example, the variables services will share
 frontend/                 Expo/React Native app, built as an Android APK;
                           src/lib/jewish-calendar/ holds the calendar maths;
                           maestro/ the phone smoke-test flows
@@ -111,6 +111,7 @@ devops/                   docker-compose.yml (app stack: apk, krakend, postgres)
                           + android/ (the APK builder image + apk.js: build/publish)
                           + maestro/ (Maestro + adb image, smoke.js: phone smoke tests)
                           + tailscale/serve.js (HTTPS on the tailnet)
+                          + go/ (the Go tools image + go.js: checks, gofmt)
                           + icons/render.js (the app's PNG icons, in a pinned Playwright image)
                           + observability/ (Grafana/Loki/Prometheus/Tempo/OTel, joined to
                           Gateway via a shared Docker network)
@@ -235,6 +236,15 @@ node scripts/test-accounts.js token <n|email>   # an access token: curl -H "Auth
 node scripts/test-accounts.js delete <n|email|all>
 ```
 
+Go (from the repo root; Go and its checkers run in Docker):
+```bash
+node devops/go/go.js check             # format, go.mod, vet, lint, tests with -race (and a throwaway Postgres), known
+                                       # vulnerabilities; exit 1 if any fails
+node devops/go/go.js fmt               # gofmt the module; the commit hook does it for staged files
+node devops/go/go.js run <command ...> # any command in the module, e.g. run go mod tidy
+node --test devops/go/go.test.js       # its tests, on the host
+```
+
 App icons (from the repo root, after editing `frontend/assets/icon/icon.svg`; runs in Docker):
 ```bash
 node devops/icons/render.js
@@ -260,7 +270,7 @@ Stack: see "First run" above — `devops/observability` up first, then `docker c
 
 ## Architecture
 
-**Backend** — Gateway and Postgres run; there is no service code. Before writing any, read
+**Backend** — Gateway and Postgres run; the Go module, `backend/go/`, has no service yet. Before writing any, read
 `docs/backend/conventions.md` (clean/hexagonal layering: API → Application → Infrastructure, plus a `models/` domain
 layer) and `.claude/agents/backend/backend-go.md`. Postgres is one instance: one database, `personal_copilot`, a
 schema per table-owning service, each writing only its own; it has none today.
