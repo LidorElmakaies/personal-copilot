@@ -13,7 +13,7 @@ import (
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
-	"personal-copilot/internal/platform/buildinfo"
+	"personal-copilot/common/go/buildinfo"
 )
 
 const healthPath = "/health"

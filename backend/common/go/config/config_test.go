@@ -3,7 +3,7 @@ package config_test
 import (
 	"testing"
 
-	"personal-copilot/internal/platform/config"
+	"personal-copilot/common/go/config"
 )
 
 func TestEnv(t *testing.T) {

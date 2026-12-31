@@ -1,15 +1,15 @@
-// Go for backend/go, in Docker: nothing but Docker is needed on the host. Linux and Windows alike.
+// Go for backend/, in Docker: nothing but Docker is needed on the host. Linux and Windows alike.
 //
 //   node devops/go/go.js check             every check, at the same time; exits 1 if any fails
 //   node devops/go/go.js fmt [file ...]    gofmt the files, or the whole module (the commit hook runs it)
-//   node devops/go/go.js run <command ...> any command in the module: run go mod tidy, run go test ./internal/…
+//   node devops/go/go.js run <command ...> any command in the module: run go mod tidy, run go test ./users/…
 //
 // Tests: node --test devops/go/go.test.js
 'use strict';
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 
-const MODULE = path.resolve(__dirname, '../../backend/go');
+const MODULE = path.resolve(__dirname, '../../backend');
 const IMAGE = 'personal-copilot-go';
 // The stack's version (go.test.js compares them).
 const POSTGRES = 'postgres:16-alpine';
@@ -40,7 +40,7 @@ function dockerRun(command, { write = false, options = [] } = {}) {
 function inModule(files, from = process.cwd(), module = MODULE) {
   return files.map((f) => {
     const rel = path.relative(module, path.resolve(from, f));
-    if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Error(`${f} isn't in backend/go`);
+    if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Error(`${f} isn't in backend/`);
     return `./${rel.split(path.sep).join('/')}`;
   });
 }

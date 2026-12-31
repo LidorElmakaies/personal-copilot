@@ -10,7 +10,7 @@ the standard library first. No DI container, no framework, no `IThing` names.
 **Read first:** [`docs/backend/conventions.md`](../../../docs/backend/conventions.md), the rules of every backend service
 (boundaries, layers, data, telemetry). This file is only what's specific to Go.
 
-**No service exists yet:** only Gateway and Postgres run, and the module, `backend/go/`, holds only `platform`. The
+**No service exists yet:** only Gateway and Postgres run, and the module, `backend/`, holds only `common/go/`. The
 layout below is the target;
 [`docs/plans/go-backend/plan.md`](../../../docs/plans/go-backend/plan.md) says which stage builds what. Work one task at a
 time. The routes,
@@ -21,27 +21,27 @@ status codes and JSON to keep are in [`contract.md`](../../../docs/plans/go-back
 One Go module, one binary per service:
 
 ```
-backend/go/
-go.mod
-cmd/<service>/main.go        # reads config, wires everything, runs, shuts down. No logic.
-internal/<service>/
+backend/
+go.mod, .golangci.yml, Dockerfile   # one of each for every Go service
+<service>/
+  main.go                    # reads config, wires everything, runs, shuts down. No logic.
   api/                       # handlers, request and response types, routes
   application/               # use cases, and the interfaces they need
   models/                    # domain types and pure rules
   infrastructure/postgres/   # repositories, and migrations/*.sql (embedded)
-internal/platform/           # shared by services: config, buildinfo, otel, httpx, postgres
+common/go/                   # shared by services: config, buildinfo, otel, httpx, postgres
 ```
 
-- A service never imports another service's package. `platform` imports no service.
-- What `platform` has, so you don't write it again:
+- A service never imports another service's package. `common/go` imports no service.
+- What `common/go` has, so you don't write it again:
   - `config`: `Env.String` (required) and `Env.Or` (with a default); `Env.Err` names every missing variable at once.
   - `buildinfo`: the service's version and build time, set by the Dockerfile.
   - `otel`: `Start` sets up slog, traces and metrics, and returns what flushes them.
   - `httpx`: `Handler` (a handler that returns an error), `Problem` (an error the client sees), `ReadJSON`, `WriteJSON`,
     `UserID`, `Wrap` (span, log line, panics, unknown routes), `AddHealth`, `Serve`, `CheckHealth`.
   - `postgres`: `Open` and `Migrate`.
-- Code moves to `platform` when a second service needs it, not before.
-- No `utils`, `common` or `helpers` package: name a package for what it provides.
+- Code moves to `common/go` when a second service needs it, not before.
+- `common/go` is a folder, not a package: name each package in it for what it provides. No `utils` or `helpers`.
 
 ## Tools
 
@@ -125,7 +125,7 @@ library doesn't already do it. Check a library's current API on pkg.go.dev inste
 
 ## Tracing
 
-Telemetry starts first in `main`, through `platform`'s `otel` package, and is flushed on shutdown.
+Telemetry starts first in `main`, through `common/go`'s `otel` package, and is flushed on shutdown.
 
 - `httpx.Wrap` puts `otelhttp` around the server, with spans named by route pattern: ids in names make every request its
   own series. Put `otelhttp` around every client's transport yourself.
@@ -161,8 +161,10 @@ port. Benchmark before optimizing, and compare with `benchstat`.
 
 ## Docker
 
-- One `backend/go/Dockerfile` for every service: the build argument `SERVICE` names `cmd/<service>` and its entry in
+- One `backend/Dockerfile` for every service: the build argument `SERVICE` names its folder and its entry in
   `version/versions.json`. The image holds the static program and the CA certificates, nothing else, and runs as non-root.
+- `backend/.dockerignore` lets in only Go code and `migrations/*.sql`, so `.env` can't get into an image. Name any other
+  file a service embeds there.
 - Its `HEALTHCHECK` runs `/service healthcheck`, as there's no shell or `wget`: each `main` answers that argument with
   `httpx.CheckHealth` on its own port.
 - The compose file extends `devops/common.yml`; see `.claude/agents/devops.md`.
@@ -174,13 +176,13 @@ Go and its checkers run in a pinned Docker image (`devops/go/`), so a PC without
 ```bash
 node devops/go/go.js check             # every check at once: gofmt, go mod tidy, go vet, golangci-lint, go test -race, govulncheck
 node devops/go/go.js fmt
-node devops/go/go.js run go test -race -run 'Name/case' ./internal/...   # any command in the module
+node devops/go/go.js run go test -race -run 'Name/case' ./users/...      # any command in the module
 ```
 
-- The linter's settings, `backend/go/.golangci.yml`, also enforce the layers and that services don't import each other. A
+- The linter's settings, `backend/.golangci.yml`, also enforce the layers and that services don't import each other. A
   new service gets its own `depguard` rules there.
 - Silence a finding with `//nolint:<linter> // <why>`: the linter's name and the reason are required.
-- A new Go version goes in `go.mod`, `devops/go/Dockerfile` and `backend/go/Dockerfile` together.
+- A new Go version goes in `go.mod`, `devops/go/Dockerfile` and `backend/Dockerfile` together.
 
 ## When you're done
 

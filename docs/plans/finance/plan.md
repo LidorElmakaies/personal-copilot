@@ -1385,7 +1385,7 @@ Home and Calendar never ask to log in.
 
 ## Stage B2: cards, categories and entries on the server
 
-Starts after the Go backend plan ([`../go-backend/plan.md`](../go-backend/plan.md)). Code in `backend/go/internal/finance`.
+Starts after the Go backend plan ([`../go-backend/plan.md`](../go-backend/plan.md)). Code in `backend/finance`.
 
 - [ ] **B2.1 Tables and rules** — migrations for `cards`, `categories` and `entries` (§5): foreign keys to `users.users` with
   `ON DELETE CASCADE`, unique `client_id` per user. In `models`: `Agorot`, the month in Israel time, how something was
@@ -1443,7 +1443,7 @@ checksum; Finance's memory stays flat during it; `reset` leaves Garage empty.
 
 Needs open question 1 and one real MAX statement `.xlsx` (card numbers blurred).
 
-- [ ] **B6.1 Jobs** — River in `platform`, its tables by migration: 3 tries with growing waits, the trace carried into the job,
+- [ ] **B6.1 Jobs** — River in `common/go`, its tables by migration: 3 tries with growing waits, the trace carried into the job,
   running jobs finished on shutdown.
 - [ ] **B6.2 Statements** — `statements` and `statement_lines`; upload keeps the original in S3 and enqueues the job in the same
   transaction as the row; the status route; `failed` with its error.
@@ -1490,7 +1490,7 @@ Needs open question 3.
   host only? Which MoE model fits beside Keycloak, and how long a month takes.
 - [ ] **B9.2 FreeToken** — its service (or the host setup, `127.0.0.1` only).
 - [ ] **B9.3 The Python agent** — `.claude/agents/backend/backend-python.md`: writing rules, debugging, tracing.
-- [ ] **B9.4 The `llm` service** — `backend/python/llm`: `/health`, telemetry, prompts, the shape of the model's answer checked.
+- [ ] **B9.4 The `llm` service** — `backend/llm`: `/health`, telemetry, prompts, the shape of the model's answer checked.
   No published port, no database. Its API in `backend/contracts`; Finance's Go client for it, with a timeout.
 
 **Try it** (on the PC, with Claude): a fixed prompt → valid JSON, timed; one trace from Finance through `llm`; nothing

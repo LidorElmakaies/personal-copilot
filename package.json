@@ -12,7 +12,7 @@
   "author": "",
   "license": "UNLICENSED",
   "lint-staged": {
-    "backend/go/**/*.go": "node devops/go/go.js fmt"
+    "backend/**/*.go": "node devops/go/go.js fmt"
   },
   "devDependencies": {
     "husky": "^9.1.7",

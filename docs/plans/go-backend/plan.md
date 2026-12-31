@@ -22,31 +22,28 @@ Calendar, reminders and the app's updates keep working: none of them uses the ba
 
 ```
 backend/
-  go/                         one Go module, one binary per service
-    go.mod
-    Dockerfile                one for all; the service is a build argument
-    cmd/
-      users/main.go
-      finance/main.go
-    internal/
-      users/
-        api/  application/  models/  infrastructure/
-      finance/
-        api/  application/  models/  infrastructure/
-      platform/               shared: otel, buildinfo, httpx, config, postgres
-  python/                     from Finance B9
-    llm/
-      pyproject.toml
-      src/llm/
-      tests/
+  users/                      Go
+    main.go
+    api/  application/  models/  infrastructure/
+  finance/                    Go, the same
+  llm/                        Python, from Finance B9
+    pyproject.toml
+    src/llm/
+    tests/
+  common/
+    go/                       shared: otel, buildinfo, httpx, config, postgres
+    python/                   when a second Python service needs it
   contracts/                  from Finance B9: the llm API, OpenAPI, read by both languages
+  go.mod, .golangci.yml       one Go module for every Go service
+  Dockerfile                  one for every Go service; the service is a build argument
   .env, .env.example          shared by every service
 .claude/agents/backend/       backend-go; backend-python joins it at B9
 devops/<service>/             one compose file per service, plus keycloak/
 ```
 
-Folders are by language, then by service: Go's shared code needs one module, Python's tools need their own project, and
-each agent owns one folder. What isn't tied to a language (`devops/`, `docs/`, `version/`) doesn't move.
+One folder per service, named for what it does (changed 2026-12-31; it was by language first): a service is easy to find,
+and its language is a detail. Only shared code is by language. What isn't a service (`devops/`, `docs/`, `version/`)
+doesn't move.
 
 ## How login works
 
@@ -121,12 +118,12 @@ reminders work on the phone. No TypeScript is left in `backend/`.
 
 ## Stage G2: the Go module
 
-- [x] **G2.1 The module and its checks** — `backend/go` with `go.mod`, the linter's settings, and one command that runs
+- [x] **G2.1 The module and its checks** — `backend/` with `go.mod`, the linter's settings, and one command that runs
   format, vet, lint, tests with `-race`, and the vulnerability check in Docker. `gofmt` runs before a commit.
   *Done 2026-12-31:* `node devops/go/go.js check` (Go 1.27.5) runs them at the same time, and `go mod tidy` too. Tried in
   a throwaway clone: each one catches a planted fault, and the linter also refuses an import that breaks the layers or
   crosses services. The hook formats staged Go through lint-staged; it works once `npm install` was run at the repo root.
-- [x] **G2.2 `platform`** — config from the environment, telemetry (traces, metrics, logs with the trace id), build info,
+- [x] **G2.2 The shared code** (`common/go`) — config from the environment, telemetry (traces, metrics, logs with the trace id), build info,
   the HTTP server (timeouts, body limit, errors in the contract's shape, clean shutdown), the Postgres pool, migrations
   and transactions. Tests for each.
   *Done 2026-12-31:* transactions are pgx's own `BeginFunc`, which needs nothing from us. Unknown JSON fields are ignored,
@@ -134,11 +131,11 @@ reminders work on the phone. No TypeScript is left in `backend/`.
   gives the database tests a Postgres of their own. Grafana's links between a trace and its logs now go by the log line's `trace_id` field.
 - [x] **G2.3 The image** — one Dockerfile for every service: non-root, minimal, the service's version baked in, its own
   health check. `docs-check.js` finds Go services and the variables they read.
-  *Done 2026-12-31:* `backend/go/Dockerfile`, 32 MB with a service that uses all of `platform`. Tried with a throwaway one,
+  *Done 2026-12-31:* `backend/Dockerfile`, 32 MB with a service that uses all of `common/go`. Tried with a throwaway one,
   deleted since: one request was one trace with its query and its log lines, linked both ways in Grafana; a stop took
   under a second; another service's bump rebuilt nothing.
 
-**Try it** (on the PC, with Claude): the check command passes. A throwaway service on `platform` shows one trace, with its
+**Try it** (on the PC, with Claude): the check command passes. A throwaway service on `common/go` shows one trace, with its
 log lines, in Grafana; then it's deleted.
 
 ## Stage G3: Keycloak
@@ -156,7 +153,7 @@ old kind get `401`.
 
 ## Stage G4: `users` in Go
 
-- [ ] **G4.1 The service** — `cmd/users`, the `users` and `profiles` tables as migrations, `/health`, its compose file.
+- [ ] **G4.1 The service** — `backend/users`, the `users` and `profiles` tables as migrations, `/health`, its compose file.
 - [ ] **G4.2 The Keycloak client** — make, find, change and delete a user; log in, refresh and end sessions. Its Keycloak
   account may manage users only. Tested against a fake, and once against the real one.
 - [ ] **G4.3 Login** — register, login, refresh, logout. If the second half of a register fails, the first is undone.
@@ -171,7 +168,7 @@ delete the account. The Admin tab opens for the admin only.
 
 ## Stage G5: `finance` in Go
 
-- [ ] **G5.1 The service** — `cmd/finance`: `/health`, `GET /finance/ping`, an empty `finance` schema with migrations on
+- [ ] **G5.1 The service** — `backend/finance`: `/health`, `GET /finance/ping`, an empty `finance` schema with migrations on
   start, its compose file.
 - [ ] **G5.2 Docs sweep** — `docs/specs/`, CLAUDE.md, the READMEs and the agents describe the Go backend.
 

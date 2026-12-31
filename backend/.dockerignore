@@ -1,0 +1,7 @@
+# Nothing gets into a service's image build but what's named here, so .env never can.
+**
+!go.mod
+!go.sum
+!**/*.go
+!**/migrations/*.sql
+**/*_test.go

@@ -18,7 +18,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	"personal-copilot/internal/platform/buildinfo"
+	"personal-copilot/common/go/buildinfo"
 )
 
 // captureLogs sends slog to the returned buffer for the length of a test.

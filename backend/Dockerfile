@@ -1,4 +1,4 @@
-# One Dockerfile for every Go service: SERVICE names its folder in cmd/ and its entry in version/versions.json.
+# One Dockerfile for every Go service: SERVICE names its folder and its entry in version/versions.json.
 # The compose file gives it the build context `version` (the repo's version/ folder); see .claude/agents/devops.md.
 FROM golang:1.27.5-trixie AS source
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
@@ -16,9 +16,9 @@ RUN sed -n "s/^ *\"$SERVICE\": *\"\([^\"]*\)\".*/\1/p" /versions.json > /own-ver
 FROM source AS build
 ARG SERVICE
 COPY --from=own-version /own-version /own-version
-RUN info=personal-copilot/internal/platform/buildinfo \
+RUN info=personal-copilot/common/go/buildinfo \
  && go build -trimpath -o /service \
-    -ldflags "-s -w -X $info.version=$(cat /own-version) -X $info.builtAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)" "./cmd/$SERVICE"
+    -ldflags "-s -w -X $info.version=$(cat /own-version) -X $info.builtAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)" "./$SERVICE"
 
 # Nothing but the program and the certificates it needs to call an https address.
 FROM scratch

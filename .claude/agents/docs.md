@@ -69,7 +69,7 @@ caught every mention.) Specifically, each pass should also check:
 - Every variable a component reads is in its `docs/<name>/environment.md`, and nothing documented there is gone from
   the code.
 
-`node scripts/docs-check.js` automates the first bullet (Go services from `backend/go/cmd/<service>`, the
+`node scripts/docs-check.js` automates the first bullet (Go services from `backend/<service>/main.go`, the
 others from its `SERVICES` list) and the variables of `devops/.env` and of each Go service; it also checks that each
 path and link a doc names exists and that nothing outside `docs/plans/` cites plan progress. The proper-noun grep beyond paths stays manual.
 

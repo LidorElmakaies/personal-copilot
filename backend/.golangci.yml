@@ -39,30 +39,30 @@ linters:
     # The layers and boundaries of docs/backend/conventions.md. A new service gets its own rules here.
     depguard:
       rules:
-        platform:
-          files: ["**/internal/platform/**"]
+        common:
+          files: ["**/common/go/**"]
           deny:
-            - { pkg: personal-copilot/internal/users, desc: platform imports no service }
-            - { pkg: personal-copilot/internal/finance, desc: platform imports no service }
+            - { pkg: personal-copilot/users, desc: common imports no service }
+            - { pkg: personal-copilot/finance, desc: common imports no service }
         users:
-          files: ["**/internal/users/**"]
+          files: ["**/users/**"]
           deny:
-            - { pkg: personal-copilot/internal/finance, desc: a service never imports another }
+            - { pkg: personal-copilot/finance, desc: a service never imports another }
         finance:
-          files: ["**/internal/finance/**"]
+          files: ["**/finance/**"]
           deny:
-            - { pkg: personal-copilot/internal/users, desc: a service never imports another }
+            - { pkg: personal-copilot/users, desc: a service never imports another }
         models:
-          files: ["**/internal/*/models/**"]
+          files: ["**/models/**"]
           deny:
             - { pkg: personal-copilot, desc: models imports nothing of ours }
         application:
-          files: ["**/internal/*/application/**"]
+          files: ["**/application/**"]
           deny:
-            - { pkg: personal-copilot/internal/users/api, desc: application doesn't know its callers }
-            - { pkg: personal-copilot/internal/users/infrastructure, desc: depend on an interface }
-            - { pkg: personal-copilot/internal/finance/api, desc: application doesn't know its callers }
-            - { pkg: personal-copilot/internal/finance/infrastructure, desc: depend on an interface }
+            - { pkg: personal-copilot/users/api, desc: application doesn't know its callers }
+            - { pkg: personal-copilot/users/infrastructure, desc: depend on an interface }
+            - { pkg: personal-copilot/finance/api, desc: application doesn't know its callers }
+            - { pkg: personal-copilot/finance/infrastructure, desc: depend on an interface }
             - { pkg: github.com/jackc/pgx, desc: SQL belongs in infrastructure }
             - { pkg: database/sql, desc: SQL belongs in infrastructure }
             - { pkg: net/http, desc: HTTP belongs in api and infrastructure }

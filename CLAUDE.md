@@ -100,7 +100,8 @@ Applies to every agent in `.claude/agents/` too.
 ## Repo layout
 
 ```
-backend/                  go/: the Go module, with the code services share and no service yet; .env.example, the variables services will share
+backend/                  one folder per service (none yet); common/go/, the code Go services share; go.mod and
+                          Dockerfile, for every Go service; .env.example, the variables services will share
 frontend/                 Expo/React Native app, built as an Android APK;
                           src/lib/jewish-calendar/ holds the calendar maths;
                           maestro/ the phone smoke-test flows
@@ -270,7 +271,7 @@ Stack: see "First run" above — `devops/observability` up first, then `docker c
 
 ## Architecture
 
-**Backend** — Gateway and Postgres run; the Go module, `backend/go/`, has no service yet. Before writing any, read
+**Backend** — Gateway and Postgres run; `backend/` has the Go module and no service yet. Before writing any, read
 `docs/backend/conventions.md` (clean/hexagonal layering: API → Application → Infrastructure, plus a `models/` domain
 layer) and `.claude/agents/backend/backend-go.md`. Postgres is one instance: one database, `personal_copilot`, a
 schema per table-owning service, each writing only its own; it has none today.

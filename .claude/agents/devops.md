@@ -48,7 +48,7 @@ Two independent Compose projects, joined by a shared `observability` Docker netw
   `devops/data/maestro/<time>/`.
   Opt-in, never part of `npm test` — see `.claude/agents/testing.md`'s "On the phone".
 - `devops/go/` — not a compose project: `Dockerfile` (Go, golangci-lint, govulncheck, all pinned; Go's version is
-  `go.mod`'s too), `go.js` and `go.test.js`. `node devops/go/go.js check | fmt | run <command>` runs them on `backend/go`,
+  `go.mod`'s too), `go.js` and `go.test.js`. `node devops/go/go.js check | fmt | run <command>` runs them on `backend/`,
   with every cache in the volume `pc-go-cache`. `check` also starts a Postgres of its own for the tests and removes it.
 - `devops/icons/render.js` — not a compose project: renders the app's PNG icons in its own pinned
   Playwright image.
@@ -71,7 +71,7 @@ found") if the telemetry stack has never been started. `apk` itself doesn't join
   in the shared `personal_copilot` database — never a database of its own — and `depends_on`
   `postgres-init: service_completed_successfully`, plus `users: service_healthy` if its tables reference `users.users`.
 - **A backend service's compose file**: `extends` `_defaults`, `env_file: ../docker.env` (after `backend/.env`), its own
-  networks `personal-copilot` and `observability`, no `ports:`. Its `build:` is `context: ../../backend/go`,
+  networks `personal-copilot` and `observability`, no `ports:`. Its `build:` is `context: ../../backend`,
   `args: SERVICE: <service>` and the `version` context below; the health check comes with the image.
 - **Pin every image version, never `:latest`.** An unpinned image silently drifting onto an
   incompatible config/schema (Tempo's 2.x -> 3.x break is the canonical example — a real historical

@@ -17,8 +17,8 @@ const ROOT = path.join(__dirname, '..');
 // if that file exists. A label after ` — ` names the section to look at.
 const DOCS_MAP = [
   { match: /^backend\/\.env\.example$/, docs: () => ['docs/devops/environment.md', 'CLAUDE.md — First run'] },
-  { match: /^backend\/go\/(?:cmd|internal)\/(?!platform\/)([^/]+)\//, docs: ([, name]) => [`docs/specs/services.md — ## ${name}`, `docs/${name}/environment.md`, `CLAUDE.md — What's implemented: ${name}`] },
-  { match: /^(?:backend|devops)\/go\//, docs: () => ['.claude/agents/backend/backend-go.md', 'backend/README.md', 'CLAUDE.md — Commands'] },
+  { match: /^backend\/(?!common\/)([^/]+)\/.*\.(?:go|sql)$/, docs: ([, name]) => [`docs/specs/services.md — ## ${name}`, `docs/${name}/environment.md`, `CLAUDE.md — What's implemented: ${name}`] },
+  { match: /^(?:backend\/(?:.*\.(?:go|sql)|go\.(?:mod|sum)|Dockerfile|\.dockerignore|\.golangci\.yml)$|devops\/go\/)/, docs: () => ['.claude/agents/backend/backend-go.md', 'backend/README.md', 'CLAUDE.md — Commands'] },
   { match: /^devops\/apk\//, docs: () => ['docs/specs/services.md — ## apk', 'frontend/README.md — APK registry'] },
   { match: /^(?:devops\/krakend\/|scripts\/krakend\.test\.js$)/, docs: () => ['docs/specs/services.md — ## gateway', 'docs/gateway/environment.md', 'devops/krakend/README.md', 'CLAUDE.md — What\'s implemented: gateway'] },
   { match: /^devops\/(?:([^/]+)\/)?/, docs: ([, dir]) => ['docs/specs/architecture.md — System topology, Compose & build layout', 'docs/devops/environment.md', ...(dir ? [`docs/${dir}/environment.md?`] : []), '.claude/agents/devops.md'] },
@@ -133,8 +133,8 @@ function sections(text, level = 2) {
   }));
 }
 
-/** The Go services: every folder in backend/go/cmd. */
-const goServices = (ctx) => [...new Set(ctx.files.map((f) => /^backend\/go\/cmd\/([^/]+)\//.exec(f)?.[1]).filter(Boolean))].sort();
+/** The Go services: every folder in backend/ with a main.go. */
+const goServices = (ctx) => [...new Set(ctx.files.map((f) => /^backend\/([^/]+)\/main\.go$/.exec(f)?.[1]).filter(Boolean))].sort();
 
 // ── a. file paths in docs exist ─────────────────────────────────────────────
 
@@ -239,10 +239,10 @@ function checkDevopsEnv(ctx) {
 
 // ── c. each Go service's variables ↔ docs/<service>/environment.md ─────────
 
-/** Variables a Go service reads, in its own code and in platform's: `env.String("X")`, `env.Or("X", …)`, `os.Getenv("X")`. */
+/** Variables a Go service reads, in its own code and in common/go's: `env.String("X")`, `env.Or("X", …)`, `os.Getenv("X")`. */
 function goEnvReads(ctx, service) {
   const reads = new Map();
-  const mine = new RegExp(`^backend/go/(?:cmd/${service}|internal/${service}|internal/platform)/.*\\.go$`);
+  const mine = new RegExp(`^backend/(?:${service}|common/go)/.*\\.go$`);
   for (const f of ctx.files.filter((x) => mine.test(x) && !x.endsWith('_test.go'))) {
     const text = ctx.read(f);
     for (const m of text.matchAll(/\.(?:String|Or|Getenv|LookupEnv)\(\s*"([A-Z][A-Z0-9_]*)"/g)) reads.has(m[1]) || reads.set(m[1], `${f}:${lineAt(text, m.index)}`);
@@ -256,7 +256,7 @@ function checkGoEnv(ctx) {
     const file = `docs/${service}/environment.md`;
     const doc = ctx.read(file);
     if (doc === null) {
-      out.push(problem(file, 1, `missing: backend/go/cmd/${service} has no environment page`));
+      out.push(problem(file, 1, `missing: backend/${service} has no environment page`));
       continue;
     }
     const reads = goEnvReads(ctx, service);

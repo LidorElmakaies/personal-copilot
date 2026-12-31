@@ -11,7 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"personal-copilot/internal/platform/postgres"
+	"personal-copilot/common/go/postgres"
 )
 
 const create = "-- +goose Up\nCREATE TABLE %s.items (id int PRIMARY KEY);\n"

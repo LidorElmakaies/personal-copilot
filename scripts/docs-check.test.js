@@ -84,17 +84,17 @@ test('services: each service needs a services.md section and a topology node, an
 
 // A Go service on top of BASE, documented everywhere.
 const GO = {
-  'backend/go/cmd/users/main.go': 'package main\n\nvar url = env.String("DATABASE_URL")\n',
-  'backend/go/cmd/users/main_test.go': 'var x = os.Getenv("ONLY_IN_A_TEST")\n',
-  'backend/go/internal/users/api/a.go': 'var p = env.Or("PORT", "8001")\n',
-  'backend/go/internal/finance/api/a.go': 'var p = env.Or("OTHER_SERVICE", "1")\n',
-  'backend/go/internal/platform/otel/otel.go': 'var e = os.Getenv("OTEL_ENDPOINT")\n',
+  'backend/users/main.go': 'package main\n\nvar url = env.String("DATABASE_URL")\n',
+  'backend/users/main_test.go': 'var x = os.Getenv("ONLY_IN_A_TEST")\n',
+  'backend/users/api/a.go': 'var p = env.Or("PORT", "8001")\n',
+  'backend/finance/api/a.go': 'var p = env.Or("OTHER_SERVICE", "1")\n',
+  'backend/common/go/otel/otel.go': 'var e = os.Getenv("OTEL_ENDPOINT")\n',
   'docs/users/environment.md': '- **`DATABASE_URL`** — x\n- **`PORT`** — x\n- **`OTEL_ENDPOINT`** — x\n',
   'docs/specs/services.md': `${BASE['docs/specs/services.md']}\n## users\n`,
   'docs/specs/architecture.md': BASE['docs/specs/architecture.md'].replace('    end', '        Users["users"]\n    end'),
 };
 
-test('a Go service is found by its folder in cmd/, and passes when it is documented', () => {
+test('a Go service is found by its main.go, and passes when it is documented', () => {
   const ctx = context(repo(GO));
   for (const [name, check] of Object.entries(CHECKS)) assert.deepStrictEqual(check(ctx), [], name);
   assert.deepStrictEqual(run('services documented', { ...GO, 'docs/specs/services.md': BASE['docs/specs/services.md'], 'docs/specs/architecture.md': BASE['docs/specs/architecture.md'] }), [
@@ -103,15 +103,15 @@ test('a Go service is found by its folder in cmd/, and passes when it is documen
   ]);
 });
 
-test("a Go service's variables, platform's too, must be on its environment page, and nothing more", () => {
+test("a Go service's variables, common's too, must be on its environment page, and nothing more", () => {
   const name = "Go services' variables agree";
   assert.deepStrictEqual(run(name, { ...GO, 'docs/users/environment.md': '- **`DATABASE_URL`** — x\n- **`OLD`** — x\n' }), [
-    "docs/users/environment.md:1 OTEL_ENDPOINT (read at backend/go/internal/platform/otel/otel.go:1) isn't documented",
-    "docs/users/environment.md:1 PORT (read at backend/go/internal/users/api/a.go:1) isn't documented",
+    "docs/users/environment.md:1 OTEL_ENDPOINT (read at backend/common/go/otel/otel.go:1) isn't documented",
+    "docs/users/environment.md:1 PORT (read at backend/users/api/a.go:1) isn't documented",
     "docs/users/environment.md:2 OLD is documented but users doesn't read it",
   ]);
   assert.deepStrictEqual(run(name, { ...GO, 'docs/users/environment.md': null }), [
-    'docs/users/environment.md:1 missing: backend/go/cmd/users has no environment page',
+    'docs/users/environment.md:1 missing: backend/users has no environment page',
   ]);
 });
 
@@ -141,8 +141,8 @@ test('--changed maps each changed path to its docs, listing optional ones only i
     'scripts/tool.js',
     'docs/specs/services.md',
     'package.json',
-    'backend/go/internal/users/api/a.go',
-    'backend/go/internal/platform/httpx/server.go',
+    'backend/users/api/a.go',
+    'backend/common/go/httpx/server.go',
   ]);
   const get = (d) => docs.get(d) ?? [];
   assert.deepStrictEqual(get('CLAUDE.md — First run'), ['backend/.env.example']);
@@ -158,8 +158,8 @@ test('--changed maps each changed path to its docs, listing optional ones only i
   assert.deepStrictEqual(get('frontend/README.md'), ['frontend/src/x.js', 'frontend/src/lib/jewish-calendar/a.ts', 'frontend/src/x.spec.js', 'frontend/app.json']);
   assert.deepStrictEqual(get('.claude/agents/frontend.md'), ['frontend/src/x.js', 'frontend/src/lib/jewish-calendar/a.ts', 'frontend/src/x.spec.js', 'frontend/app.json']);
   assert.deepStrictEqual(get('CLAUDE.md — Versions, Commands'), ['scripts/tool.js']);
-  assert.deepStrictEqual(get('docs/users/environment.md'), ['backend/go/internal/users/api/a.go']);
-  assert.deepStrictEqual(get('.claude/agents/backend/backend-go.md'), ['backend/go/internal/users/api/a.go', 'backend/go/internal/platform/httpx/server.go']);
+  assert.deepStrictEqual(get('docs/users/environment.md'), ['backend/users/api/a.go']);
+  assert.deepStrictEqual(get('.claude/agents/backend/backend-go.md'), ['backend/users/api/a.go', 'backend/common/go/httpx/server.go']);
   assert.deepStrictEqual(unmapped, ['package.json']);
 });
 
