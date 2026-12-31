@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"reflect"
@@ -126,5 +127,38 @@ func TestEnsureAndDelete(t *testing.T) {
 	}
 	if _, err := s.Find(ctx, one); !errors.Is(err, application.ErrAccountNotFound) {
 		t.Errorf("after delete: %v", err)
+	}
+}
+
+func TestEnsureWhile(t *testing.T) {
+	s, _ := open(t)
+	ctx := t.Context()
+	errStop := errors.New("stop")
+	if err := s.EnsureWhile(ctx, one, false, func(context.Context) error { return errStop }); !errors.Is(err, errStop) {
+		t.Errorf("err = %v", err)
+	}
+	if _, err := s.Find(ctx, one); !errors.Is(err, application.ErrAccountNotFound) {
+		t.Errorf("a failed one left its row: %v", err)
+	}
+	if err := s.Ensure(ctx, one, false); err != nil {
+		t.Fatal(err)
+	}
+
+	// The row is already right, and held all the same.
+	second := make(chan error, 1)
+	err := s.EnsureWhile(ctx, one, false, func(ctx context.Context) error {
+		go func() { second <- s.EnsureWhile(ctx, one, false, func(context.Context) error { return nil }) }()
+		if err := s.Ensure(ctx, two, false); err != nil {
+			t.Errorf("another user waits too: %v", err)
+		}
+		select {
+		case err := <-second:
+			t.Errorf("the second didn't wait: %v", err)
+		case <-time.After(300 * time.Millisecond):
+		}
+		return nil
+	})
+	if err := errors.Join(err, <-second); err != nil {
+		t.Error(err)
 	}
 }

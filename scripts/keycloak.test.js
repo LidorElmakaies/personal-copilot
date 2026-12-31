@@ -16,10 +16,10 @@ test('no secret is in the file, and no account but the service account', () => {
   assert.deepStrictEqual(realm.users.map((u) => [u.username, u.credentials]), [['service-account-users', undefined]]);
 });
 
-test('an access token lasts 15 minutes; a refresh token 30 days, and works once', () => {
+test('an access token lasts 15 minutes; a refresh token 30 days, and works once more if its answer was lost', () => {
   assert.strictEqual(realm.accessTokenLifespan, 15 * 60);
   assert.strictEqual(realm.ssoSessionIdleTimeout, 30 * 24 * 60 * 60);
-  assert.deepStrictEqual([realm.revokeRefreshToken, realm.refreshTokenMaxReuse], [true, 0]);
+  assert.deepStrictEqual([realm.revokeRefreshToken, realm.refreshTokenMaxReuse], [true, 1]);
 });
 
 test('the token carries sub, email and role, each one string', () => {

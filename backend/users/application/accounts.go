@@ -21,7 +21,9 @@ var (
 
 // Identity keeps the accounts, passwords and sessions.
 type Identity interface {
-	Create(ctx context.Context, email, password string, role models.Role) (models.UserID, error)
+	// Create makes an account with the role user.
+	Create(ctx context.Context, email, password string) (models.UserID, error)
+	SetRole(ctx context.Context, id models.UserID, role models.Role) error
 	// Change saves an email and a password together, or neither.
 	Change(ctx context.Context, id models.UserID, change models.CredentialsChange) error
 	// Delete succeeds when there's nothing to delete.
@@ -38,6 +40,9 @@ type UserStore interface {
 	Create(ctx context.Context, id models.UserID, isTest bool, details models.Details) error
 	// Ensure makes a missing row, with an empty profile, and corrects isTest.
 	Ensure(ctx context.Context, id models.UserID, isTest bool) error
+	// EnsureWhile is Ensure in a transaction that do runs inside: a second one for the same user waits for it to end, and
+	// if do fails, the row is as it was.
+	EnsureWhile(ctx context.Context, id models.UserID, isTest bool, do func(context.Context) error) error
 	// Delete succeeds when there's nothing to delete.
 	Delete(ctx context.Context, id models.UserID) error
 }
@@ -60,30 +65,23 @@ func detached(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(ctx), changeTimeout)
 }
 
-// Register makes an account and logs it in. If any step fails, nothing is left of it.
+// Register makes an account and logs it in. A step that fails is undone; an account whose making went unanswered can
+// only be repaired, by its first login.
 func (a *Accounts) Register(ctx context.Context, email, password string, details models.Details) (models.Tokens, error) {
 	ctx, cancel := detached(ctx)
 	defer cancel()
-	id, err := a.create(ctx, email, password, models.RoleUser, details)
+	id, err := a.identity.Create(ctx, email, password)
 	if err != nil {
-		return models.Tokens{}, err
+		return models.Tokens{}, fmt.Errorf("make the account: %w", err)
+	}
+	if err := a.users.Create(ctx, id, models.IsTestEmail(email), details); err != nil {
+		return models.Tokens{}, errors.Join(fmt.Errorf("save user %s: %w", id, err), a.undo(ctx, id))
 	}
 	_, tokens, err := a.identity.Login(ctx, email, password)
 	if err != nil {
 		return models.Tokens{}, errors.Join(fmt.Errorf("log in the new account %s: %w", id, err), a.undo(ctx, id))
 	}
 	return tokens, nil
-}
-
-func (a *Accounts) create(ctx context.Context, email, password string, role models.Role, details models.Details) (models.UserID, error) {
-	id, err := a.identity.Create(ctx, email, password, role)
-	if err != nil {
-		return "", fmt.Errorf("make the account: %w", err)
-	}
-	if err := a.users.Create(ctx, id, models.IsTestEmail(email), details); err != nil {
-		return "", errors.Join(fmt.Errorf("save user %s: %w", id, err), a.undo(ctx, id))
-	}
-	return id, nil
 }
 
 // undo has time of its own: what failed may have been the time running out.
@@ -109,7 +107,7 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (models.To
 	return tokens, nil
 }
 
-// Refresh trades a refresh token, which works once, for a new pair.
+// Refresh trades a refresh token, which is then replaced, for a new pair.
 func (a *Accounts) Refresh(ctx context.Context, refreshToken string) (models.Tokens, error) {
 	tokens, err := a.identity.Refresh(ctx, refreshToken)
 	if err != nil {
@@ -126,35 +124,92 @@ func (a *Accounts) Logout(ctx context.Context, refreshToken string) error {
 	return nil
 }
 
-// Change sets a new email, a new password or both, and returns a new pair. A new password ends every other session.
+// Change sets a new email, a new password or both, and returns a new pair. A new password ends every session. Two changes
+// of one account take turns: the second finds that its password or email is no longer right.
 func (a *Accounts) Change(ctx context.Context, email, password string, change models.CredentialsChange) (models.Tokens, error) {
 	ctx, cancel := detached(ctx)
 	defer cancel()
+	// Only to learn whose account it is.
 	id, session, err := a.identity.Login(ctx, email, password)
 	if err != nil {
 		return models.Tokens{}, fmt.Errorf("check the password: %w", err)
 	}
-	if err := a.identity.Change(ctx, id, change); err != nil {
-		return models.Tokens{}, errors.Join(fmt.Errorf("change account %s: %w", id, err), a.identity.EndSession(ctx, session.Refresh))
+	if err := a.identity.EndSession(ctx, session.Refresh); err != nil {
+		return models.Tokens{}, fmt.Errorf("end the session of the check: %w", err)
 	}
+	newEmail := email
 	if change.Email != nil {
-		email = *change.Email
+		newEmail = *change.Email
 	}
-	if err := a.users.Ensure(ctx, id, models.IsTestEmail(email)); err != nil {
-		return models.Tokens{}, fmt.Errorf("mark user %s: %w", id, err)
+	var tokens models.Tokens
+	err = a.users.EnsureWhile(ctx, id, models.IsTestEmail(newEmail), func(ctx context.Context) error {
+		// Again: another change may have just finished.
+		_, session, err := a.identity.Login(ctx, email, password)
+		if err != nil {
+			return fmt.Errorf("check the password again: %w", err)
+		}
+		if change.Password == nil {
+			tokens, err = a.changeEmail(ctx, id, session, change)
+		} else {
+			tokens, err = a.changePassword(ctx, id, newEmail, change)
+		}
+		return err
+	})
+	if err != nil {
+		return models.Tokens{}, fmt.Errorf("change account %s: %w", id, err)
 	}
-	if change.Password == nil {
-		// The session just started, with the new email in its token.
-		return a.Refresh(ctx, session.Refresh)
+	return tokens, nil
+}
+
+func (a *Accounts) changeEmail(ctx context.Context, id models.UserID, session models.Tokens, change models.CredentialsChange) (models.Tokens, error) {
+	if err := a.identity.Change(ctx, id, change); err != nil {
+		return models.Tokens{}, errors.Join(fmt.Errorf("save the email: %w", err), a.identity.EndSession(ctx, session.Refresh))
 	}
-	if err := a.identity.EndAllSessions(ctx, id); err != nil {
-		return models.Tokens{}, fmt.Errorf("end the sessions of %s: %w", id, err)
+	// The session just started, with the new email in its token.
+	return a.Refresh(ctx, session.Refresh)
+}
+
+// changePassword ends the sessions before saving, so a crash after it leaves none open, and again after, for a login with
+// the old password in between.
+func (a *Accounts) changePassword(ctx context.Context, id models.UserID, email string, change models.CredentialsChange) (models.Tokens, error) {
+	if err := a.endAllSessions(ctx, id); err != nil {
+		return models.Tokens{}, err
+	}
+	if err := a.identity.Change(ctx, id, change); err != nil {
+		err = fmt.Errorf("save the password: %w", err)
+		if refused(err) {
+			return models.Tokens{}, err
+		}
+		// It may have been saved.
+		return models.Tokens{}, errors.Join(err, a.endAllSessions(ctx, id))
+	}
+	if err := a.endAllSessions(ctx, id); err != nil {
+		return models.Tokens{}, err
 	}
 	_, tokens, err := a.identity.Login(ctx, email, *change.Password)
 	if err != nil {
 		return models.Tokens{}, fmt.Errorf("log in with the new password: %w", err)
 	}
 	return tokens, nil
+}
+
+// refused tells a change that surely wasn't made.
+func refused(err error) bool {
+	return errors.Is(err, ErrEmailTaken) || errors.Is(err, ErrEmailRefused) || errors.Is(err, ErrAccountNotFound)
+}
+
+// endAllSessions tries twice, in time of its own: the old password's sessions mustn't outlive it.
+func (a *Accounts) endAllSessions(ctx context.Context, id models.UserID) error {
+	ctx, cancel := detached(ctx)
+	defer cancel()
+	err := a.identity.EndAllSessions(ctx, id)
+	if err != nil {
+		err = a.identity.EndAllSessions(ctx, id)
+	}
+	if err != nil {
+		return fmt.Errorf("end the sessions of %s: %w", id, err)
+	}
+	return nil
 }
 
 // Delete removes the account and its data. One that stopped halfway can be repeated.
@@ -175,14 +230,13 @@ func (a *Accounts) Delete(ctx context.Context, email, password string) error {
 	return nil
 }
 
-// SeedAdmin makes the one admin, unless its email has an account: that one is never changed.
-func (a *Accounts) SeedAdmin(ctx context.Context, email, password string) (made bool, err error) {
-	if !models.ValidPassword(password) {
-		return false, fmt.Errorf("the admin's password is under %d characters", models.MinPasswordLength)
+// SetRole makes an account an admin, or a user again. Its app gets the new role with its next access token.
+func (a *Accounts) SetRole(ctx context.Context, id models.UserID, role models.Role) error {
+	if role != models.RoleUser && role != models.RoleAdmin {
+		return fmt.Errorf("no such role: %q", role)
 	}
-	_, err = a.create(ctx, email, password, models.RoleAdmin, models.Details{})
-	if errors.Is(err, ErrEmailTaken) {
-		return false, nil
+	if err := a.identity.SetRole(ctx, id, role); err != nil {
+		return fmt.Errorf("set the role of %s: %w", id, err)
 	}
-	return err == nil, err
+	return nil
 }

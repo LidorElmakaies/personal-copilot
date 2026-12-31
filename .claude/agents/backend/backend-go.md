@@ -178,7 +178,7 @@ node devops/go/go.js fmt
 node devops/go/go.js run go test -race -run 'Name/case' ./users/...      # any command in the module
 ```
 
-- The linter's settings, `backend/.golangci.yml`, also enforce the layers and that services don't import each other. A
+- The linter's settings, `backend/.golangci.yml`, also enforce the layers (`api` and `infrastructure` never import each other either) and that services don't import each other. A
   new service gets its own `depguard` rules there.
 - Silence a finding with `//nolint:<linter> // <why>`: the linter's name and the reason are required.
 - A new Go version goes in `go.mod`, `devops/go/Dockerfile` and `backend/Dockerfile` together.

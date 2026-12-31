@@ -19,7 +19,7 @@ Two independent Compose projects, joined by a shared `observability` Docker netw
   (`docs/plans/go-backend/plan.md`):
   - `krakend`, the Gateway: `devops/krakend/`, `krakend:3.0.7` configured by `krakend.json`. It's the only *backend*
     service published to the host, port 8000 on `127.0.0.1` only, with health on `/__health`. It gets no
-    secret (`env_file: !reset []`): it checks tokens with the public keys it fetches from `keycloak`. One route names
+    secret: it checks tokens with the public keys it fetches from `keycloak`. One route names
     `finance`, which the stack doesn't have: a `500`. See its README.
   - `users` (`devops/users/`): `backend/users`, port 8001, no `ports:`. It starts once `keycloak` is healthy.
   - `keycloak` (`devops/keycloak/`): accounts and tokens, for `users`. No
@@ -29,7 +29,7 @@ Two independent Compose projects, joined by a shared `observability` Docker netw
     one-shot `postgres-init` (`keycloak` and `users`).
   - `test-accounts` (`devops/test-accounts/`): not a service but a tool, profile `tools` so `up` skips it;
     `node scripts/test-accounts.js` runs it (`docker compose run --rm -T`) to call `users` on the stack's network.
-  - Every one of them extends `devops/common.yml`'s `_defaults` (restart, log rotation 10 MB × 3, `env_file`), a new
+  - Every one of them extends `devops/common.yml`'s `_defaults` (restart, log rotation 10 MB × 3), a new
     one too; the network is declared once in `devops/docker-compose.yml` (`extends` can't carry it).
 - `devops/tailscale/serve.js` — not a compose project: puts `apk` (`https://<pc>.ts.net/apk/`) and
   Gateway (`:8443` → `127.0.0.1:8000`) behind Tailscale HTTPS. `tailscale serve` config persists on the host;
@@ -72,7 +72,7 @@ found") if the telemetry stack has never been started. `apk` itself doesn't join
   one more `CREATE SCHEMA IF NOT EXISTS` line in `postgres-init` (`devops/postgres/docker-compose.yml`)
   in the shared `personal_copilot` database — never a database of its own — and `depends_on`
   `postgres-init: service_completed_successfully`, plus `users: service_healthy` if its tables reference `users.users`.
-- **A backend service's compose file**: `extends` `_defaults`, `env_file: ../docker.env` (after `backend/.env`), its own
+- **A backend service's compose file**: `extends` `_defaults`, `env_file:` with `devops/docker.env`, each secret it needs named in `environment:` (from `devops/.env`), its own
   networks `personal-copilot` and `observability`, no `ports:`. Its `build:` is `context: ../../backend`,
   `args: SERVICE: <service>` and the `version` context below; the health check comes with the image.
 - **Pin every image version, never `:latest`.** An unpinned image silently drifting onto an
@@ -112,8 +112,8 @@ containers, images or volumes (other compose projects on this PC) are never your
 
 ## OpenTelemetry
 
-Only Gateway sends telemetry: traces and metrics as `gateway`, set in `krakend.json`'s OpenTelemetry block; its logs
-stay on stdout. What a service must send is in `docs/backend/conventions.md`. An unreachable Collector means its data is
+Three services send telemetry: `gateway` (traces and metrics, set in `krakend.json`'s OpenTelemetry block), `users` (traces,
+metrics and logs) and `keycloak` (traces, `KC_TRACING_ENABLED`). The logs of `gateway` and `keycloak` stay on stdout. What a service must send is in `docs/backend/conventions.md`. An unreachable Collector means its data is
 lost, without an error in the service.
 
 In Grafana, a trace's "Related logs" and a log line's "Tempo" link go by the line's `trace_id` field, which a service's

@@ -4,6 +4,12 @@ Asked 2026-12-31; order changed the same day: TypeScript leaves first, then `use
 Finance B2** ([`../finance/plan.md`](../finance/plan.md)). What the services must answer:
 [`contract.md`](contract.md).
 
+## Questions to ask the user at the start of a session
+
+Ask these before starting work on the backend, and delete each once it's answered and written where it belongs.
+
+None open.
+
 ## Decisions (2026-12-31)
 
 - **Go** for backend services: `users`, in front of Keycloak, and `finance`.
@@ -36,7 +42,6 @@ backend/
   contracts/                  from Finance B9: the llm API, OpenAPI, read by both languages
   go.mod, .golangci.yml       one Go module for every Go service
   Dockerfile                  one for every Go service; the service is a build argument
-  .env, .env.example          shared by every service
 .claude/agents/backend/       backend-go; backend-python joins it at B9
 devops/<service>/             one compose file per service, plus keycloak/
 ```
@@ -169,7 +174,8 @@ old kind get `401`.
   stops halfway can be repeated.
   *Done 2026-12-31:* our data goes first, then the account.
 - [x] **G4.5 Admin and test accounts** — the one admin made at first start; `scripts/test-accounts.js` works again.
-  *Done 2026-12-31:* its `list` reads the emails from Keycloak's table, as they're nowhere else.
+  *Done 2026-12-31:* its `list` reads the emails from Keycloak's table, as they're nowhere else. *Changed the same day:* no
+  admin is made at start; `scripts/admin.js add <email>` makes an existing account one.
 - [x] **G4.6 Gateway** — every checked route uses Keycloak's keys; `scripts/krakend.test.js` follows; `JWT_SECRET` and
   `PASSWORD_PEPPER` leave the env files, `secrets.js` and the docs.
   *Done 2026-12-31:* 36 checks passed through a real KrakenD, Keycloak and Postgres on a throwaway stack: every route, both
@@ -180,10 +186,30 @@ old kind get `401`.
 **Try it** (on the phone): register, log in, still logged in after 20 minutes, change the password, edit the profile,
 delete the account. The Admin tab opens for the admin only.
 
+## Review of G1 to G4 (2026-12-31)
+
+An agent that hadn't written the code reviewed it. The structure and the big choices stay. Fixed:
+
+- A password change ends every session before and after it's saved, so nothing that fails halfway leaves old ones open. Two
+  devices changing it at once take turns, and the second is refused.
+- A JSON field in another case (`Email`) is refused, for every service: it got past Gateway's `.test` rule.
+- A refresh token works once more when its answer was lost, so bad reception doesn't log anyone out. Set in the realm file
+  and in the running Keycloak, by the steps now in `devops/keycloak/README.md`.
+- An email over 254 characters is a `400`, not a `500`.
+- Nothing but `users` got `backend/.env` any more; the settings for running outside Docker are gone; the linter keeps `api` and
+  `infrastructure` apart; stale docs corrected.
+
+Admins are now made by hand, with `scripts/admin.js`, so a restart can't make a second one, and nothing is left in
+`backend/.env`: the stack no longer reads it. **Keycloak stays**; look at it again if a release drops the password
+grant, which the app's own login screens need.
+
 ## Stage G5: `finance` in Go
 
 - [ ] **G5.1 The service** — `backend/finance`: `/health`, `GET /finance/ping`, an empty `finance` schema with migrations on
-  start, its compose file.
+  start, its compose file. It doesn't connect as `postgres` but as its own database user, `finance` (decided 2026-12-31),
+  which reaches only its own tables. Tried in the review: it owns the schema `finance`, and has `USAGE` on the schema `users` and
+  `REFERENCES (id)` on `users.users`, so the foreign key and its cascade work while reading `users` or `keycloak` is
+  refused. That grant goes in a `users` migration, because `postgres-init` runs before the table exists.
 - [ ] **G5.2 Docs sweep** — `docs/specs/`, CLAUDE.md, the READMEs and the agents describe the Go backend.
 
 **Try it:** `/finance/ping` through Gateway gives `401` without a token and `200` with one. The Admin tab shows Users and

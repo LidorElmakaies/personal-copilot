@@ -22,6 +22,8 @@ func TestRules(t *testing.T) {
 		{"email", email, "a@nodot", false},
 		{"email", email, " a@example.com", false},
 		{"email", email, "a\x00@example.com", false},
+		{"email", email, strings.Repeat("a", 242) + "@example.com", true},
+		{"email", email, strings.Repeat("a", 243) + "@example.com", false},
 		{"password", password, "12345678", true},
 		{"password", password, "1234567", false},
 		{"password", password, "שלוםשלום", true},

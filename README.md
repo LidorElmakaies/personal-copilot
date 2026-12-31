@@ -16,7 +16,7 @@ Everything else in the app works without a backend.
 
 See [CLAUDE.md](CLAUDE.md) for architecture, setup, and how this repo is organized —
 [docs/specs/](docs/specs/) for the service contracts. To start the stack, follow CLAUDE.md's
-"First run": it needs `devops/.env` and `backend/.env`, and `devops/observability` up first.
+"First run": it needs `devops/.env`, and `devops/observability` up first.
 
 ## Phone access (Tailscale HTTPS)
 
@@ -106,7 +106,7 @@ and adb run in Docker; screenshots land in `devops/data/maestro/`.
 
 ## Secrets between PCs
 
-The secrets — `backend/.env`, `devops/.env`, and in `devops/data/android/` the signing key
+The secrets — `devops/.env`, `backend/.env` (old values, no longer read by anything), and in `devops/data/android/` the signing key
 (`release.keystore`) and its passwords (`keystore.properties`) — never go in git. `scripts/secrets.js` packs them into one encrypted file. It works with two files,
 both in the repo's `secrets/` folder (gitignored, so they never reach git either):
 

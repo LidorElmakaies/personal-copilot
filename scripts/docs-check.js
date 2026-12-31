@@ -16,7 +16,6 @@ const ROOT = path.join(__dirname, '..');
 // Changed path → docs to review. `docs` gets the regex match; a doc ending in `?` is listed only
 // if that file exists. A label after ` — ` names the section to look at.
 const DOCS_MAP = [
-  { match: /^backend\/\.env\.example$/, docs: () => ['docs/devops/environment.md', 'CLAUDE.md — First run'] },
   { match: /^backend\/(?!common\/)([^/]+)\/.*\.(?:go|sql)$/, docs: ([, name]) => [`docs/specs/services.md — ## ${name}`, `docs/${name}/environment.md`, `CLAUDE.md — What's implemented: ${name}`] },
   { match: /^(?:backend\/(?:.*\.(?:go|sql)|go\.(?:mod|sum)|Dockerfile|\.dockerignore|\.golangci\.yml)$|devops\/go\/)/, docs: () => ['.claude/agents/backend/backend-go.md', 'backend/README.md', 'CLAUDE.md — Commands'] },
   { match: /^devops\/apk\//, docs: () => ['docs/specs/services.md — ## apk', 'frontend/README.md — APK registry'] },

@@ -49,12 +49,12 @@ func New(address, secret string) *Client {
 	}
 }
 
-// Create makes an account and returns its id.
-func (c *Client) Create(ctx context.Context, email, password string, role models.Role) (models.UserID, error) {
+// Create makes an account, with the role user, and returns its id.
+func (c *Client) Create(ctx context.Context, email, password string) (models.UserID, error) {
 	answer, err := c.manage(ctx, http.MethodPost, "", map[string]any{
 		"email":       email,
 		"enabled":     true,
-		"attributes":  map[string][]string{"role": {string(role)}},
+		"attributes":  roleAttribute(models.RoleUser),
 		"credentials": passwordCredential(password),
 	})
 	if err != nil {
@@ -68,6 +68,26 @@ func (c *Client) Create(ctx context.Context, email, password string, role models
 		return "", errors.New("keycloak didn't say the new account's id")
 	}
 	return models.UserID(id), nil
+}
+
+// SetRole changes an account's role and nothing else.
+func (c *Client) SetRole(ctx context.Context, id models.UserID, role models.Role) error {
+	route := "/" + url.PathEscape(string(id))
+	found, err := c.manage(ctx, http.MethodGet, route, nil)
+	if err != nil {
+		return err
+	}
+	if found.status != http.StatusOK {
+		return refused(found)
+	}
+	// Keycloak takes sent attributes as all there are, the email among them: without it, it would be cleared.
+	var account struct {
+		Email string `json:"email"`
+	}
+	if err := json.Unmarshal(found.body, &account); err != nil || account.Email == "" {
+		return errors.New("keycloak's account has no email")
+	}
+	return c.expectDone(ctx, http.MethodPut, route, map[string]any{"email": account.Email, "attributes": roleAttribute(role)})
 }
 
 // Change saves an email and a password in one call: Keycloak keeps both or neither.
@@ -134,6 +154,10 @@ func (c *Client) EndSession(ctx context.Context, refreshToken string) error {
 		return nil
 	}
 	return answer.unexpected()
+}
+
+func roleAttribute(role models.Role) map[string][]string {
+	return map[string][]string{"role": {string(role)}}
 }
 
 func passwordCredential(password string) []map[string]any {

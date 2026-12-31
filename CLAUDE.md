@@ -11,7 +11,7 @@ OTel observability, started with the stack. **There is no `finance` service yet:
 is a fake API in the app. Login is optional: only Finance, the Account screen and the hidden Admin tab need it.
 **Current work: the backend in Go, with Keycloak for login** —
 [`docs/plans/go-backend/plan.md`](docs/plans/go-backend/plan.md), before Finance B2: `users` is done, `finance`
-is next. What the services must answer: [`contract.md`](docs/plans/go-backend/contract.md).
+is next. **At the start of a session on the backend, ask the user the questions at the top of that plan.** What the services must answer: [`contract.md`](docs/plans/go-backend/contract.md).
 Then **the Finance plan** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
 design in [`docs/plans/finance/README.md`](docs/plans/finance/README.md), its screens in the Claude
 design canvas linked at the top of the plan; read them before working on the feature. The Hebrew plan
@@ -101,7 +101,7 @@ Applies to every agent in `.claude/agents/` too.
 
 ```
 backend/                  one folder per service: users/ (Go); common/go/, the code Go services share; go.mod and
-                          Dockerfile, for every Go service; .env.example, the variables services share
+                          Dockerfile, for every Go service
 frontend/                 Expo/React Native app, built as an Android APK;
                           src/lib/jewish-calendar/ holds the calendar maths;
                           maestro/ the phone smoke-test flows
@@ -131,6 +131,7 @@ scripts/docs-check.js     docs drift check (+ docs-check.test.js) — see Comman
 scripts/krakend.test.js   Gateway's safety rules, checked on every endpoint of devops/krakend/krakend.json
 scripts/keycloak.test.js  the realm's safety rules, checked on devops/keycloak/personal-copilot-realm.json
 scripts/test-accounts.js  test accounts (*.test emails), made straight on `users` — see Commands
+scripts/admin.js          makes an account an admin, or a user again (+ admin.test.js) — see Commands
 scripts/project-map/      the user's project-map page: project-map.js fills template.html — see "Project map"
 ```
 
@@ -193,8 +194,8 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
 - **users** (`backend/users/`, `devops/users/`) — Go, port 8001, Docker network only. Register, login, refresh, logout, change
   or delete the account (`/auth/*`), and the profile (`/users/me*`). It's a facade over Keycloak, which the phone never
   sees: the app has its own login screens. It keeps only the account's id, `is_test` and the profile, in the schema
-  `users`. A change over both systems is undone or can be repeated when half of it fails. The one admin is made at start
-  from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. See `docs/specs/services.md#users`, `docs/users/environment.md`.
+  `users`. A change over both systems is undone or can be repeated when half of it fails. Nobody is made an admin
+  automatically: `scripts/admin.js` does it. See `docs/specs/services.md#users`, `docs/users/environment.md`.
 - **keycloak** (`devops/keycloak/`) — [Keycloak](https://www.keycloak.org) 26.8.4: accounts, passwords, sessions and token
   keys, for the `users` service. No published port, no admin account, no web pages. The
   realm is a file, `personal-copilot-realm.json`, read only when the realm doesn't exist yet (see its README). Its data is
@@ -205,8 +206,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
 ## First run
 
 1. `cp devops/.env.example devops/.env` and set a random `KEYCLOAK_USERS_SECRET` in it (at least 32 characters): Keycloak won't
-   start without one, and nobody can log in without Keycloak. `cp backend/.env.example backend/.env` and set the admin's
-   `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+   start without one, and nobody can log in without Keycloak.
 2. Phone access: run `node devops/tailscale/serve.js` once (see README's "Phone access (Tailscale
    HTTPS)" for the one-time Tailscale setup) and put the registry URL it prints into
    `APK_REGISTRY_URL` (or the Gateway URL into `GATEWAY_PUBLIC_URL`, whose host it defaults to).
@@ -248,6 +248,13 @@ node scripts/test-accounts.js token <n|email>   # an access token: curl -H "Auth
 node scripts/test-accounts.js delete <n|email|all>
 ```
 
+Admins (on the PC only; the stack must be up). Register in the app first, then:
+```bash
+node scripts/admin.js add <email>      # makes that account an admin
+node scripts/admin.js remove <email>   # makes it a user again
+node scripts/admin.js list
+```
+
 Go (from the repo root; Go and its checkers run in Docker):
 ```bash
 node devops/go/go.js check             # format, go.mod, vet, lint, tests with -race (and a throwaway Postgres), known
@@ -274,7 +281,7 @@ Docs drift check (from the repo root, plain Node — a task isn't done while it 
 ```bash
 node scripts/docs-check.js            # every doc ↔ code check; file:line for each problem, exit 1 if any
 node scripts/docs-check.js --changed  # first lists the docs your uncommitted changes touch (DOCS_MAP)
-node --test "scripts/*.test.js"       # tests of version.js, docs-check.js, secrets.js, test-accounts.js, krakend.json and the Keycloak realm
+node --test "scripts/*.test.js"       # tests of version.js, docs-check.js, secrets.js, test-accounts.js, admin.js, krakend.json and the Keycloak realm
 ```
 
 Stack: see "First run" above — `devops/observability` up first, then `docker compose up -d` in

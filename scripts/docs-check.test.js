@@ -130,7 +130,6 @@ test('plan references fail outside docs/plans/ only', () => {
 test('--changed maps each changed path to its docs, listing optional ones only if present', () => {
   const dir = repo({ 'docs/krakend/environment.md': '' });
   const { docs, unmapped } = docsFor(dir, [
-    'backend/.env.example',
     'devops/krakend/krakend.json',
     'devops/ntfy/server.yml',
     'devops/apk/Caddyfile',
@@ -145,7 +144,6 @@ test('--changed maps each changed path to its docs, listing optional ones only i
     'backend/common/go/httpx/server.go',
   ]);
   const get = (d) => docs.get(d) ?? [];
-  assert.deepStrictEqual(get('CLAUDE.md — First run'), ['backend/.env.example']);
   assert.deepStrictEqual(get('docs/specs/services.md — ## gateway'), ['devops/krakend/krakend.json']);
   assert.deepStrictEqual(get('docs/krakend/environment.md'), ['devops/krakend/krakend.json']);
   assert.deepStrictEqual(get('.claude/agents/testing.md'), ['frontend/src/x.spec.js']);

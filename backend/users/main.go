@@ -21,19 +21,28 @@ import (
 	"personal-copilot/users/application"
 	"personal-copilot/users/infrastructure/keycloak"
 	store "personal-copilot/users/infrastructure/postgres"
+	"personal-copilot/users/models"
 )
 
 const (
 	service = "users"
 	port    = ":8001"
+
+	keycloakURL = "http://keycloak:8080"
 )
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	run := serve
-	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+	switch args := os.Args[1:]; {
+	case len(args) == 0:
+	case len(args) == 1 && args[0] == "healthcheck":
 		run = func(ctx context.Context) error { return httpx.CheckHealth(ctx, "127.0.0.1"+port) }
+	case len(args) == 3 && args[0] == "set-role":
+		run = func(ctx context.Context) error { return setRole(ctx, args[1], args[2]) }
+	default:
+		run = func(context.Context) error { return errors.New("unknown command") }
 	}
 	if err := run(ctx); err != nil {
 		slog.ErrorContext(ctx, "stopped", "error", err)
@@ -56,8 +65,6 @@ func serve(ctx context.Context) (err error) {
 	var env config.Env
 	databaseURL := env.String("DATABASE_URL")
 	keycloakSecret := env.String("KEYCLOAK_USERS_SECRET")
-	keycloakURL := env.Or("KEYCLOAK_URL", "http://keycloak:8080")
-	adminEmail, adminPassword := env.Or("ADMIN_EMAIL", ""), env.Or("ADMIN_PASSWORD", "")
 	if err := env.Err(); err != nil {
 		return fmt.Errorf("settings: %w", err)
 	}
@@ -77,9 +84,6 @@ func serve(ctx context.Context) (err error) {
 
 	users := store.NewStore(pool)
 	accounts := application.NewAccounts(keycloak.New(keycloakURL, keycloakSecret), users)
-	if err := seedAdmin(ctx, accounts, adminEmail, adminPassword); err != nil {
-		return fmt.Errorf("make the admin account: %w", err)
-	}
 
 	mux := http.NewServeMux()
 	httpx.AddHealth(mux, info)
@@ -87,14 +91,14 @@ func serve(ctx context.Context) (err error) {
 	return httpx.Serve(ctx, port, httpx.Wrap(mux))
 }
 
-func seedAdmin(ctx context.Context, accounts *application.Accounts, email, password string) error {
-	if email == "" || password == "" {
-		slog.InfoContext(ctx, "no admin account: ADMIN_EMAIL and ADMIN_PASSWORD aren't both set")
-		return nil
+// setRole is "/service set-role <id> <role>", run in the container by scripts/admin.js. It's not a route, so nobody can
+// reach it from outside this PC.
+func setRole(ctx context.Context, id, role string) error {
+	var env config.Env
+	secret := env.String("KEYCLOAK_USERS_SECRET")
+	if err := env.Err(); err != nil {
+		return fmt.Errorf("settings: %w", err)
 	}
-	made, err := accounts.SeedAdmin(ctx, email, password)
-	if made {
-		slog.InfoContext(ctx, "admin account made")
-	}
-	return err
+	accounts := application.NewAccounts(keycloak.New(keycloakURL, secret), nil)
+	return accounts.SetRole(ctx, models.UserID(id), models.Role(role))
 }

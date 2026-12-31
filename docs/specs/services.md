@@ -98,11 +98,17 @@ Go, `backend/users/`, port 8001 on the Docker network only. Login, accounts and 
   - Register undoes everything if a later step fails.
   - Delete removes our data first, then the account, so one that stopped halfway can be repeated.
   - Login makes the row if it's missing.
+  - A new email or password is saved inside a transaction that holds the user's row. Two devices changing the same account
+    take turns: the second one's password or email is checked again and, if no longer right, gets the `401`.
+  - A new password ends every session before it's saved, so a crash can't leave old ones open, and again after, for a login
+    in between. If the sessions can't be ended, it isn't saved. If it's then refused (the new email is taken), they have
+    ended all the same.
   - A change goes on to its end when the caller hangs up.
 - **A new password** ends every other session at its next refresh. **A new email** alone ends none. Both sent together are
   saved together or not at all.
-- **The admin:** made at start from `ADMIN_EMAIL` and `ADMIN_PASSWORD`, if no account has that email. Register always makes a
-  `user`.
+- **Admins:** nobody is made one automatically, and Register always makes a `user`. `node scripts/admin.js add <email>`, on the PC,
+  makes an existing account an admin, through a command in this service's container (`/service set-role`), not a route. The
+  account gets the role with its next access token.
 - **Data:** the schema `users`. `users.users` (Keycloak's id, `is_test`, `created_at`) is what other services' tables
   reference, with `ON DELETE CASCADE`; `users.profiles` has the details. Emails, passwords and roles are only in Keycloak.
   `is_test` marks an account whose email ends in `.test`.
@@ -121,7 +127,8 @@ Gateway checks tokens with its public keys. No published port: only the Docker n
   - The access token is RS256 and lasts 15 minutes. It carries `sub` (the account's id), `email` and `role`, each one
     string. Its issuer is `http://keycloak:8080/realms/personal-copilot`, and the public keys are at
     `/realms/personal-copilot/protocol/openid-connect/certs`.
-  - The refresh token lasts 30 days, renewed at each use, and works once. Sending a used one again ends its session.
+  - The refresh token lasts 30 days and is replaced at each use. The same one works once more, for a phone that lost the
+    answer, until its replacement is used; after that, sending it ends its session.
 - **The `users` client** is the only one with a secret, `KEYCLOAK_USERS_SECRET` (at least 32 characters, or Keycloak
   won't start). It can manage users and nothing else.
 - **No admin account and no web pages:** the admin and account pages are off.
@@ -379,7 +386,7 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
 - **Staying signed in** — the 15-min access token is renewed with the 30-day refresh token
   (`authSlice.refreshSession` → `authService.refresh`, `POST /auth/refresh`; each use rotates the
   pair), so an app opened at least once in 30 days stays signed in. One renewal at a time:
-  concurrent callers share the one in flight (a rotated refresh token can't be used twice), and at
+  concurrent callers share the one in flight (a refresh token forgives only one repeat), and at
   most one starts per 30 s (`RENEW_RETRY_MS` — the route is rate-limited). A renewal that
   fails with a `5xx` keeps the session. `authorizedFetch`
   (every signed-in HTTP call) renews before sending when its token has already expired. 

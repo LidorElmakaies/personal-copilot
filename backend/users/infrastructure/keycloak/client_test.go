@@ -24,6 +24,7 @@ type fake struct {
 	calls  []string
 	logins int
 	answer func(w http.ResponseWriter, form url.Values)
+	saved  int // the status of a PUT, if set
 }
 
 func start(t *testing.T, answer func(http.ResponseWriter, url.Values)) (*fake, *keycloak.Client) {
@@ -53,6 +54,10 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.calls = append(f.calls, r.Method+" "+r.URL.Path+" "+string(raw))
+	if r.Method == http.MethodPut && f.saved != 0 {
+		w.WriteHeader(f.saved)
+		return
+	}
 	f.answer(w, form)
 }
 
@@ -100,16 +105,33 @@ func TestCreate(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 	})
 	for range 2 {
-		id, err := client.Create(t.Context(), "a@x.com", "password", models.RoleAdmin)
+		id, err := client.Create(t.Context(), "a@x.com", "password")
 		if err != nil || id != "id-1" {
 			t.Fatalf("id = %q, err = %v", id, err)
 		}
 	}
-	if want := `"attributes":{"role":["admin"]}`; !strings.Contains(f.calls[0], want) {
+	if want := `"attributes":{"role":["user"]}`; !strings.Contains(f.calls[0], want) {
 		t.Errorf("call = %s", f.calls[0])
 	}
 	if f.logins != 1 {
 		t.Errorf("logged in %d times", f.logins)
+	}
+}
+
+func TestSetRole(t *testing.T) {
+	f, client := start(t, func(w http.ResponseWriter, _ url.Values) { reply(w, http.StatusOK, `{"id":"id-1","email":"a@x.com"}`) })
+	f.saved = http.StatusNoContent
+	if err := client.SetRole(t.Context(), "id-1", models.RoleAdmin); err != nil {
+		t.Fatal(err)
+	}
+	const want = `PUT /admin/realms/personal-copilot/users/id-1 {"attributes":{"role":["admin"]},"email":"a@x.com"}`
+	if len(f.calls) != 2 || f.calls[1] != want {
+		t.Errorf("calls = %q", f.calls)
+	}
+
+	f, client = start(t, always(http.StatusNotFound, "{}"))
+	if err := client.SetRole(t.Context(), "id-1", models.RoleAdmin); !errors.Is(err, application.ErrAccountNotFound) || len(f.calls) != 1 {
+		t.Errorf("err = %v, calls = %q", err, f.calls)
 	}
 }
 
@@ -131,7 +153,7 @@ var errOther = errors.New("other")
 
 func TestRefusals(t *testing.T) {
 	create := func(t *testing.T, c *keycloak.Client) error {
-		_, err := c.Create(t.Context(), "a@x.com", "password", models.RoleUser)
+		_, err := c.Create(t.Context(), "a@x.com", "password")
 		return err
 	}
 	login := func(t *testing.T, c *keycloak.Client) error {

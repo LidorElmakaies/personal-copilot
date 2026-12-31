@@ -25,7 +25,6 @@ services:
     extends:
       file: ../common.yml
       service: _defaults
-    env_file: !reset []
     image: postgres:16-alpine
     depends_on:
       postgres:

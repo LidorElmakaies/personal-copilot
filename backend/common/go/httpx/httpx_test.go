@@ -148,7 +148,8 @@ func TestTraceShowsWhyARequestWasRefused(t *testing.T) {
 		many = append(many, fmt.Sprintf(`"extra%02d":1`, i))
 	}
 	tests := map[string]struct{ body, unknown, problem string }{
-		"only known fields": {`{"email":"a","PASSWORD":"b"}`, "", "refused"},
+		"only known fields": {`{"email":"a","password":"b"}`, "", "refused"},
+		"in another case":   {`{"email":"a","PASSWORD":"b"}`, "", "password must be written in this case"},
 		"unknown fields":    {`{"email":"a","theme":"private-value","age":1}`, `["age","theme"]`, "refused"},
 		"with a wrong type": {`{"email":1,"theme":"private-value"}`, `["theme"]`, "email has the wrong type"},
 		"not JSON":          {`{"theme"`, "", "The body isn't valid JSON"},
@@ -202,6 +203,8 @@ func TestReadJSON(t *testing.T) {
 		"two values":         {`{"name":"a"}{"name":"b"}`, 400},
 		"wrong type":         {`{"name":1}`, 400},
 		"not an object":      {`[]`, 400},
+		"another case":       {`{"Name":"a"}`, 400},
+		"both cases":         {`{"name":"a","NAME":"b"}`, 400},
 		"wrong nested value": {`{"lat":"north"}`, 400},
 	}
 	for name, tt := range tests {

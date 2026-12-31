@@ -19,20 +19,21 @@ the last section says so.
 | `PUT /users/me/location` | `lat`, `lon` | `200` profile · `404` |
 | `GET /health` | — | `200` `{ status: "ok", service, version, builtAt, startedAt }` |
 
-A body that breaks a rule is a `400`. Fields that aren't listed are ignored. `lat` is a number from -90 to 90, `lon` from
+A body that breaks a rule is a `400`. Fields that aren't listed are ignored; a listed one written in another case (`Email`)
+is a `400`, because Gateway's rules mind the case. `lat` is a number from -90 to 90, `lon` from
 -180 to 180. A JSON body can be up to 100 kB.
 
 **Tokens:** `{ "access_token", "refresh_token" }`, and nothing else.
 - The access token is a JWT that lasts 15 minutes and carries `sub` (the user id), `role` (`"user"` or `"admin"`, one
   string), `email`, `iat` and `exp`. The app reads the first three from it, and renews a minute before `exp`; without an
   `exp` it takes the token as expired.
-- The refresh token lasts 30 days and works once. Of two refreshes with the same one at once, only one gets a pair. A used
-  one stays used even when making the new pair fails.
+- The refresh token lasts 30 days and is replaced at each use. If the answer was lost on the way, the same one works once
+  more, until its replacement is used.
 - The app signs out when `/auth/refresh` answers `400` or `401`, and keeps the session on anything else. So those two mean
   only "this token is no good"; when Postgres or Keycloak can't be reached, answer a `5xx`.
 
 **Profile:** `{ firstName, lastName, phone, location: { lat, lon, updatedAt } | null }`; a detail not set is `null`.
-`updatedAt` is an ISO time in UTC, set by the server. Every account has a profile from the moment it's made, the admin too.
+`updatedAt` is an ISO time in UTC, set by the server. Every account has a profile from the moment it's made.
 
 **Health:** `version` is the service's own entry in `version/versions.json`, `null` if not found; `builtAt` is when the image
 was built, `null` outside Docker. Gateway's `/admin/status` waits 3 seconds for it, and the app shows a service as up only when
@@ -50,20 +51,21 @@ finds its own words (English or Hebrew) by the exact text of the ones marked *, 
 - A field that breaks a rule: a list with one sentence for each problem. Their wording is free.
 
 **Rules**
-- An email is stored in lower case and is unique. Two registers at the same moment can't both pass.
+- An email is at most 254 characters, stored in lower case, and unique. Two registers at the same moment can't both pass.
 - Names: trimmed, 1–100 characters, English or Hebrew letters with single spaces
   (`^[A-Za-zא-ת]+(?: [A-Za-zא-ת]+)*$`). Phone: `^\+[1-9]\d{6,14}$`.
 - In `PATCH`, a field not sent stays as it is, and `null` clears it.
 - `/auth/account` asks for the current password and needs no token. It always gives a new pair. A new email and a new
   password sent together are saved together or not at all. Sending the account's own email isn't a conflict.
-- A new password ends every other session at its next refresh. A new email alone ends none.
+- A new password ends every other session at its next refresh, also when it's then refused because the new email is taken. A
+  new email alone ends none.
+- Two changes of one account at the same moment take turns. The second gets the `401` of a wrong password.
 - Deleting an account is immediate and deletes its profile, sessions and data. An access token issued before still passes
   Gateway until it expires, so `/users/me*` answers it with `404`, and a write makes nothing.
 - An email ending in `.test` is a test account (`is_test`), also after an email change. The service accepts one; Gateway
   and the app refuse it.
-- `register` always makes a `user`. The one admin is made at start from `ADMIN_EMAIL` and `ADMIN_PASSWORD`, only if no
-  account has that email; without both variables, none is made. An existing account is never changed, so a password
-  changed in the app survives a restart.
+- `register` always makes a `user`. An existing account is made an admin only on the PC, with
+  `node scripts/admin.js add <email>`; no route does it.
 - `/users/me*` takes the user from `X-User-Id`, set by Gateway; without it, `401`.
 
 ## `finance` (port 8002, Docker network only)
@@ -88,8 +90,8 @@ finds its own words (English or Hebrew) by the exact text of the ones marked *, 
 - Passwords, sessions, roles and emails are in Keycloak. `users.users` keeps only the id and `is_test`, so
   `test-accounts.js` has to get the emails some other way.
 - Tokens are signed with Keycloak's key (RS256). `JWT_SECRET` and `PASSWORD_PEPPER` go away.
-- Sending a used refresh token again also ends its session, so the pair that replaced it stops working too: whoever
-  holds a stolen token can't go on using it. The app sends one refresh at a time, so it doesn't meet this.
+- Sending a refresh token whose replacement was already used, or the same one a third time, ends its session: whoever
+  holds a stolen token loses it at the owner's next refresh.
 
 What Keycloak answers, tried in G3 (`devops/keycloak/`), for whoever writes `users`:
 - **Managing accounts** needs a token asked for with `grant_type=client_credentials` and `scope=kc-admin-api`; without the

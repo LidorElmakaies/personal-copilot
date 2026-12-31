@@ -14,7 +14,7 @@
   "ssoSessionIdleTimeout": 2592000,
   "ssoSessionMaxLifespan": 315360000,
   "revokeRefreshToken": true,
-  "refreshTokenMaxReuse": 0,
+  "refreshTokenMaxReuse": 1,
   "clients": [
     {
       "clientId": "users",

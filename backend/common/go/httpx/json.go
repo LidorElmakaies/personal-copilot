@@ -32,7 +32,8 @@ func WriteJSON(w http.ResponseWriter, status int, value any) error {
 }
 
 // ReadJSON decodes a request's body, up to 100 kB. Fields that T, a struct, doesn't have are ignored, as the contract
-// says, and named on the trace.
+// says, and named on the trace. One written in another case ("Email") is refused: the decoder would take it, but Gateway's
+// rules, which mind the case, wouldn't have seen it.
 func ReadJSON[T any](w http.ResponseWriter, r *http.Request) (T, error) {
 	var value, zero T
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBody))
@@ -40,7 +41,9 @@ func ReadJSON[T any](w http.ResponseWriter, r *http.Request) (T, error) {
 		return zero, NewProblem(http.StatusRequestEntityTooLarge, "The body is too large")
 	}
 	if err == nil {
-		traceUnknownFields(r, body, reflect.TypeFor[T]())
+		if wrongCase := checkFields(r, body, reflect.TypeFor[T]()); len(wrongCase) > 0 {
+			return zero, Invalid(wrongCase)
+		}
 		err = json.Unmarshal(body, &value)
 	}
 	if err == nil {
@@ -52,24 +55,29 @@ func ReadJSON[T any](w http.ResponseWriter, r *http.Request) (T, error) {
 	return zero, NewProblem(http.StatusBadRequest, "The body isn't valid JSON")
 }
 
-// traceUnknownFields names the body's top-level fields that the struct doesn't have. Never their values: one may be a
-// password. The client picks the names, so their number and length are limited.
-func traceUnknownFields(r *http.Request, body []byte, target reflect.Type) {
+// checkFields returns a problem for each of the struct's fields that the body has in another case, and names on the trace
+// the body's top-level fields that the struct doesn't have. Never their values: one may be a password. The client picks the
+// names, so their number and length are limited.
+func checkFields(r *http.Request, body []byte, target reflect.Type) (wrongCase []string) {
 	const maxNames, maxLength = 10, 50
 	var sent map[string]json.RawMessage
 	if target.Kind() != reflect.Struct || json.Unmarshal(body, &sent) != nil {
-		return
+		return nil
 	}
 	for _, field := range reflect.VisibleFields(target) {
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if name == "" {
 			name = field.Name
 		}
-		// Like the decoder, which doesn't mind the case.
+		delete(sent, name)
+		known := len(sent)
 		maps.DeleteFunc(sent, func(key string, _ json.RawMessage) bool { return strings.EqualFold(key, name) })
+		if len(sent) < known {
+			wrongCase = append(wrongCase, name+" must be written in this case")
+		}
 	}
 	if len(sent) == 0 {
-		return
+		return wrongCase
 	}
 	names := slices.Sorted(maps.Keys(sent))
 	names = names[:min(len(names), maxNames)]
@@ -77,6 +85,7 @@ func traceUnknownFields(r *http.Request, body []byte, target reflect.Type) {
 		names[i] = strings.ToValidUTF8(name[:min(len(name), maxLength)], "")
 	}
 	trace.SpanFromContext(r.Context()).SetAttributes(attribute.StringSlice("app.request.unknown_fields", names))
+	return wrongCase
 }
 
 // UserID returns who the request is from. Gateway sets the header from the token it checked.

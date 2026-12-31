@@ -12,7 +12,6 @@ services:
       - |
         [ "$${#KEYCLOAK_USERS_SECRET}" -ge 32 ] || { echo "KEYCLOAK_USERS_SECRET must be at least 32 characters (devops/.env)" >&2; exit 1; }
         exec /opt/keycloak/bin/kc.sh start --import-realm
-    env_file: !reset []
     environment:
       - KC_DB=postgres
       - KC_DB_URL=jdbc:postgresql://postgres:5432/personal_copilot

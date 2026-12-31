@@ -7,7 +7,6 @@ services:
       file: ../common.yml
       service: _defaults
     restart: "no"
-    env_file: !reset []
     image: node:22-alpine
     profiles: ["tools"]
     volumes:

@@ -311,19 +311,16 @@ the network reaches the script with no edit there. Adding a backend
 service means a new `devops/<service>/docker-compose.yml` and one more `include:` line — see
 `.claude/agents/devops.md`; where its code and Dockerfile go is in `docs/plans/go-backend/plan.md`'s "The folders".
 
-Restart policy, logging, and `env_file` live once in `devops/common.yml`'s `_defaults` service,
+Restart policy and logging live once in `devops/common.yml`'s `_defaults` service,
 applied per-service via `extends:` (YAML anchors don't resolve across the split files, so that's not
 an option here). Every service of the app stack extends it, so each one's logs rotate the same way
-(json-file, 10 MB × 3). `apk`, `krakend`, `keycloak`, `postgres-init` and `test-accounts` reset `env_file`
-(`!reset []`): the registry, Postgres' one-shot schema setup and the test-accounts tool need no
-`backend/.env`, KrakenD has no secret, and Keycloak gets only `KEYCLOAK_USERS_SECRET`; the two one-shots also set `restart: "no"`.
-`users` keeps it; so does `postgres`, which uses nothing in it. Compose won't start without the file.
+(json-file, 10 MB × 3). The two one-shots, `postgres-init` and `test-accounts`, also set `restart: "no"`.
 A new service extends `_defaults` too.
 `networks:` stays out of `common.yml` and per-service instead, since KrakenD, `users` and Keycloak, like anything that exports telemetry,
 need `[personal-copilot, observability]` while `postgres` needs just
 `[personal-copilot]` and `apk` none (Compose's default network).
-A backend service gets two `env_file` layers in order: `backend/.env` (the shared base), then `devops/docker.env`
-(container-network addresses) — later entries win.
+A backend service's compose file has `env_file: devops/docker.env` (container-network addresses), and names each secret it needs
+in `environment:`, from `devops/.env`.
 
 **Postgres**: one instance, one database (`personal_copilot`, `POSTGRES_DB`), one schema per
 table-owning service, which connects with the shared `DATABASE_URL` and writes only its own schema.

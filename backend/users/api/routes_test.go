@@ -33,7 +33,7 @@ func (*stores) check(email, password string) (models.UserID, models.Tokens, erro
 
 type identity struct{ *stores }
 
-func (identity) Create(_ context.Context, email, _ string, _ models.Role) (models.UserID, error) {
+func (identity) Create(_ context.Context, email, _ string) (models.UserID, error) {
 	switch email {
 	case "taken@x.com":
 		return "", application.ErrEmailTaken
@@ -49,7 +49,8 @@ func (identity) Change(_ context.Context, _ models.UserID, change models.Credent
 	}
 	return nil
 }
-func (identity) Delete(context.Context, models.UserID) error { return nil }
+func (identity) SetRole(context.Context, models.UserID, models.Role) error { return nil }
+func (identity) Delete(context.Context, models.UserID) error               { return nil }
 func (i identity) Login(_ context.Context, email, password string) (models.UserID, models.Tokens, error) {
 	return i.check(email, password)
 }
@@ -70,7 +71,11 @@ func (u users) Create(_ context.Context, _ models.UserID, _ bool, details models
 	return nil
 }
 func (users) Ensure(context.Context, models.UserID, bool) error { return nil }
-func (users) Delete(context.Context, models.UserID) error       { return nil }
+
+func (users) EnsureWhile(ctx context.Context, _ models.UserID, _ bool, do func(context.Context) error) error {
+	return do(ctx)
+}
+func (users) Delete(context.Context, models.UserID) error { return nil }
 
 func (u users) Find(_ context.Context, id models.UserID) (models.Profile, error) {
 	if id != "me" {

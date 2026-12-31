@@ -1,15 +1,12 @@
 # Docker Compose environment layering
 
-Three separate files feed the app stack (`devops/docker-compose.yml`), each with a different
+Two files feed the app stack (`devops/docker-compose.yml`), each with a different
 scope — see `docs/specs/architecture.md#compose--build-layout` for the include/extends mechanics
 behind this.
 
-- **`backend/.env`** (gitignored, copy of `backend/.env.example`) — the variables backend services share, supplied as
-  `common.yml`'s base `env_file:`. Compose won't start the stack without the file. A backend
-  service gets all of it; `postgres` does too and uses none of it, and the others reset it to none. What each service
-  reads is on its own page ([users](../users/environment.md)). It never sets `PORT`: every service shares the file.
-- **`devops/docker.env`** (checked into git — no secrets) — `DATABASE_URL` and `OTEL_EXPORTER_OTLP_ENDPOINT` with
-  Docker service names instead of `localhost`, for a backend service's own `env_file:` list, after `backend/.env`.
+- **`devops/docker.env`** (checked into git — no secrets) — `DATABASE_URL` and `OTEL_EXPORTER_OTLP_ENDPOINT` the
+  addresses on the Docker network, for each backend service's own `env_file:`. What each service reads is on its own page
+  ([users](../users/environment.md)).
 - **`devops/.env`** (gitignored, copy of `devops/.env.example`) — read directly by `docker compose`
   when invoked from `devops/`: `KEYCLOAK_USERS_SECRET`, passed to Keycloak and to `users`:
   what the `users` service logs in to it with, at least 32 characters, or Keycloak won't start. Keycloak reads it

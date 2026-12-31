@@ -37,9 +37,11 @@ const MinPasswordLength = 8
 
 var emailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
-// ValidEmail is the app's own rule. Keycloak's is stricter and has the last word.
+const maxEmailLength = 254 // the longest address there is
+
+// ValidEmail is the app's own rule, and a limit. Keycloak's is stricter and has the last word.
 func ValidEmail(email string) bool {
-	return emailPattern.MatchString(email) && !strings.ContainsFunc(email, unicode.IsControl)
+	return len(email) <= maxEmailLength && emailPattern.MatchString(email) && !strings.ContainsFunc(email, unicode.IsControl)
 }
 
 // ValidPassword counts as Keycloak does, in UTF-16 units.

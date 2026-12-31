@@ -20,10 +20,29 @@ and its data:
 cd devops
 docker compose stop keycloak
 docker compose exec postgres psql -U postgres -d personal_copilot -c "DROP SCHEMA keycloak CASCADE" -c "TRUNCATE users.users CASCADE"
-docker compose up -d && docker compose restart users   # the restart makes the admin account again
+docker compose up -d
 ```
 
-Once accounts matter, make the same change in the file and, through the admin API, in the running realm.
+Once accounts matter, make the change in the file, then the same one in the running realm. There is no admin login to do
+it with, so this makes a temporary one inside the container, changes one setting, shows it, and deletes the login again. No
+account is touched and nothing restarts. From `devops/`, in PowerShell or bash, with your setting in the `update` line:
+
+```bash
+docker compose exec keycloak bash -c '
+cd /opt/keycloak/bin; K=/tmp/kcadm.config; export TMP_SECRET=$(cat /proc/sys/kernel/random/uuid)
+./kc.sh bootstrap-admin service --client-id tmp-admin --client-secret:env=TMP_SECRET --http-management-port 9100
+./kcadm.sh config credentials --config $K --server http://localhost:8080 --realm master --client tmp-admin --secret $TMP_SECRET
+./kcadm.sh update realms/personal-copilot --config $K -s refreshTokenMaxReuse=1
+./kcadm.sh get realms/personal-copilot --config $K --fields refreshTokenMaxReuse
+./kcadm.sh delete clients/$(./kcadm.sh get clients -r master -q clientId=tmp-admin --fields id --format csv --noquotes --config $K) -r master --config $K
+rm $K'
+```
+
+If it stops halfway, `tmp-admin` may be left. This must print 0:
+
+```bash
+docker compose exec postgres psql -U postgres -d personal_copilot -Atc "SELECT count(*) FROM keycloak.client WHERE client_id = 'tmp-admin'"
+```
 
 ## There is no admin account
 

@@ -1,7 +1,7 @@
 # Gateway environment
 
 Gateway is KrakenD (`devops/krakend/`). It reads only what `devops/krakend/docker-compose.yml`'s `environment:`
-gives it: no `backend/.env` (`env_file: !reset []`) and no `docker.env`. Its routes, rate limits, timeouts and
+gives it, and no `docker.env`. Its routes, rate limits, timeouts and
 trusted proxies are settings in `krakend.json`, not variables. None of them is a secret: it checks tokens with the public
 keys it fetches from Keycloak.
 

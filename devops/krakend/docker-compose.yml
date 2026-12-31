@@ -5,8 +5,6 @@ services:
       file: ../common.yml
       service: _defaults
     image: krakend:3.0.7
-    # KrakenD needs nothing in backend/.env.
-    env_file: !reset []
     environment:
       # Flexible config: krakend.json is a template, so /admin/status reports Gateway's version from versions.json.
       - FC_ENABLE=1

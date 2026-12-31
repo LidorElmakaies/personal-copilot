@@ -44,14 +44,21 @@ func (s *Store) Create(ctx context.Context, id models.UserID, isTest bool, detai
 
 // Ensure makes a missing user with an empty profile, and corrects isTest.
 func (s *Store) Ensure(ctx context.Context, id models.UserID, isTest bool) error {
+	return s.EnsureWhile(ctx, id, isTest, func(context.Context) error { return nil })
+}
+
+// EnsureWhile is Ensure, holding the user's row while do runs. ON CONFLICT DO UPDATE locks the row even when it's right.
+func (s *Store) EnsureWhile(ctx context.Context, id models.UserID, isTest bool, do func(context.Context) error) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO users.users (id, is_test) VALUES ($1, $2)
 			ON CONFLICT (id) DO UPDATE SET is_test = excluded.is_test WHERE users.is_test <> excluded.is_test`, id, isTest); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO users.profiles (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, id)
-		return err
+		if _, err := tx.Exec(ctx, `INSERT INTO users.profiles (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, id); err != nil {
+			return err
+		}
+		return do(ctx)
 	})
 	if err != nil {
 		return fmt.Errorf("ensure user: %w", err)
