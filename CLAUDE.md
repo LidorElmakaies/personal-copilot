@@ -7,9 +7,11 @@ This file provides guidance to Claude Code when working with code in this reposi
 **personal-copilot**: an Android app (Expo/React Native, built as an APK) that computes Shabbat
 times and the Jewish calendar on the phone and keeps its reminders there as local notifications —
 no login, no server — plus a backend: Gateway (KrakenD) in front of NestJS services, a Postgres-backed Users
-Service (login + profiles) and Finance, with full OTel observability, started with the stack but called only by the
-app's hidden login/account screens.
-**Current work: the Finance plan** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
+Service (login + profiles) and Finance, with full OTel observability, started with the stack. Login is optional:
+only the Finance tab and the Account screen (and the hidden Admin tab) need it.
+**Current work: the backend moves to Go, with Keycloak for login** —
+[`docs/plans/go-backend/plan.md`](docs/plans/go-backend/plan.md), before Finance B2; the services are still TypeScript.
+Then **the Finance plan** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
 design in [`docs/plans/finance/README.md`](docs/plans/finance/README.md), its screens in the Claude
 design canvas linked at the top of the plan; read them before working on the feature. The Hebrew plan
 ([`docs/plans/hebrew/plan.md`](docs/plans/hebrew/plan.md)) is done (signed off 2026-11-14), so every
@@ -41,8 +43,10 @@ plus an Admin tab of service status (`GET /admin/status`, `role: admin` only, ch
 The current look (space/glow/gradient) is a known stepping-stone, not a final design — expect it to
 be replaced by a different, more animated style later.
 
-Five agent personas exist for working this repo:
-`.claude/agents/{backend,devops,frontend,testing,docs}.md`. `docs` is the one to hand off to when a
+Six agent personas exist for working this repo:
+`.claude/agents/{backend-go,backend-js,devops,frontend,testing,docs}.md` — `backend-go` writes everything new on the
+backend, `backend-js` keeps the NestJS services running until Go replaces them; both follow
+[`docs/backend/conventions.md`](docs/backend/conventions.md). `docs` is the one to hand off to when a
 change is otherwise done — it keeps `docs/specs/`, `CLAUDE.md`, the READMEs, and this file's own
 siblings in sync with current reality, and trims comments that have grown past a line. See its own
 file for what it does and doesn't own.
@@ -120,6 +124,7 @@ devops/                   docker-compose.yml (app stack: apk, krakend, users,
 docs/specs/               services.md, architecture.md (Mermaid diagrams) —
                           source of truth for how it's wired
 docs/<service>/           environment.md — every variable each service reads
+docs/backend/             conventions.md — the rules of every backend service, in any language
 docs/plans/               staged feature plans; each links its screens, a Claude design
                           canvas (see .claude/agents/frontend.md) — no HTML mockups in the repo
 version/versions.json     every version (one per component) — see "Versions" above
@@ -137,7 +142,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
 [`docs/specs/architecture.md`](docs/specs/architecture.md).
 
 - **frontend** (`frontend/`) — Expo Router app, built as an Android APK; login optional. Swipeable
-  tabs: Home (clock, Hebrew date, Shabbat times for the GPS location, the candle-lighting reminder
+  tabs, each topped by `TabTitleBar` (its name, and a gear opening Settings — `docs/plans/app-frame/`): Home (clock, Hebrew date, Shabbat times for the GPS location, the candle-lighting reminder
   bell), Calendar (Jewish-calendar month; the user's own reminders, added and edited in a bottom
   sheet), Finance (`docs/plans/finance/`; every screen's data from `financeSlice` over a fake API in the app —
   `finance/services/`, `EXPO_PUBLIC_FAKE_API`, seeded from `finance/mocks/` and kept in memory until the app reloads;
@@ -145,30 +150,35 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   a persisted outbox, sent by `OutboxSender` on start, in the foreground and every minute: the month's entries with search, filters and sort, "Spent this
   month", the add/edit sheet with photos (the real camera and gallery, `shared/device/photoPickerService.js`; sent after their entry from a persisted photo queue, with their progress), an entry's details, the monthly check of a card statement (the file from Android's file picker, `shared/device/documentPickerService.js`) —
   upload or paste, reading (followed on the fake by its status), the review, answering its charges, the month closed, all on the fake — and its settings
-  (each card's billing day; the statement-day reminders' switch and time, kept on the phone) and categories) and Settings
-  (language English/Hebrew — Hebrew mirrors the app right to left after a restart — and the theme,
+  (each card's billing day; the statement-day reminders' switch and time, kept on the phone) and categories); Settings, a screen over the tabs opened by the gear
+  (language English/Hebrew — Hebrew mirrors the app right to left after a restart — the theme, the notifications switch and the app's version,
   kept on the phone; every screen is in both — `src/shared/i18n/`'s `en.js`/`he.js`, `useTranslate()` and `format.js`, `docs/plans/hebrew/`). Shabbat times and months are computed on the phone (`src/lib/jewish-calendar/`, over
   `@hebcal/core`). Every kind of reminder — candle lighting, the user's own, and Finance's statement day per card
   (from its persisted switch, time and copy of your cards) — needs no login, is kept on the phone (persisted) and fired
   as local notifications (`ReminderScheduleManager` → `reconcileReminderNotifications`, a 30-day
   window, at most 100 scheduled; also a daily background task, `reminder-notifications`, so the
-  window keeps moving with the app unopened). Account (notifications, email/password,
-  profile, log out, delete account, version) and Admin (service status) are `hidden: true` in
-  `TABS`: out of the bar and the swipe, a direct link still opens them. App-wide (`app/_layout.js`): Android's
+  window keeps moving with the app unopened). Account (who you are, email/password,
+  profile, log out, delete account) is a screen behind the corner button beside the gear
+  (`AccountButton`: your initial; a guest's person icon opens login instead). Admin (service status)
+  is `hidden: true` in `TABS`: out of the bar and the swipe, a direct link still opens it. App-wide (`app/_layout.js`): Android's
   notification permission (`notificationsSlice`; `NotificationsPrompt`, a one-time "Turn on
   notifications?" over any tab once a reminder exists and Android can still ask; Log Out leaves
   notifications alone — they're the phone's) and the in-app update from the APK registry (checked
   on start and back in the foreground). `index.js` loads the foreground notification handler
   (`src/shared/device/notificationDisplay.js`) and the background tasks before the app.
-  Only the dormant login/account screens call a backend: `EXPO_PUBLIC_GATEWAY_ORIGIN` is
-  optional, and the dormant `AuthGate` (token renewal) is not mounted. See
+  Login is live for the Finance tab only (Finance plan B1): logged out, the tab shows "Log in to use
+  them" with Log In and Register (`FinanceTab` → `RequireAuthNotice`); logged in, its month. Home,
+  Calendar and Settings never ask. `AuthGate` (`app/_layout.js`) renews the session a minute before
+  it expires and, after login or register, goes one step back to the screen that asked; a session
+  the server ended shows its notice on the tab, never opens login. Only login, register, Account and the
+  hidden Admin call a backend so far (Finance's data is still the fake API). See
   `docs/specs/services.md#frontend`, `frontend/README.md` and `.claude/agents/frontend.md`.
 - **apk** (`devops/apk/`) — `caddy:2-alpine` serving `devops/data/apk` (written by
   `node devops/android/apk.js publish`) read-only at `/apk/`: the download page, `latest.json` and
   every published APK.
 - **gateway** (`devops/krakend/`, compose service `krakend`) — [KrakenD CE](https://github.com/krakend/krakend-ce)
-  (`krakend:3.0.7`), configured by `krakend.json` with no code of ours. It runs with the stack, and the app calls it
-  only from its hidden login/account screens. HTTP; the only backend service reachable from outside the Docker
+  (`krakend:3.0.7`), configured by `krakend.json` with no code of ours. It runs with the stack; the app calls it to
+  log in (the Finance tab), from Account and from the hidden Admin tab. HTTP; the only backend service reachable from outside the Docker
   network (`127.0.0.1:8000`).
   - **Routes:** each route is one endpoint in `krakend.json`, and anything unlisted is a `404`. To Users:
     `/auth/*` and `/users/me*`. To Finance: `GET /finance/ping`.
@@ -278,7 +288,8 @@ Stack: see "First run" above — `devops/observability` up first, then `docker c
 
 NestJS monorepo, clean/hexagonal layering (API → Application → Infrastructure, plus a `models/`
 domain layer and an `entities/` folder for TypeORM table mappings) enforced in every app — see
-`.claude/agents/backend.md` before writing backend code.
+`docs/backend/conventions.md` and the language's agent guide (`.claude/agents/backend-js.md`, `backend-go.md`) before
+writing backend code.
 Shared code lives in `backend/libs/` (each described in `docs/specs/services.md`): `auth-kernel`
 (signing the access tokens Gateway checks, the user roles, the forwarded user id), `build-info` (what `/health`
 reports), `otel` (generic OTel bootstrap, ported unmodified from `ask-my-crawl`). Postgres is one instance: one database, `personal_copilot`, a
@@ -286,7 +297,7 @@ schema per table-owning service, each writing only its own.
 
 **Frontend** — Expo Router, file-based routing, `(auth)`/`(tabs)` groups; the route files only
 render a screen from a feature folder, `src/features/<name>/` (`shabbat`, `calendar`, `reminders`,
-`finance`, `settings`, `app-update`, and the dormant `account`), each with its components, slice, services, utils and an
+`finance`, `settings`, `app-update`, and `account` — login, profile, admin), each with its components, slice, services, utils and an
 `index.js` — the only way another feature may import it. Cross-feature code is `src/shared/`
 (never imports a feature), the calendar maths `src/lib/jewish-calendar/`, the root store
 `src/store/index.js`. Redux Toolkit with a strict services-layer convention: all I/O lives in a

@@ -5,8 +5,8 @@ environment to read later. `node devops/android/apk.js build` sets them for the 
 `docs/specs/architecture.md#compose--build-layout`); `npx expo start` reads `frontend/.env`.
 
 - **`EXPO_PUBLIC_GATEWAY_ORIGIN`** (`frontend/.env.example` → `frontend/.env`) — optional: only
-  the dormant login/account screens call Gateway (`URLS.gateway` is `null` without it, and their
-  calls fail); Home, Calendar, reminders and updates don't need it. A shell env var overrides the
+  logging in (the Finance tab), Account and the hidden Admin call Gateway (`URLS.gateway` is `null`
+  without it, and their calls fail); Home, Calendar, reminders and updates don't need it. A shell env var overrides the
   file (see the dev build below). The APK gets it from `devops/.env`'s `GATEWAY_PUBLIC_URL` (HTTPS when
   set — `docs/devops/environment.md`).
 - **`EXPO_PUBLIC_APK_REGISTRY_URL`** — where the update check looks (`URLS.apkRegistry`), from

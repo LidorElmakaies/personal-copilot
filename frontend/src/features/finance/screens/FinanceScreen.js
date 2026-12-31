@@ -4,6 +4,8 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import FloatingButton from '../../../shared/components/base/buttons/FloatingButton';
 import AmbientBackground from '../../../shared/components/composite/AmbientBackground';
+import TabTitleBar from '../../../shared/components/composite/TabTitleBar';
+import { AccountButton } from '../../account';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { useAppTheme } from '../../../shared/theme/useAppTheme';
 import { monthAt, monthIndex } from '../../../shared/utils/date';
@@ -119,6 +121,9 @@ export default function FinanceScreen() {
 
   return (
     <AmbientBackground>
+      <TabTitleBar title={translate('tabs.finance')}>
+        <AccountButton />
+      </TabTitleBar>
       <ScrollView
         contentContainerStyle={styles.container}
         refreshControl={
@@ -269,7 +274,7 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: 20,
-    paddingTop: 64,
+    paddingTop: 8,
     paddingBottom: 96, // the last row scrolls clear of the +
     gap: 16,
   },

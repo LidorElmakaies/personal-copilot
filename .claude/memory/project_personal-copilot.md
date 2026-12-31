@@ -21,6 +21,8 @@ serving the APK registry at `https://<pc>.ts.net/apk/` (through `tailscale serve
 apps check for updates; that address must never change or every installed phone loses its updates.
 Gateway, Users, Finance and Postgres run alongside it; Gateway is published on `127.0.0.1` only. Since
 2026-12-25 Gateway is KrakenD CE (`devops/krakend/krakend.json`), no longer a NestJS app: Finance plan Stage BK.
+Decided 2026-12-31: the backend moves to Go, with Keycloak behind a Go `users` service, and a Python `llm` service at
+Finance B9; TypeScript leaves the backend, to maintain one language less (`docs/plans/go-backend/`).
 
 **Bootstrapped from [[askmycrawl-project]]'s conventions** (a sibling repo, not on this machine):
 the Nest-CLI monorepo shape, hexagonal API/Application/Infrastructure layering with Symbol DI

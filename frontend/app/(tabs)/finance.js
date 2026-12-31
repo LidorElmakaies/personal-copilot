@@ -1,3 +1,3 @@
-import { FinanceScreen } from '../../src/features/finance';
+import { FinanceTab } from '../../src/features/finance';
 
-export default FinanceScreen;
+export default FinanceTab;

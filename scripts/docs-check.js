@@ -16,9 +16,9 @@ const ROOT = path.join(__dirname, '..');
 // Changed path → docs to review. `docs` gets the regex match; a doc ending in `?` is listed only
 // if that file exists. A label after ` — ` names the section to look at.
 const DOCS_MAP = [
-  { match: /^backend\/apps\/([^/]+)\//, docs: ([, app]) => [`docs/specs/services.md — ## ${app}`, `docs/${app}/environment.md`, `backend/apps/${app}/README.md?`, `CLAUDE.md — What's implemented: ${app}`, '.claude/agents/backend.md'] },
-  { match: /^backend\/libs\/([^/]+)\//, docs: ([, lib]) => [`docs/specs/services.md — ## libs/${lib}`, `backend/libs/${lib}/README.md?`, 'docs/backend/environment.md', 'CLAUDE.md — Architecture', '.claude/agents/backend.md'] },
-  { match: /^backend\/(package(-lock)?\.json|nest-cli\.json|tsconfig\.json|jest\.config\.js)$/, docs: () => ['.claude/agents/backend.md', 'CLAUDE.md — Repo layout, Architecture, Commands', 'backend/README.md'] },
+  { match: /^backend\/apps\/([^/]+)\//, docs: ([, app]) => [`docs/specs/services.md — ## ${app}`, `docs/${app}/environment.md`, `backend/apps/${app}/README.md?`, `CLAUDE.md — What's implemented: ${app}`, '.claude/agents/backend-js.md'] },
+  { match: /^backend\/libs\/([^/]+)\//, docs: ([, lib]) => [`docs/specs/services.md — ## libs/${lib}`, `backend/libs/${lib}/README.md?`, 'docs/backend/environment.md', 'CLAUDE.md — Architecture', '.claude/agents/backend-js.md'] },
+  { match: /^backend\/(package(-lock)?\.json|nest-cli\.json|tsconfig\.json|jest\.config\.js)$/, docs: () => ['.claude/agents/backend-js.md', 'CLAUDE.md — Repo layout, Architecture, Commands', 'backend/README.md'] },
   { match: /^backend\/\.env\.example$/, docs: () => ['docs/<app>/environment.md — each app reading a changed variable', 'CLAUDE.md — First run'] },
   { match: /^devops\/apk\//, docs: () => ['docs/specs/services.md — ## apk', 'frontend/README.md — APK registry'] },
   { match: /^(?:devops\/krakend\/|scripts\/krakend\.test\.js$)/, docs: () => ['docs/specs/services.md — ## gateway', 'docs/gateway/environment.md', 'devops/krakend/README.md', 'CLAUDE.md — What\'s implemented: gateway'] },
@@ -48,6 +48,7 @@ const PATH_ALLOWLIST = [
   'backend/node_modules/',
   'android/', // Expo prebuild's generated native project, named from frontend/
   'process.env', // Node's, named in prose
+  ...['net/http', 'net/http/httptest', 'log/slog', 'testing/synctest', 'time/tzdata', 'pgx/v5'], // Go import paths
   '../version', // build-info's lookup, relative to the working directory
 ];
 

@@ -59,6 +59,12 @@ and Postgres get **no published port**; Gateway stays on `127.0.0.1` behind `tai
 
 ## 2. Services
 
+**Changed 2026-12-31** ([`../go-backend/plan.md`](../go-backend/plan.md)); where the text below differs, this wins:
+- `finance` is written in Go, and its job queue is **River** (also in Postgres), as pg-boss is for Node only.
+- A small Python service, **`llm`**, sits between Finance and FreeToken. It holds the prompts and checks the shape of the
+  model's answer. It has no database and decides nothing: §4's checks and the matching stay in Finance.
+- Login moves to Keycloak, behind a Go `users` service.
+
 | Service | New? | What it owns | Why it exists |
 |---|---|---|---|
 | **gateway** | existing | New `/finance/*` rows in `PROXY_ROUTES`, all `auth: 'user'`; **streaming pass-through** for uploads and image downloads | The only door from outside. Today's proxy (`service-http.client.ts`, axios) forwards JSON bodies only — multipart uploads and binary responses need a streaming path with a size cap |

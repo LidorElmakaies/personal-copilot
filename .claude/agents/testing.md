@@ -82,8 +82,9 @@ failures, clock changes) asserts which alarms the phone ends up holding. It comp
 Jest's default platform resolves each device service's plain `.js` (a no-op), so a spec of an
 Android service (`*.android.js`) imports it by name. jest-expo's environment is Node's, so a spec may set `process.env.TZ`. Next highest-value target: the services
 with no spec yet — app-update's `appUpdateService` (`latest.json`, a relative `url` resolved
-against the registry) and `apkInstallerService` (the `.part` → `.apk` download, cleanup), then the
-dormant `authService`/`httpClient` (request shape, a non-2xx turned into `apiError.js`'s message).
+against the registry) and `apkInstallerService` (the `.part` → `.apk` download, cleanup), then
+`httpClient` (request shape, a non-2xx turned into `apiError.js`'s message; `authService` has its
+429 spec).
 
 ### On the phone
 

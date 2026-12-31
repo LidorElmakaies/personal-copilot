@@ -185,7 +185,6 @@ export default {
   'tabs.home': 'בית',
   'tabs.calendar': 'לוח שנה',
   'tabs.finance': 'כספים',
-  'tabs.settings': 'הגדרות',
   'tabs.account': 'חשבון',
   'tabs.admin': 'ניהול',
   'tabs.logInToView': 'להתחבר כדי לפתוח את {tab}?',
@@ -214,6 +213,8 @@ export default {
   'update.chip': 'עדכון לגרסה {version}',
 
   // The Finance tab.
+  'finance.loggedOut':
+    'ההוצאות והקבלות שלכם נשמרות בשרת שלנו, כך שהן נשארות גם אחרי התקנה מחדש של האפליקציה. התחברו כדי להשתמש בהן.',
   'finance.title': 'כספים',
   'finance.monthlyCheck': 'בדיקה חודשית',
   'finance.empty': 'עדיין אין כלום החודש',
@@ -471,7 +472,7 @@ export default {
   'paidWith.cash': 'מזומן',
   'paidWith.transfer': 'העברה',
 
-  // Login and register (dormant), and the profile fields they share with Account.
+  // Login and register (the Finance tab needs login), and the profile fields they share with Account.
   'auth.welcome': 'ברוכים השבים',
   'auth.logInToContinue': 'התחברו כדי להמשיך',
   'auth.createAccount': 'יצירת חשבון',
@@ -489,6 +490,7 @@ export default {
   'auth.haveAccount': 'כבר יש לכם חשבון?',
   'auth.logInLink': 'התחברו',
   'auth.continueWithout': 'להמשיך בלי להתחבר',
+  'auth.tooManyAttempts': 'יותר מדי ניסיונות — חכו דקה ונסו שוב.',
   'auth.sessionEnded': 'החיבור הסתיים — התחברו שוב.',
   'profile.firstName': 'שם פרטי',
   'profile.lastName': 'שם משפחה',
@@ -499,15 +501,15 @@ export default {
   'phone.tooLong': 'מספר הטלפון ארוך מדי',
   'phone.invalid': 'מספר הטלפון לא תקין',
 
-  // The Account tab (dormant). `{error}` is the Users Service's English, an isolate in the line.
+  // The Account screen (the corner button). `{error}` is the Users Service's English, an isolate in the line.
   'account.title': 'חשבון',
   'account.logInToView': 'צריך להתחבר כדי לראות את החשבון.',
-  'account.notifications': 'התראות',
-  'account.notifyUnsupported': 'המכשיר הזה לא יכול להציג התראות',
-  'account.notifyDenied': 'חסומות בהגדרות של Android',
-  'account.notifyGranted': 'התזכורות מגיעות לטלפון הזה',
-  'account.notifyDefault': 'הפעילו כדי לקבל כאן תזכורות',
-  'account.notifyAllow':
+  'settings.notifications': 'התראות',
+  'settings.notifyUnsupported': 'המכשיר הזה לא יכול להציג התראות',
+  'settings.notifyDenied': 'חסומות בהגדרות של Android',
+  'settings.notifyGranted': 'התזכורות מגיעות לטלפון הזה',
+  'settings.notifyDefault': 'הפעילו כדי לקבל כאן תזכורות',
+  'settings.notifyAllow':
     'אפשרו התראות ל-Personal Copilot בהגדרות של Android, ואז חזרו לכאן.',
   'account.emailRequired': 'חובה להזין אימייל',
   'account.newPassword': 'סיסמה חדשה',
@@ -535,7 +537,7 @@ export default {
   'version.label': 'גרסה',
   'version.built': 'נבנתה {date}, {time}',
 
-  // The Admin tab (dormant). A line that starts with a service's English name starts with a
+  // The Admin tab (hidden). A line that starts with a service's English name starts with a
   // right-to-left mark, or Android lays it out left to right.
   'admin.title': 'ניהול',
   'admin.logInToView': 'צריך להתחבר כדי לראות את הדף הזה.',

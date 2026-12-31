@@ -214,6 +214,7 @@ only render them.
 | B0 | Server groundwork (nothing new on the phone) | — |
 | BK | KrakenD replaces the NestJS Gateway (Admin's status list changes shape) | — |
 | B1 | Real login for the Finance tab | 9 |
+| — | The backend in Go, login in Keycloak ([its own plan](../go-backend/plan.md)) | — |
 | B2 | Categories and entries on the server | 1, 2, 3 |
 | B3 | Totals from the server | 1 |
 | B4 | Photo storage (server only) | — |
@@ -1099,6 +1100,10 @@ No evening reminder (L7.3 dropped): the switch and time are the statement day's 
 
 # Phase B — the server
 
+**The backend moves to Go before B2** (decided 2026-12-31): [`../go-backend/plan.md`](../go-backend/plan.md) rebuilds
+the Finance skeleton in Go and puts login on Keycloak. From B2 on, `finance` is Go. B9–B11 add a Python service, `llm`,
+between Finance and FreeToken. The done stages below describe the TypeScript services as they were built.
+
 Each stage builds one area on the server and **switches that area of the app from the fake API to
 the real one**. Tests run against both, so the fake can't drift from the server.
 
@@ -1354,10 +1359,24 @@ The user chose [KrakenD CE](https://github.com/krakend/krakend-ce) (Apache 2.0, 
 
 ## Stage B1: real login for the Finance tab
 
-- [ ] **B1.1** `AuthGate` (token renewal) mounted for Finance; the logged-out view's buttons go to
+- [x] **B1.1** `AuthGate` (token renewal) mounted for Finance; the logged-out view's buttons go to
   the existing login/register screens; logged in → the tab.
+  *Done (2026-12-25):*
+  - `FinanceTab` (the route `app/(tabs)/finance.js`): the month logged in, else screen 9
+    (`RequireAuthNotice`: why — "kept on our server" —, Log In, and "Don't have an account? Register").
+    Only this tab needs login.
+  - `AuthGate` mounted app-wide (after `Stack`): renews a minute before expiry and back in the
+    foreground. After login or register it goes one step back, to the tab that asked (login and
+    register now replace each other); Home when login was opened directly.
+  - A session the server ended no longer opens login (Home and Calendar never ask): its notice
+    shows on the tab's logged-out view (and on login).
+  - Gateway's `429` (BK.2's note): "Too many tries — wait a minute and try again.", in both languages.
+  - Stories: `LoggedOut`, `HebrewLoggedOut`, `SessionEnded`. Specs: `FinanceTab`, `AuthGate`,
+    `authService` (429). Frontend 86 suites, 867 tests.
+  - Finance's data is still the fake API (B2 switches it); log out is on the hidden Account tab.
 
-**Try it:** create the test account from Finance; close the app 20 minutes → still logged in;
+**Try it:** create an account from Finance (a real-looking email: the app refuses `.test` ones
+since B0.4; `node scripts/test-accounts.js delete` can't remove it — delete it from Account); close the app 20 minutes → still logged in;
 Home and Calendar never ask to log in.
 **Docs:** CLAUDE.md (login live for Finance), `frontend.md`.
 **Feedback questions:** Stay logged in forever, or ask again after some time?
@@ -1410,7 +1429,7 @@ checksum; `reset` leaves Garage empty.
 
 Needs open question 1 and one real MAX statement `.xlsx` (card numbers blurred).
 
-- [ ] **B6.1** `statements` + `statement_lines`, pg-boss (3 retries, growing waits, `failed` with
+- [ ] **B6.1** `statements` + `statement_lines`, River (3 tries, growing waits, `failed` with
   the error), the original file in S3. Tests.
 - [ ] **B6.2** The MAX file reader (pure, tested against the blurred sample and broken fixtures;
   content errors fail at once).
@@ -1451,8 +1470,9 @@ Needs open question 3.
 
 - [ ] **B9.1 The three checks** (§8), recorded here: JSON-schema output? Docker with the GPU or the
   host only? Which MoE model fits, and how long a month takes.
-- [ ] **B9.2** The `freetoken` service (or the host setup, `127.0.0.1` only) and `ILlmClient`
-  (OpenAI-compatible adapter).
+- [ ] **B9.2** The `freetoken` service (or the host setup, `127.0.0.1` only).
+- [ ] **B9.3** The `backend-python` agent, then the `llm` service in `backend/python/llm`: internal only, no database;
+  its API in `backend/contracts`, and Finance's client for it.
 
 **Try it** (on the PC, with Claude): a fixed prompt → valid JSON, timed; nothing listens beyond
 loopback / the Docker network.
@@ -1462,11 +1482,11 @@ loopback / the Docker network.
 ## Stage B10: pasted statements
 
 - [ ] **B10.1** Paste + total on the server; the LLM extracts rows; the §4 checks (amounts appear
-  in the text, rows add up). Tests with a fake `ILlmClient`. `POST …/retry` (the kept
+  in the text, rows add up). Tests with a fake `llm` service. `POST …/retry` (the kept
   text queued again). Switch paste to the real API.
 
 **Try it:** paste a real month → same result as its file; cut a few lines → the totals error;
-stop FreeToken → after 3 tries, "Couldn't reach the LLM".
+stop FreeToken or `llm` → after 3 tries, "Couldn't reach the LLM".
 **Docs:** `docs/specs/services.md`.
 **Feedback questions:** Paste or file — which will you actually use?
 **Feedback:** —

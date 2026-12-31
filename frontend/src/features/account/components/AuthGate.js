@@ -1,5 +1,5 @@
 import { useRouter, useSegments } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { isTokenExpired, msUntilExpiry } from '../../../shared/utils/jwt';
@@ -9,13 +9,15 @@ import {
   renewSessionIfDue,
 } from '../store/authSlice';
 
-// Login is optional app-wide (see CLAUDE.md) — renews the session a minute before it expires
-// (at once if it already has, e.g. on start) and keeps a logged-in visitor out of (auth).
+// Mounted app-wide (app/_layout.js). Login is needed only by the Finance tab and Account (and the hidden
+// Admin): this renews the session a minute before it expires (at once if it already has, e.g.
+// on start), and once logged in takes the visitor out of (auth), back to where they came from.
+// A session the server ended never sends anyone to login: the tab that needs it shows the notice.
 export default function AuthGate() {
   const router = useRouter();
   const segments = useSegments();
   const dispatch = useDispatch();
-  const { accessToken, notice } = useSelector((state) => state.auth);
+  const accessToken = useSelector((state) => state.auth.accessToken);
 
   // A renewal or sign-out changes accessToken and restarts this; one the server didn't answer
   // (offline) leaves it, so it's tried again later.
@@ -48,18 +50,11 @@ export default function AuthGate() {
   useEffect(() => {
     const inAuthGroup = segments[0] === '(auth)';
     const hasValidSession = !!accessToken && !isTokenExpired(accessToken);
-    if (hasValidSession && inAuthGroup) {
-      router.replace('/');
-    }
+    if (!hasValidSession || !inAuthGroup) return;
+    // Login and register replace each other, so one step back is the screen that asked.
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
   }, [accessToken, segments, router]);
-
-  // The server ended the session: take the user to login once, where the notice says why. Only
-  // when the notice appears — leaving login (Back, "Continue without logging in") isn't undone.
-  const segmentsRef = useRef(segments);
-  segmentsRef.current = segments;
-  useEffect(() => {
-    if (notice && segmentsRef.current[0] !== '(auth)') router.push('/login');
-  }, [notice, router]);
 
   return null;
 }

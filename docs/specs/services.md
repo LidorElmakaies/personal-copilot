@@ -169,9 +169,10 @@ reachable while signed out, and `(auth)/login`/`(auth)/register` each add a "Con
 logging in" link (routes to `/`) for whoever lands there without wanting to authenticate.
 
 The root layout (`app/_layout.js`), inside the Redux `Provider` and `PersistGate`, renders
-`ThemedStatusBar`, the router's `Stack`, then the app-wide managers `ReminderScheduleManager`,
-`NotificationsPrompt` and `AppUpdateManager` (each described below). The account feature's
-`AuthGate` is dormant — kept, not mounted — so the app renews no session on its own. The entry
+`ThemedStatusBar`, the router's `Stack`, then the app-wide `AuthGate` (the session, below),
+`ReminderScheduleManager`, `OutboxSender`, `NotificationsPrompt` and `AppUpdateManager` (each described below).
+Login is needed by the Finance tab and Account (and the hidden Admin): `FinanceTab` shows the
+month logged in, else `RequireAuthNotice` (screen 9: why, Log In, Register). The entry
 (`frontend/index.js`) loads `src/shared/device/notificationDisplay.js` (the foreground
 notification handler: a reminder due with the app open shows as a banner too) and
 `src/store/backgroundTasks.js` before the app, since Android can start the JS with no app at all.
@@ -183,20 +184,23 @@ first or last tab it only stretches a little. A tap on the bar runs the same sli
 than one tab starts from the tab next to the target). A drag starting within 20 dp of either side is
 left to Android's back gesture; on the Calendar, a drag on the month grid moves months instead
 (`SwipePager` blocks the tab pan). A tab mounts when it's shown or next to the one shown, then stays
-mounted. The bar and the swipe order are Home, Calendar, Finance and Settings: Account and Admin are `hidden: true` in
-`TABS`, left out for everyone, and their routes open only from a direct link (`/account`,
-`/admin`), drawn over the row with the swipe off. In Hebrew the bar and the swipe keep the English
+mounted. The bar and the swipe order are Home, Calendar and Finance, each topped by `TabTitleBar`
+(`src/shared/components/composite/`: the tab's name, and a round gear that pushes `/settings` — the
+app-frame plan's look B; beside the gear, `AccountButton`: your initial, opening `/account`, or a
+guest's person icon opening `/login`). Admin is `hidden: true` in `TABS`, left out for everyone, and
+its route opens only from a direct link (`/admin`), drawn over the row with the swipe off. In Hebrew the bar and the swipe keep the English
 order (Home on the left, a drag to the left goes to the next tab — `CustomTabBar` and `TabPager`
 are laid out `direction: 'ltr'`); each screen inside is mirrored.
 
-- `(tabs)/settings` (`src/features/settings/`) — `LanguageCard` (English / עברית, presentational;
-  the screen dispatches `changeLanguage`) and `ThemeCard`. `languageSlice` (`src/shared/i18n/`,
+- `settings` (`app/settings.js`, `src/features/settings/`) — a screen over the tabs (`BackButton`),
+  opened by each tab's gear: `LanguageCard` (English / עברית, presentational; the screen dispatches
+  `changeLanguage`), `ThemeCard`, `NotificationsCard` (see Notifications below) and `VersionInfo`. `languageSlice` (`src/shared/i18n/`,
   `{ code: 'en' | 'he' }`, persisted, English on a new install): `changeLanguage` saves the pick,
   waits for it to be written (the store's `flushState`, a thunk extra argument), then, if the
   direction changes, `layoutDirectionService` sets Android's `I18nManager.forceRTL` and restarts the
   app with `expo`'s `reloadAppAsync()` — Android applies right-to-left only at start. Before the
   restart it saves `reopenSettings`; the tabs layout, finding it at start, opens Settings and clears
-  it, so the restart lands back where the change was made. Every screen — the dormant login,
+  it, so the restart lands back where the change was made. Every screen — login,
   Account and Admin included — and the notifications take their words from `src/shared/i18n/`
   (`en.js`, `he.js` — the same keys; `useTranslate()` → `translate(key, vars)` in the saved
   language, `translateIn(code, key, vars)` outside React), and every date is put together by
@@ -344,7 +348,8 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   and Android's back both go to `/finance`), `/finance-settings` (the header's icon: billing day
   per card, one reminders switch and time) → `/finance-categories` (rename, add, archive,
   restore). Components, props and rules: `.claude/agents/frontend.md`.
-- `(tabs)/account` — hidden (direct link only, see above). A heading and five cards (`src/features/account/components/`): `NotificationsCard` (see Notifications below), `AccountCard` (email; edit email/password via `POST /auth/account` — the
+- `account` (`app/account.js`) — a screen over the tabs (`BackButton`), opened by `AccountButton`:
+  who you are (your initial, name from the profile when loaded, email from the token), then four cards (`src/features/account/components/`): `AccountCard` (email; edit email/password via `POST /auth/account` — the
   `updateAccount` thunk, see `apps/users` above), `ProfileCard` (name and phone; fetches
   `GET /users/me` on mount, saves via `PATCH /users/me`, an emptied field sent as `null`),
   `LogoutCard` (confirmed in place; `authSlice`'s `logOut`, which also revokes the refresh token
@@ -352,14 +357,14 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   `DELETE /auth/account` via `authSlice`'s `deleteAccount`, which signs out on success). Each card
   holds its row and its edit/confirm form as a private component in the same file, so Cancel drops
   whatever was typed. The cards render only while signed in, so signing out unmounts them — every
-  form starts closed for the next session. Account is the one tab opted into
-  `requiresAuth: true` (`(tabs)/_layout.js`'s `TABS`); hidden, it's never pressed or swiped to,
-  but the guard stays for any `requiresAuth` tab in the bar. A press on a `requiresAuth` tab in
+  form starts closed for the next session; Log out or Delete account here goes back to the tab,
+  where the button is the guest's again. No tab is `requiresAuth: true` today (`(tabs)/_layout.js`'s
+  `TABS`), but the guard stays for one. A press on a `requiresAuth` tab in
   `CustomTabBar`, or a swipe onto it (it springs back), while signed out shows `ConfirmModal`
-  ("Log in to view Account?") instead of navigating; a direct hit on the route (deep link, reopening the app on this tab)
-  bypasses that entirely, so `AccountScreen` also calls `useRequireAuth()` on mount and renders
+  ("Log in to view Account?") instead of navigating; a direct hit on a route that needs login (deep link)
+  bypasses that entirely, so `AccountScreen` calls `useRequireAuth()` on mount and renders
   `RequireAuthNotice` in that case — both are generic (`src/features/account/hooks/`, `src/features/account/components/`),
-  reusable by any future `requiresAuth` tab, not Account-specific. Below the cards, `VersionInfo`
+  reusable by any future `requiresAuth` tab, not Account-specific. Settings' `VersionInfo`
   (`base/feedback/`): "Personal Copilot <frontend version>" and "built <date>" from
   `src/shared/config/version.js` — "dev", and no date, when not built by `apk.js build`
   (see [Versions](#versions)).
@@ -393,9 +398,9 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
     exists (the candle-lighting one is on, the user has one of their own, or Finance's are on with a card in
     `finance.reminderCards`), `ready`, `permission`
     is `default`, and the prompt hasn't been answered on this device (`promptDismissed`). Turn on → `enableNotifications`; either answer sets `promptDismissed`
-    (`dismissNotificationsPrompt`). Afterwards the candle reminder's nudge and the Account card
+    (`dismissNotificationsPrompt`). Afterwards the candle reminder's nudge and Settings' card
     still offer it.
-  - `NotificationsCard` (Account): a switch showing the permission (on = `granted`). Switched on
+  - `NotificationsCard` (Settings): a switch showing the permission (on = `granted`). Switched on
     while `default`, it asks Android; any other change opens Android's settings. `denied` adds a
     warning `Alert` with Open settings; the switch is disabled while unsupported or busy.
   - Log Out and account deletion leave notifications alone: the reminders and their notifications
@@ -405,19 +410,24 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   pair), so an app opened at least once in 30 days stays signed in. One renewal at a time:
   concurrent callers share the one in flight (a rotated refresh token can't be used twice), and at
   most one starts per 30 s (`RENEW_RETRY_MS` — the route is rate-limited). `authorizedFetch`
-  (every signed-in HTTP call) renews before sending when its token has already expired. The
-  dormant `AuthGate` (exported by `account`, not mounted by `app/_layout.js`) would also renew a
+  (every signed-in HTTP call) renews before sending when its token has already expired. 
+  `AuthGate` (mounted by `app/_layout.js`) also renews a
   minute before expiry (`RENEW_BEFORE_EXPIRY_MS`) and on `AppState` `active` when due
   (`renewSessionIfDue`), retrying one the server didn't answer 30 s later. And on a `401`:
   it passes the rejected token to the handler set with
   `setUnauthorizedHandler` (`src/store/index.js`) — the current token → `refreshSession`; an
   older one → the current token if it's still the same user's — and retries that call once with
   the token it resolves with, never more.
+- **Logging in** — the tab's Log In and Register push `/login` and `/register`; their links to each
+  other replace one with the other, so once logged in `AuthGate` goes one step back, to the tab
+  that asked (Home when login was opened directly). Gateway's own `429` (5 tries a minute) has no
+  body: `authService` turns it into `auth.tooManyAttempts` ("Too many tries — wait a minute and try
+  again."), and the screens translate every error they show (a server message is its own text).
 - **Session ended** — only a refresh the server refuses (`400`/`401`: revoked by Log Out, account
   deletion or a password change elsewhere, or 30 days unused) signs out:
   `clearAuth({ notice: SESSION_ENDED_NOTICE })`. Offline, a `5xx` or `429` keeps the session.
-  The login screen shows it as a warning `Alert` (the dormant `AuthGate` would push to `/login`
-  once when a notice appears). The notice (not persisted) is
+  `RequireAuthNotice` (the Finance tab logged out) and the login screen show it as a warning
+  `Alert`; nothing opens login for it, so Home and Calendar never ask. The notice (not persisted) is
   cleared by Register, "Continue without logging in", unmounting login, and a successful
   login/register. Log Out signs out with no notice (it waits for a renewal in flight, then revokes
   the current refresh token). Other errors (e.g. `500`) keep the session.
@@ -505,7 +515,8 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   - `deleteOldUpdates` (start) deletes every `.part` and every APK at or below the installed
     `versionCode`. Update files never go to Downloads.
 
-Only the dormant login/register and account screens make API calls, and only to Gateway
+Only login/register, Account and the hidden Admin screen make API calls so far (Finance's are the
+fake API until B2), and only to Gateway
 (`URLS.gateway`, `EXPO_PUBLIC_GATEWAY_ORIGIN`, baked in at build time) — never the Users Service or
 any other backend service directly. The variable is optional: without it `URLS.gateway` is `null`
 and those calls fail; nothing else in the app needs it. The one other origin it reads is the APK registry
@@ -579,7 +590,7 @@ Images get the folder as a separate build context named `version` (see `architec
 ([`@app/build-info`](#libsbuild-info).) `apk.js build` bakes the frontend's version and build time
 into the APK (`EXPO_PUBLIC_FRONTEND_VERSION`/`EXPO_PUBLIC_BUILT_AT`; the version also sets
 Android's `versionCode`), shown by the
-(hidden) Account tab's `VersionInfo` (and at the bottom of the hidden Admin tab, which lists the
+Settings screen's `VersionInfo` (and at the bottom of the hidden Admin tab, which lists the
 backend services' versions from `GET /admin/status`).
 
 ## libs/auth-kernel

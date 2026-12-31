@@ -5,6 +5,8 @@ import FloatingButton from '../../../shared/components/base/buttons/FloatingButt
 import GlowCard from '../../../shared/components/base/layout/GlowCard';
 import SwipePager from '../../../shared/components/base/layout/SwipePager';
 import AmbientBackground from '../../../shared/components/composite/AmbientBackground';
+import TabTitleBar from '../../../shared/components/composite/TabTitleBar';
+import { AccountButton } from '../../account';
 import { monthTitle } from '../../../shared/i18n/format';
 import { useTranslate } from '../../../shared/i18n/translate';
 import { locate } from '../../../shared/device/locationSlice';
@@ -116,6 +118,9 @@ export default function CalendarScreen() {
 
   return (
     <AmbientBackground>
+      <TabTitleBar title={translate('tabs.calendar')}>
+        <AccountButton />
+      </TabTitleBar>
       <ScrollView contentContainerStyle={styles.container}>
         <GlowCard style={styles.panel}>
           <MonthHeader

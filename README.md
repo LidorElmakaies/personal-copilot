@@ -9,8 +9,8 @@ date), kept on the phone and fired as local notifications (exact alarms, no serv
 English or Hebrew (right to left), picked in Settings. A Finance tab (daily spending entries, a
 monthly check of the card statement and a reminder on each card's statement day) runs on a fake API in the app, with
 example data and no finance backend yet ([docs/plans/finance/](docs/plans/finance/)). A backend for
-optional login (Gateway, which is KrakenD, plus the NestJS Users and Finance services) runs with the stack, used only
-by the app's hidden login/account screens.
+optional login (Gateway, which is KrakenD, plus the NestJS Users and Finance services) runs with the stack: the app
+logs in to it for the Finance tab (whose data is still the fake API) and Account and its hidden Admin tab.
 
 See [CLAUDE.md](CLAUDE.md) for architecture, setup, and how this repo is organized —
 [docs/specs/](docs/specs/) for the service contracts. To start the stack, follow CLAUDE.md's
@@ -58,9 +58,9 @@ node devops/android/apk.js publish "Release note" "Another note"   # → https:/
 node --test devops/android/apk.test.js          # the publisher's tests, on the host
 ```
 
-The app itself calls no backend. The build reads `devops/.env` for where it checks for updates
+Apart from logging in, the app calls no backend yet. The build reads `devops/.env` for where it checks for updates
 (`APK_REGISTRY_URL`, or else derived from `GATEWAY_PUBLIC_URL`; see Updates below) and refuses when
-neither is set; `GATEWAY_PUBLIC_URL` is optional, used only by the dormant login/account screens,
+neither is set; `GATEWAY_PUBLIC_URL` is optional, needed only for logging in (the Finance tab, Account, hidden Admin),
 and must be the HTTPS tailnet URL (see above) when set. The first build downloads the Android SDK and Gradle into
 Docker volumes and takes a while; later ones are faster. `ANDROID_ABIS=arm64-v8a,x86_64` builds
 `personal-copilot-<version>-emulator.apk` for an x86_64 emulator instead.
@@ -137,7 +137,7 @@ run it again only to start over with a new key (then push and upload both files)
 ## Versions
 
 Every component's version is in `version/versions.json`; `node scripts/version.js` shows and bumps them
-(rules in CLAUDE.md's "Versions"). The Account tab (hidden from the bar, opened by a direct link) shows the
+(rules in CLAUDE.md's "Versions"). The Settings screen (the gear on each tab) shows the
 frontend's version; the backend services report theirs (Users on its internal `/health`), and the
 Admin tab (admins only, also hidden) lists them.
 

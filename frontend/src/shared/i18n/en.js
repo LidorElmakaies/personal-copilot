@@ -188,7 +188,6 @@ export default {
   'tabs.home': 'Home',
   'tabs.calendar': 'Calendar',
   'tabs.finance': 'Finance',
-  'tabs.settings': 'Settings',
   'tabs.account': 'Account',
   'tabs.admin': 'Admin',
   'tabs.logInToView': 'Log in to view {tab}?',
@@ -219,6 +218,8 @@ export default {
 
   // The Finance tab.
   'finance.title': 'Finance',
+  'finance.loggedOut':
+    'Your entries and receipts are kept on our server, so they survive reinstalling the app. Log in to use them.',
   'finance.monthlyCheck': 'Monthly check',
   'finance.empty': 'Nothing yet this month',
   'finance.emptyHint': 'Tap + to add what you spent.',
@@ -482,7 +483,7 @@ export default {
   'paidWith.cash': 'Cash',
   'paidWith.transfer': 'Transfer',
 
-  // Login and register (dormant), and the profile fields they share with Account.
+  // Login and register (the Finance tab needs login), and the profile fields they share with Account.
   'auth.welcome': 'Welcome back',
   'auth.logInToContinue': 'Log in to continue',
   'auth.createAccount': 'Create account',
@@ -500,6 +501,7 @@ export default {
   'auth.haveAccount': 'Already have an account?',
   'auth.logInLink': 'Log in',
   'auth.continueWithout': 'Continue without logging in',
+  'auth.tooManyAttempts': 'Too many tries — wait a minute and try again.',
   'auth.sessionEnded': 'Your session ended — please log in again.',
   'profile.firstName': 'First name',
   'profile.lastName': 'Last name',
@@ -510,15 +512,15 @@ export default {
   'phone.tooLong': 'Phone number is too long',
   'phone.invalid': 'Not a valid phone number',
 
-  // The Account tab (dormant).
+  // The Account screen (the corner button).
   'account.title': 'Account',
   'account.logInToView': 'You need to log in to view your account.',
-  'account.notifications': 'Notifications',
-  'account.notifyUnsupported': "This device can't show notifications",
-  'account.notifyDenied': 'Blocked in Android settings',
-  'account.notifyGranted': 'Reminders reach this phone',
-  'account.notifyDefault': 'Turn on to get reminders here',
-  'account.notifyAllow':
+  'settings.notifications': 'Notifications',
+  'settings.notifyUnsupported': "This device can't show notifications",
+  'settings.notifyDenied': 'Blocked in Android settings',
+  'settings.notifyGranted': 'Reminders reach this phone',
+  'settings.notifyDefault': 'Turn on to get reminders here',
+  'settings.notifyAllow':
     "Allow notifications for Personal Copilot in Android's settings, then come back.",
   'account.emailRequired': 'Email is required',
   'account.newPassword': 'New password',
@@ -546,7 +548,7 @@ export default {
   'version.label': 'Version',
   'version.built': 'built {date}, {time}',
 
-  // The Admin tab (dormant). Service names (Gateway, Users) are the same in both languages.
+  // The Admin tab (hidden). Service names (Gateway, Users) are the same in both languages.
   'admin.title': 'Admin',
   'admin.logInToView': 'You need to log in to view this page.',
   'admin.adminsOnly': 'This page is for admins.',

@@ -13,6 +13,6 @@ recorded in `finance.migrations`). The schema itself is created by `devops/postg
 
 ## Layering
 
-Users' clean/hexagonal layering (`.claude/agents/backend.md`): `api/` → `application/` →
+Users' clean/hexagonal layering (`.claude/agents/backend-js.md`): `api/` → `application/` →
 `infrastructure/`, plus `models/` and `entities/`. The skeleton has only `api/` (`/health`) and the
 migrations; the rest arrives with the first tables (Finance plan B2).

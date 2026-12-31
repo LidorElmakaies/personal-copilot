@@ -141,7 +141,7 @@ test('--changed maps each changed path to its docs, listing optional READMEs onl
   assert.deepStrictEqual(get('backend/apps/users/README.md'), ['backend/apps/users/src/a.service.spec.ts']);
   assert.ok(!docs.has('backend/apps/gateway/README.md'));
   assert.deepStrictEqual(get('.claude/agents/testing.md'), ['backend/apps/users/src/a.service.spec.ts', 'frontend/src/x.spec.js']);
-  assert.deepStrictEqual(get('.claude/agents/backend.md'), ['backend/apps/users/src/a.service.spec.ts', 'backend/apps/gateway/src/main.ts', 'backend/libs/otel/src/start-otel.ts']);
+  assert.deepStrictEqual(get('.claude/agents/backend-js.md'), ['backend/apps/users/src/a.service.spec.ts', 'backend/apps/gateway/src/main.ts', 'backend/libs/otel/src/start-otel.ts']);
   assert.deepStrictEqual(get('docs/specs/services.md — ## libs/otel'), ['backend/libs/otel/src/start-otel.ts']);
   assert.deepStrictEqual(get('.claude/agents/devops.md'), ['devops/ntfy/server.yml', 'devops/apk/Caddyfile']);
   assert.deepStrictEqual(get('docs/specs/services.md — ## apk'), ['devops/apk/Caddyfile']);

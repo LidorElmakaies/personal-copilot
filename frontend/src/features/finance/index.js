@@ -3,6 +3,7 @@ export { default as OutboxSender } from './components/OutboxSender';
 export { default as CategoriesScreen } from './screens/CategoriesScreen';
 export { default as EntryScreen } from './screens/EntryScreen';
 export { default as FinanceScreen } from './screens/FinanceScreen';
+export { default as FinanceTab } from './screens/FinanceTab';
 export { default as FinanceSettingsScreen } from './screens/FinanceSettingsScreen';
 export { default as StatementCheckScreen } from './screens/StatementCheckScreen';
 export { default as StatementReadingScreen } from './screens/StatementReadingScreen';

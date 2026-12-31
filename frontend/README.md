@@ -3,18 +3,19 @@
 Expo/React Native app, built as an Android APK — optional login/register (the app doesn't gate itself on a session), a Home
 tab (clock, dates, Shabbat times for the device's location, and a candle-lighting reminder bell),
 a Calendar tab (the Jewish-calendar month; the user's own reminders on it, added and
-edited in a bottom sheet), a Finance tab (daily entries, the monthly card-statement check and its settings — all on
-the fake API in the app, no finance backend yet — `docs/plans/finance/`) and a Settings
-tab (language — Hebrew mirrors the app right to left after a restart — and theme). The
-bar holds only those four: an auth-gated Account tab (notifications, email/password, profile,
-logout, delete account) and an admins-only Admin tab of service status are hidden (`hidden: true`
-in `TABS`), reachable only by a direct link. See the root
+edited in a bottom sheet), and a Finance tab (daily entries, the monthly card-statement check and its settings — all on
+the fake API in the app, no finance backend yet — `docs/plans/finance/`; it needs login). Each
+tab's top corner has two round buttons (`docs/plans/app-frame/`): a gear opening Settings
+(language — Hebrew mirrors the app right to left after a restart — theme, notifications,
+version) and the account button (your initial opening Account: email/password, profile, logout,
+delete account; a guest's person icon opening login). An admins-only Admin tab of service status
+is hidden (`hidden: true` in `TABS`), reachable only by a direct link. See the root
 [CLAUDE.md](../CLAUDE.md) for architecture, [.claude/agents/frontend.md](../.claude/agents/frontend.md)
 for the conventions to follow when changing anything here.
 
 ```bash
 npm install
-cp .env.example .env    # EXPO_PUBLIC_GATEWAY_ORIGIN — optional, only the dormant login/account screens use it
+cp .env.example .env    # EXPO_PUBLIC_GATEWAY_ORIGIN — for logging in (the Finance tab, Account, hidden Admin)
 npx expo start          # for the dev build — see docs/frontend/environment.md
 # with EXPO_PUBLIC_STORYBOOK=true and --clear: Storybook instead of the app (same doc)
 npm test                # Jest: the *.spec.{ts,js} under src/ (jest-expo, React Native Testing Library)
@@ -49,9 +50,9 @@ src/features/<name>/      components/ screens/ store/ services/ utils/ hooks/ + 
   finance/                the Finance tab and the screens it opens (docs/plans/finance/plan.md);
                           mocks/ is the example month (October 2026), the fake's seed; services/
                           the API client and its fake (every screen's data, through store/financeSlice.js)
-  settings/               the Settings tab: language and theme
+  settings/               the Settings screen (each tab's gear): language, theme, notifications
   app-update/             the APK's update sheet and chip
-  account/                auth, profile, admin — dormant
+  account/                auth (the Finance tab's login), profile, admin (hidden tabs)
 src/lib/jewish-calendar/  the calendar maths — pure, no React
 src/shared/               components/ (base/, composite/), theme/, i18n/ (the language), config/,
                           http/, utils/, device/ (location, notifications, background tasks,
@@ -90,7 +91,7 @@ offline.
 ## Version
 
 `src/shared/config/version.js` exposes the frontend's version and build time, which `apk.js build` reads from `version/versions.json` into `EXPO_PUBLIC_*` vars (so `expo start` shows
-"dev"); the (hidden) Account tab's `VersionInfo` shows them. See `docs/specs/services.md#versions`.
+"dev"); Settings' `VersionInfo` shows them. See `docs/specs/services.md#versions`.
 
 ## Android app
 

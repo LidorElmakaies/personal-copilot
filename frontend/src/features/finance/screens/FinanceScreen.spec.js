@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
+import authReducer from '../../account/store/authSlice';
 import {
   act,
   fireEvent,
@@ -72,7 +73,11 @@ jest.mock('../components/NewCategorySheet', () => () => null);
 
 async function renderScreen() {
   const store = configureStore({
-    reducer: { language: languageReducer, finance: financeReducer },
+    reducer: {
+      language: languageReducer,
+      finance: financeReducer,
+      auth: authReducer,
+    },
   });
   store.dispatch(setLanguage('en'));
   await render(

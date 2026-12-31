@@ -14,10 +14,10 @@ import {
 } from '../../../shared/device/notificationsSlice';
 
 const SUBTITLES = {
-  unsupported: 'account.notifyUnsupported',
-  denied: 'account.notifyDenied',
-  granted: 'account.notifyGranted',
-  default: 'account.notifyDefault',
+  unsupported: 'settings.notifyUnsupported',
+  denied: 'settings.notifyDenied',
+  granted: 'settings.notifyGranted',
+  default: 'settings.notifyDefault',
 };
 
 // Composite component (GlowCard/Row/Switch/Alert) — this phone's notifications (mockups N2, N4):
@@ -45,21 +45,21 @@ export default function NotificationsCard() {
   return (
     <GlowCard>
       <Row
-        title={translate('account.notifications')}
+        title={translate('settings.notifications')}
         subtitle={translate(SUBTITLES[permission])}
         right={
           <Switch
             value={on}
             onValueChange={toggle}
             disabled={permission === 'unsupported' || busy}
-            accessibilityLabel={translate('account.notifications')}
+            accessibilityLabel={translate('settings.notifications')}
           />
         }
         last
       />
       {permission === 'denied' ? (
         <Alert variant="warning" style={styles.alert}>
-          {translate('account.notifyAllow')}{' '}
+          {translate('settings.notifyAllow')}{' '}
           <Text
             style={[styles.link, { color: colors.pending }]}
             onPress={() => dispatch(openNotificationSettings())}

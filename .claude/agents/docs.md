@@ -38,9 +38,11 @@ someone who has only ever seen the current code. Two consequences:
   is too small for and `docs/specs/services.md`'s cross-service contract view isn't the place for.
   Keep the split strict: `services.md` says *what* a service does, this file says *why* a specific
   decision in it is shaped the way it is. Don't duplicate one into the other — cross-reference.
-- **`.claude/agents/{backend,devops,frontend,testing}.md`** — these must reflect the actual current
+- **`docs/backend/conventions.md`** — the rules both backend agents follow. A rule for every language goes here, one
+  about a single language in that agent's guide, never in both.
+- **`.claude/agents/{backend-go,backend-js,devops,frontend,testing}.md`** — these must reflect the actual current
   file layout, tokens, env vars, and (for `frontend.md`) component/theme conventions. An
-  agent operating from a stale `backend.md` will confidently build against a service shape that no
+  agent operating from a stale `backend-go.md` will confidently build against a service shape that no
   longer exists.
 - **Links to design canvases.** A feature's screens live in a Claude design canvas (see
   `frontend.md`), linked from the top of its `docs/plans/<feature>/plan.md` — never as HTML in the
@@ -99,7 +101,7 @@ history that belongs in `docs/specs/`. Rules:
   by narrating what the next line does.
 - JSDoc on an interface method is fine for a one-line contract note; it is not the place for a
   paragraph about which layer implements/consumes it — that's what `docs/specs/services.md` and the
-  layering rules in `backend.md` are for.
+  layers in `docs/backend/conventions.md` are for.
 - When you trim a comment, verify the information it carried is actually findable in a doc
   afterward — don't delete context and leave nothing in its place.
 

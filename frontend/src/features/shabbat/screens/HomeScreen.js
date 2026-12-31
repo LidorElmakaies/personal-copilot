@@ -9,6 +9,8 @@ import {
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import AmbientBackground from '../../../shared/components/composite/AmbientBackground';
+import TabTitleBar from '../../../shared/components/composite/TabTitleBar';
+import { AccountButton } from '../../account';
 import CandleReminder from '../components/CandleReminder';
 import ShabbatSection from '../components/ShabbatSection';
 import { UpdateChip } from '../../app-update';
@@ -79,6 +81,9 @@ export default function HomeScreen() {
 
   return (
     <AmbientBackground>
+      <TabTitleBar title={translate('tabs.home')}>
+        <AccountButton />
+      </TabTitleBar>
       {/* Scrolls when the card is taller than the screen (small phones, landscape). */}
       <ScrollView contentContainerStyle={styles.container}>
         <GlowCard style={styles.panel}>

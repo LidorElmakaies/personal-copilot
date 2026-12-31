@@ -1,4 +1,3 @@
-import { RequireAuthNotice } from '../../account';
 import {
   CATEGORIES,
   OCTOBER_ENTRIES,
@@ -10,6 +9,7 @@ import { markRejected, queueCreate } from '../utils/outbox';
 import { markPhotoRejected, queueUpload } from '../utils/photoQueue';
 import { monthSummary } from '../utils/spending';
 import FinanceScreen from './FinanceScreen';
+import { FinanceLoggedOut } from './FinanceTab';
 
 export default {
   component: FinanceScreen,
@@ -164,14 +164,18 @@ export const HebrewUnreachable = {
   },
 };
 
-// Screen 9 — what the tab is to show logged out (not wired to the screen yet; B1).
-export const LoggedOut = {
-  render: () => (
-    <RequireAuthNotice
-      title="Finance"
-      message="Your entries and receipts are kept on the server, so they survive reinstalling the app. Log in to use them."
-    />
-  ),
+// Screen 9 — the tab logged out (FinanceTab).
+export const LoggedOut = { render: () => <FinanceLoggedOut /> };
+export const HebrewLoggedOut = {
+  parameters: { language: 'he' },
+  render: () => <FinanceLoggedOut />,
+};
+// The server refused the session (the refresh token): why, above the same view.
+export const SessionEnded = {
+  parameters: {
+    state: { auth: { accessToken: null, notice: 'auth.sessionEnded' } },
+  },
+  render: () => <FinanceLoggedOut />,
 };
 
 // Photos still to go on today's groceries (artboard 37): its row says "3 pics · 1 wait · 1 fail".

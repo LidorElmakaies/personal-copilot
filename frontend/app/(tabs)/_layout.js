@@ -34,20 +34,6 @@ const TABS = [
     iconActive: 'wallet',
   },
   {
-    name: 'settings',
-    label: 'tabs.settings',
-    icon: 'settings-outline',
-    iconActive: 'settings',
-  },
-  {
-    name: 'account',
-    label: 'tabs.account',
-    icon: 'person-circle-outline',
-    iconActive: 'person-circle',
-    requiresAuth: true,
-    hidden: true,
-  },
-  {
     name: 'admin',
     label: 'tabs.admin',
     icon: 'shield-checkmark-outline',
@@ -107,8 +93,6 @@ export default function TabsLayout() {
         <SwipeTabs.Screen name="index" />
         <SwipeTabs.Screen name="calendar" />
         <SwipeTabs.Screen name="finance" />
-        <SwipeTabs.Screen name="settings" />
-        <SwipeTabs.Screen name="account" />
         <SwipeTabs.Screen name="admin" />
       </SwipeTabs>
       <ConfirmModal

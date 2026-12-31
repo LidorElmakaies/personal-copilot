@@ -44,7 +44,7 @@ export default function DeleteAccountCard() {
 }
 
 // Its own component so the typed password is dropped on Cancel. On success the thunk signs the
-// user out and the Account tab falls back to RequireAuthNotice — nothing to do here after that.
+// user out and AccountScreen goes back to the tab — nothing to do here after that.
 function ConfirmForm({ email, onCancel }) {
   const dispatch = useDispatch();
   const { colors } = useAppTheme();

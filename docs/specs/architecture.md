@@ -24,7 +24,7 @@ flowchart LR
     end
 
     Phone -->|"HTTPS: update check, APK download"| TsServe
-    Phone -.->|"HTTPS: hidden login/account screens only"| TsServe
+    Phone -.->|"HTTPS: login (Finance tab), Account/Admin"| TsServe
     TsServe -->|":443 → :8081"| Apk
     TsServe -.->|":8443 → :8000"| Gateway
     Apk -->|"serves /apk/ (read-only)"| ApkRegistry
@@ -44,7 +44,7 @@ notifications. What the PC serves it is `apk`, a Caddy container published on
 
 Gateway (compose service `krakend`), `users`, `finance`, `postgres` and the one-shot `postgres-init` start with
 `apk` in the same `docker compose up -d --build`. Gateway is KrakenD CE, configured by `devops/krakend/krakend.json`,
-with no code of ours. Dashed is the path only the app's hidden login/account screens use:
+with no code of ours. Dashed is the path only logging in (the Finance tab), Account and the hidden Admin tab use:
 `tailscale serve` forwards `:8443` to Gateway, the address the APK bakes in when
 `GATEWAY_PUBLIC_URL` is set. Gateway's `:8000` is
 bound to `127.0.0.1`, so nothing reaches it without going through `tailscale serve`. `users` is
@@ -81,7 +81,7 @@ sequenceDiagram
 
 ## Flow: access token rejected (signed in)
 
-Any signed-in call (only the dormant login/account screens make them); see `services.md#frontend`'s
+Any signed-in call (so far only Account and the hidden Admin tab make them); see `services.md#frontend`'s
 "Staying signed in" and "Session ended". A call whose token has already expired renews before
 sending, the same way.
 
@@ -241,7 +241,7 @@ sequenceDiagram
 ## Flow: changing the language
 
 On the phone only. Android applies right to left only when the app starts, so a change of
-direction restarts the app. Details: `services.md#frontend`'s Settings tab.
+direction restarts the app. Details: `services.md#frontend`'s Settings screen.
 
 ```mermaid
 sequenceDiagram

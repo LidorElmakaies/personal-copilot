@@ -11,7 +11,7 @@ import notificationsReducer from '../../../shared/device/notificationsSlice';
 import languageReducer from '../../../shared/i18n/languageSlice';
 import NotificationsCard from './NotificationsCard';
 
-// The Account tab's switch (N2, N4) over Android's permission: on = allowed. Not asked yet → it
+// Settings' switch (N2, N4; moved from Account by the app-frame plan, F1) over Android's permission: on = allowed. Not asked yet → it
 // asks Android; anything else (turning off, or blocked) is Android's own setting, so it opens it.
 
 // The Switch's knob slides with Animated.timing (state updates outside act): a still one here.

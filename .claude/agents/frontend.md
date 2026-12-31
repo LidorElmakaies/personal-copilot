@@ -1,6 +1,6 @@
 ---
 name: frontend
-description: Frontend engineer for personal-copilot's Expo/React Native Android app. Use for implementing or modifying anything under frontend/ — Home, Calendar and Finance, the reminders and their local notifications, the in-app update, the theme system, the dormant auth screens, and whatever screens a future feature adds.
+description: Frontend engineer for personal-copilot's Expo/React Native Android app. Use for implementing or modifying anything under frontend/ — Home, Calendar and Finance, the reminders and their local notifications, the in-app update, the theme system, the auth screens (live for the Finance tab), and whatever screens a future feature adds.
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, WebFetch, WebSearch, Artifact, ArtifactComments
 ---
 
@@ -17,8 +17,8 @@ second one.
 ## Where you work
 
 `frontend/` — see root `CLAUDE.md` for the overall stack. The app ships only as an Android APK
-(`node devops/android/apk.js build`). It is dormant optional auth
-(login/register, not a whole-app gate) + a Home tab (landing, no session required; clock, dates,
+(`node devops/android/apk.js build`). It is optional auth
+(login/register, not a whole-app gate — only the Finance tab needs it, `FinanceTab`) + a Home tab (landing, no session required; clock, dates,
 and Shabbat times for the device's location via `locationSlice` + `calendarSlice` — computed on the phone by `calendarService` from `src/lib/jewish-calendar/`, no network;
 under them the candle-lighting reminder bell + offset sheet, `CandleReminder` + `remindersSlice` —
 kept on the phone) + a Calendar tab (month grid, `MonthGrid` + `calendarSlice.fetchMonth` —
@@ -33,9 +33,9 @@ defined in `src/store/backgroundTasks.js`) + a Finance tab and the screens it op
 `financeSlice` over the fake API, `finance/services/`; entry changes the server didn't get wait in its persisted outbox,
 sent by the app-wide `OutboxSender`; the monthly check — upload, reading, the review, its answers — on the fake too, and
 the settings' cards and the categories screen; the statement-day reminders' switch and time kept on the phone — `docs/plans/finance/plan.md`) + a
-Settings tab (language, theme) + an auth-gated,
-hidden Account tab (notifications, email/password, profile, logout, delete account — one card
-component each — then `VersionInfo`) + Android's notification permission
+Settings screen behind each tab's gear (`TabTitleBar`; language, theme, notifications, version) + an Account screen behind
+the corner button (`AccountButton`: your initial, or a guest's person icon opening login; who you
+are, email/password, profile, logout, delete account — one card component each) + Android's notification permission
 (`notificationsSlice` over `localNotificationsService`, kept current by `ReminderScheduleManager`;
 `NotificationsPrompt`, `NotificationsCard`; no account involved; the foreground handler
 `shared/device/notificationDisplay.js`, loaded by `index.js`) + the in-app
@@ -51,11 +51,12 @@ swipe springs back), while signed out shows `ConfirmModal` instead of navigating
 tap or a swipe; a direct hit on the route (deep link,
 reopening the app on that tab) bypasses it, so a `requiresAuth` screen also needs its own mount-time
 check. A tab with `hidden: true` is left out of the bar and the swipe order for everyone (its
-route opens only from a direct link) — Account and Admin are, so the bar is Home, Calendar, Finance
-and Settings. Both halves are generic, not Account-specific: `useRequireAuth()`
+route opens only from a direct link) — Admin is, so the bar is Home, Calendar and
+Finance (Settings and Account are screens, `app/settings.js` and `app/account.js`, behind each tab's
+corner buttons). Both halves are generic, not Account-specific: `useRequireAuth()`
 (`src/features/account/hooks/useRequireAuth.js`) is the mount-time check, `RequireAuthNotice`
 (`src/features/account/components/RequireAuthNotice.js`) is the logged-out fallback to render when it's false — see
-`AccountScreen` (`src/features/account/screens/`) for the pattern the next `requiresAuth` tab should follow. A tab for one role
+`AccountScreen` (`src/features/account/screens/`) for the pattern a screen that needs login follows. A tab for one role
 only sets `requiresRole: '<role>'` instead: it's left out of the bar and the swipe order for
 everyone else, and the
 screen checks again with `useHasRole` (`AdminScreen`); the server checks the role too.
@@ -120,13 +121,15 @@ feature's `components/` (listed under `composite/` below with its feature):
   `GlowCard` would clip it and later siblings would draw over it.
 - **`composite/`** — built by composing one or more `base` (or other `composite`) components, flat
   (no subfolders). Shared: `AmbientBackground`, `SwipeTabs`, `ConfirmModal`, `FormActions`, `PhotoViewer` (from `PhotoPager`, `ConfirmModal` — the gallery, full screen on black, `colors.viewer*`: "2 / 8", thumbnails, delete; `photos`, `index` (null: closed), `onClose`, `onRemove(id)`),
-  `ThemeCard`. The rest sit in their feature's `components/` — shabbat: `ShabbatSection`,
+  `ThemeCard`, `TabTitleBar` (the top of each tab: `title`, a round gear pushing `/settings`, then
+  `children` — the account button, app-frame F2). The rest sit in their feature's `components/` — shabbat: `ShabbatSection`,
   `CandleReminder`; calendar: `MonthHeader`/`MonthGrid`/`MonthStatus`,
   `DayCard`; reminders: `ReminderRow`, `RemindersSheet`, `CustomReminderSheet`,
   `NotificationsPrompt`; app-update:
   `UpdateSheet`, `UpdateChip`; settings: `LanguageCard` (from `GlowCard` — English / עברית and
-  the restart note; `value` `'en' | 'he'`, `onChange(code)`); finance: `FinanceHeader` (from `PillButton` — "Finance", ‹ month ›
-  the Monthly check pill and the settings icon; `month` `{ year, month }`, `onPrevious`, `onNext` (none dims ›),
+  the restart note; `value` `'en' | 'he'`, `onChange(code)`), `NotificationsCard` (`GlowCard`, `Row`, `Switch`,
+  `Alert`); finance: `FinanceHeader` (from `PillButton` — ‹ month › under the tab's `TabTitleBar`,
+  the Monthly check pill and Finance settings as a card icon; `month` `{ year, month }`, `onPrevious`, `onNext` (none dims ›),
   `onMonthlyCheck`, `onSettings`), `FinanceEmpty` (from `GlowCard` — a month with no entries), `FinanceStatus` (from `GlowCard`, `GradientButton` —
   what screen 1 shows while the month has nothing to show: loading, or the server out of reach / an error with Retry;
   `state` `'loading' | 'failed'`, `unreachable`, `onRetry`), `EntryRow` (one
@@ -250,8 +253,8 @@ feature's `components/` (listed under `composite/` below with its feature):
   `parseShekels(text)`/`shekelsText(agorot)` (an amount field's text ↔ whole agorot),
   `typedShekels(text)` (what an amount field keeps while typed: digits, one point — "," becomes it —
   2 decimals, 7 whole digits, no leading zeros), `typedDescription(text)` ("What was it for?": English
-  and Hebrew letters plus digits and "-" — the one field allowed them — single spaces, `DESCRIPTION_MAX` 100); account: `ProfileFields`, `RequireAuthNotice`, `SystemStatus` and
-  the Account tab's cards but `ThemeCard`. Each: `AmbientBackground` (from `Meteors`, `Stars`), `SwipeTabs` (from
+  and Hebrew letters plus digits and "-" — the one field allowed them — single spaces, `DESCRIPTION_MAX` 100); account: `ProfileFields`, `RequireAuthNotice`, `AccountButton`, `SystemStatus` and
+  the Account screen's cards but `ThemeCard`. Each: `AmbientBackground` (from `Meteors`, `Stars`), `SwipeTabs` (from
   `TabPager` — the `(tabs)` navigator: Expo Router's `withLayoutContext` + `TabRouter`, the screens
   side by side; `order`, `canEnter`, `onBlocked`, `tabBar({ navigation, activeName })`), `ConfirmModal` (from
   `GlowCard`, `GradientButton`, `Alert`; optional `icon`/`title` above the message; Yes/No by default — with `onClose`
@@ -283,8 +286,7 @@ feature's `components/` (listed under `composite/` below with its feature):
   "Only this day", offered on an edit only while date, repeat and calendar are unchanged; owns its
   Redux wiring, the form is private), `SystemStatus`
   (presentational — the Admin tab's list of services from `GET /admin/status`), and the
-  Account tab's cards — `NotificationsCard`
-  (`GlowCard`, `Row`, `Switch`, `Alert`), `AccountCard`, `ProfileCard`,
+  Account screen's cards — `AccountCard`, `ProfileCard`,
   `LogoutCard`, `DeleteAccountCard` (`GlowCard`, `Row`, `GradientButton`, plus `InputField`/
   `ProfileFields`/`Alert` as needed). A card owns its own Redux wiring and keeps its edit/confirm
   form as a private component in the same file, so Cancel (unmounting the form) drops whatever was
@@ -303,7 +305,7 @@ definitions or business logic in it.
 ```
 app/                      routes only: each renders a feature's screen (+ the layouts, TABS)
 src/features/<name>/      components/ screens/ store/ services/ utils/ hooks/ + index.js (public API)
-  shabbat/ calendar/ reminders/ finance/ settings/ app-update/ account/ (dormant: auth, profile, admin)
+  shabbat/ calendar/ reminders/ finance/ settings/ app-update/ account/ (auth — live for Finance; profile, admin — hidden tabs)
 src/lib/jewish-calendar/  the calendar maths — pure, no React
 src/shared/               components/ (base/, composite/), theme/, i18n/ (the language), config/,
                           http/, utils/, device/ (location, notifications, background tasks)
@@ -432,8 +434,8 @@ when a component genuinely needs something no thunk/selector combination can giv
   adds `usePlainInHebrew()` after its style; `useLanguage()` gives `'en' | 'he'` where a component
   must differ.
 - Build-time values come from `src/shared/config/`: `urls.js` (`URLS.gateway` from
-  `EXPO_PUBLIC_GATEWAY_ORIGIN`, `null` if unset — every API call, used only by the
-  dormant login/account screens; `apkRegistry` from
+  `EXPO_PUBLIC_GATEWAY_ORIGIN`, `null` if unset — every API call: login/register and the
+  Account and the hidden Admin so far; `apkRegistry` from
   `EXPO_PUBLIC_APK_REGISTRY_URL`, set only by `apk.js build`, `null` elsewhere) and `version.js`
   (`VERSION { frontend, builtAt }` — set by `apk.js build` from
   `version/versions.json`, `null` under `expo start`, shown as "dev"). Read them from there, not
@@ -446,10 +448,12 @@ when a component genuinely needs something no thunk/selector combination can giv
   `reminders` — `candles` and `candleFirings`, `customReminders` — `items` only; neither reminder slice is reset
   on `clearAuth`/`deleteAccount`), `finance` — `outbox` only (the rest the API keeps). `profile` and `admin` aren't persisted, and are reset on
   `clearAuth`/`deleteAccount` so one user's data never reaches the next.
-- Dormant, kept but not mounted in `app/_layout.js`: `AuthGate` (scheduled token renewal, the
-  session-ended redirect to login; exported by `account`).
+- `AuthGate` (`app/_layout.js`, exported by `account`): scheduled token renewal, and after login or
+  register one step back to the screen that asked (login and register replace each other, so it's
+  one step). It never opens login: a session the server ended shows its notice on the tab that
+  needs login (`RequireAuthNotice`), so Home and Calendar never ask.
 - Provider order in `app/_layout.js` is load-bearing (`Provider` → `PersistGate` →
-  `ThemedStatusBar` → `Stack` → `ReminderScheduleManager` → `OutboxSender` → `NotificationsPrompt` →
+  `ThemedStatusBar` → `Stack` → `AuthGate` → `ReminderScheduleManager` → `OutboxSender` → `NotificationsPrompt` →
   `AppUpdateManager`. `ReminderScheduleManager` must be inside `PersistGate` (it schedules from the
   saved reminders) and after `Stack` (a tapped notification navigates); so must `OutboxSender` (it sends
   the saved outbox); `NotificationsPrompt`

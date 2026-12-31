@@ -85,7 +85,7 @@ export default function LoginScreen() {
         </GlowCard>
 
         {status === 'failed' && error ? (
-          <Alert variant="error">{error}</Alert>
+          <Alert variant="error">{translate(error)}</Alert>
         ) : null}
 
         <AuthLinks

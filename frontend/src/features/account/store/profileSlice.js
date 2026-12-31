@@ -27,7 +27,7 @@ export const updateProfile = createAsyncThunk(
   },
 );
 
-// Not persisted — fetched when the Account tab opens.
+// Not persisted — fetched when the Account screen opens.
 const initialState = {
   profile: null, // { firstName, lastName, phone, location } | null
   status: 'idle', // 'idle' | 'loading' | 'succeeded' | 'failed' — of the last fetch

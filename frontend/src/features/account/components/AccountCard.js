@@ -131,7 +131,9 @@ function EditForm({ email: originalEmail, onDone }) {
         <Alert variant={result.success ? 'success' : 'error'}>
           {result.success
             ? translate('account.updated')
-            : translate('account.updateFailed', { error: result.error })}
+            : translate('account.updateFailed', {
+                error: translate(result.error),
+              })}
         </Alert>
       ) : null}
       <FormActions
