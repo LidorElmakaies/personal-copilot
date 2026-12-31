@@ -1,13 +1,15 @@
-// The finance service: spending entries and the monthly check. So far it only starts, with an empty schema.
+// The finance service: what the user spent and received, by category and card. The monthly check comes later.
 package main
 
 import (
 	"context"
+	"time"
 
 	"personal-copilot/common/go/buildinfo"
 	"personal-copilot/common/go/service"
 	"personal-copilot/finance/api/httpapi"
-	"personal-copilot/finance/infrastructure/postgres"
+	usecases "personal-copilot/finance/application/factory"
+	infrastructure "personal-copilot/finance/infrastructure/factory"
 )
 
 func main() {
@@ -19,10 +21,10 @@ func serve(ctx context.Context, info buildinfo.Info) error {
 	if err != nil {
 		return err
 	}
-	pool, err := postgres.Open(ctx, settings.databaseURL)
+	outside, stop, err := infrastructure.New(ctx, settings)
 	if err != nil {
 		return err
 	}
-	defer pool.Close()
-	return httpapi.Serve(ctx, info)
+	defer stop()
+	return httpapi.Serve(ctx, info, usecases.New(outside, time.Now))
 }

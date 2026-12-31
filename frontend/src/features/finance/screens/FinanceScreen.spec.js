@@ -17,7 +17,10 @@ import financeReducer, {
   refreshFinance,
   sendOutbox,
 } from '../store/financeSlice';
+import { setToday } from '../utils/today';
 import FinanceScreen from './FinanceScreen';
+
+setToday('2026-10-27'); // the example data's day
 
 // Screen 1 over the finance slice and the fake API (no delay): what it shows while loading, once
 // loaded, when it can't load, and on another month. The parts it's made of have their own specs and
@@ -157,10 +160,14 @@ describe('FinanceScreen', () => {
     ).toBeTruthy();
     api.setMode('normal');
     await act(() => store.dispatch(refreshFinance())); // the server answers again; it still waits
-    expect(await screen.findByText('1 entry waiting for the server')).toBeTruthy();
+    expect(
+      await screen.findByText('1 entry waiting for the server'),
+    ).toBeTruthy();
     await act(() => store.dispatch(sendOutbox()));
     await waitFor(() =>
-      expect(screen.queryByText(/waiting for the server|Can't reach/)).toBeNull(),
+      expect(
+        screen.queryByText(/waiting for the server|Can't reach/),
+      ).toBeNull(),
     );
   });
 

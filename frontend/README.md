@@ -3,8 +3,8 @@
 Expo/React Native app, built as an Android APK — optional login/register (the app doesn't gate itself on a session), a Home
 tab (clock, dates, Shabbat times for the device's location, and a candle-lighting reminder bell),
 a Calendar tab (the Jewish-calendar month; the user's own reminders on it, added and
-edited in a bottom sheet), and a Finance tab (daily entries, the monthly card-statement check and its settings — all on
-the fake API in the app, not connected to its service yet — `docs/plans/finance/`; it needs login). Each
+edited in a bottom sheet), and a Finance tab (daily entries, the monthly card-statement check and its settings — its entries, categories
+and cards on the server, its photos and the monthly check still a fake API in the app — `docs/plans/finance/`; it needs login). Each
 tab's top corner has two round buttons (`docs/plans/app-frame/`): a gear opening Settings
 (language — Hebrew mirrors the app right to left after a restart — theme, notifications,
 version) and the account button (your initial opening Account: email/password, profile, logout,
@@ -49,7 +49,8 @@ src/features/<name>/      components/ screens/ store/ services/ utils/ hooks/ + 
   reminders/              the user's own reminders; scheduling every kind's notifications
   finance/                the Finance tab and the screens it opens (docs/plans/finance/plan.md);
                           mocks/ is the example month (October 2026), the fake's seed; services/
-                          the API client and its fake (every screen's data, through store/financeSlice.js)
+                          the API client, its fake (photos and the monthly check) and api.js, which
+                          joins them (every screen's data, through store/financeSlice.js)
   settings/               the Settings screen (each tab's gear): language, theme, notifications
   app-update/             the APK's update sheet and chip
   account/                login, register, the Account screen, the hidden Admin tab

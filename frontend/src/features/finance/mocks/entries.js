@@ -6,7 +6,14 @@ export const TODAY = '2026-10-27';
 const agorot = (shekels) => Math.round(shekels * 100);
 
 let next = 0;
-const entry = (occurredOn, shekels, category, paidWith, description, own = {}) => {
+const entry = (
+  occurredOn,
+  shekels,
+  category,
+  paidWith,
+  description,
+  own = {},
+) => {
   next += 1;
   const id = `entry-${String(next).padStart(2, '0')}`;
   return {
@@ -41,7 +48,7 @@ export const ENTRIES = [
   card(1, 249, 'subscriptions', 'מנוי ל-Holmes Place', 'הולמס פלייס'),
   card(4, 23.9, 'subscriptions', 'Spotify', 'SPOTIFY'),
   card(8, 11.9, 'subscriptions', 'iCloud storage', 'APPLE.COM/BILL'),
-  card(14, 39.9, 'subscriptions', 'Disney+', 'DISNEY PLUS'),
+  card(14, 39.9, 'subscriptions', 'Disney Plus', 'DISNEY PLUS'),
   card(20, 23.9, 'subscriptions', 'YouTube Premium', 'GOOGLE *YOUTUBE'),
   card(20, 51.4, 'subscriptions', 'Haaretz', 'הארץ'),
   // Transport ₪620

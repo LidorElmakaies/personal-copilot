@@ -6,12 +6,12 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 **personal-copilot**: an Android app (Expo/React Native, built as an APK) that computes Shabbat
 times and the Jewish calendar on the phone and keeps its reminders there as local notifications —
-no login, no server — plus the start of a backend: Gateway (KrakenD), two Go services, `users` (login and profiles) and `finance` (no tables yet), Keycloak and Postgres, with
-OTel observability, started with the stack. **The app doesn't call `finance` yet:** the Finance tab needs login, but its data
-is a fake API in the app. Login is optional: only Finance, the Account screen and the hidden Admin tab need it.
+no login, no server — plus a backend: Gateway (KrakenD), two Go services, `users` (login and profiles) and `finance` (the Finance tab's cards, categories and entries), Keycloak and Postgres, with
+OTel observability, started with the stack. **Finance moves to the server one area at a time:** its photos and the monthly check are
+still a fake API in the app. Login is optional: only Finance, the Account screen and the hidden Admin tab need it.
 **The backend is in Go, with Keycloak for login** —
 [`docs/plans/go-backend/plan.md`](docs/plans/go-backend/plan.md), done. **At the start of a session on the backend, ask the user the questions at the top of that plan.** What the services must answer: [`contract.md`](docs/plans/go-backend/contract.md).
-**Current work: the Finance plan, from Stage B2** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
+**Current work: the Finance plan, from Stage B3** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
 design in [`docs/plans/finance/README.md`](docs/plans/finance/README.md), its screens in the Claude
 design canvas linked at the top of the plan; read them before working on the feature. The Hebrew plan
 ([`docs/plans/hebrew/plan.md`](docs/plans/hebrew/plan.md)) is done (signed off 2026-11-14), so every
@@ -131,6 +131,7 @@ scripts/krakend.test.js   Gateway's safety rules, checked on every endpoint of d
 scripts/keycloak.test.js  the realm's safety rules, checked on devops/keycloak/personal-copilot-realm.json
 scripts/test-accounts.js  test accounts (*.test emails), made straight on `users` — see Commands
 scripts/admin.js          makes an account an admin, or a user again (+ admin.test.js) — see Commands
+scripts/finance-dev.js    example months for a test account (+ finance-dev.test.js) — see Commands
 scripts/project-map/      the user's project-map page: project-map.js fills template.html — see "Project map"
 ```
 
@@ -142,10 +143,10 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
 - **frontend** (`frontend/`) — Expo Router app, built as an Android APK; login optional. Swipeable
   tabs, each topped by `TabTitleBar` (its name, and a gear opening Settings — `docs/plans/app-frame/`): Home (clock, Hebrew date, Shabbat times for the GPS location, the candle-lighting reminder
   bell), Calendar (Jewish-calendar month; the user's own reminders, added and edited in a bottom
-  sheet), Finance (`docs/plans/finance/`; every screen's data from `financeSlice` over a fake API in the app —
-  `finance/services/`, `EXPO_PUBLIC_FAKE_API`, seeded from `finance/mocks/` and kept in memory until the app reloads;
-  the app doesn't call the `finance` service yet; entry changes the server didn't get wait in
-  a persisted outbox, sent by `OutboxSender` on start, in the foreground and every minute: the month's entries with search, filters and sort, "Spent this
+  sheet), Finance (`docs/plans/finance/`; every screen's data from `financeSlice` over `finance/services/api.js`:
+  entries, categories and cards from the `finance` service; photos and the monthly check from a fake API in the app,
+  `EXPO_PUBLIC_FAKE_API`, seeded from `finance/mocks/` and kept in memory until the app reloads. Entry changes the server didn't get wait in
+  a persisted outbox, each account's its own, sent by `OutboxSender` on start, in the foreground and every minute: the month's entries with search, filters and sort, "Spent this
   month", the add/edit sheet with photos (the real camera and gallery, `shared/device/photoPickerService.js`; sent after their entry from a persisted photo queue, with their progress), an entry's details, the monthly check of a card statement (the file from Android's file picker, `shared/device/documentPickerService.js`) —
   upload or paste, reading (followed on the fake by its status), the review, answering its charges, the month closed, all on the fake — and its settings
   (each card's billing day; the statement-day reminders' switch and time, kept on the phone) and categories); Settings, a screen over the tabs opened by the gear
@@ -168,8 +169,8 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   them" with Log In and Register (`FinanceTab` → `RequireAuthNotice`); logged in, its month. Home,
   Calendar and Settings never ask. `AuthGate` (`app/_layout.js`) renews the session a minute before
   it expires and, after login or register, goes one step back to the screen that asked; a session
-  the server ended shows its notice on the tab, never opens login. Only login, register, Account and the
-  hidden Admin call Gateway (Finance's data is the fake API). See
+  the server ended shows its notice on the tab, never opens login. Only login, register, the Finance tab, Account and the
+  hidden Admin call Gateway. See
   `docs/specs/services.md#frontend`, `frontend/README.md` and `.claude/agents/frontend.md`.
 - **apk** (`devops/apk/`) — `caddy:2-alpine` serving `devops/data/apk` (written by
   `node devops/android/apk.js publish`) read-only at `/apk/`: the download page, `latest.json` and
@@ -179,7 +180,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   log in (the Finance tab), from Account and from the hidden Admin tab. HTTP; the only backend service reachable from outside the Docker
   network (`127.0.0.1:8000`).
   - **Routes:** each route is one endpoint in `krakend.json`, and anything unlisted is a `404`. To `users`:
-    `/auth/*` and `/users/me*`. To `finance`: `GET /finance/ping`.
+    `/auth/*` and `/users/me*`. To `finance`: `/finance/cards`, `/categories`, `/entries` and `/ping`.
   - **The token check:** every route outside `/auth/` checks the access token with Keycloak's public keys
     (RS256, and its issuer) and sets `X-User-Id` from its `sub`, replacing any `X-User-Id` the client sent.
   - **Rate limits:** per client IP, 5 a minute on `/auth/register`, `/login`, `/refresh` and `/account`, and 100 a
@@ -194,8 +195,9 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   sees: the app has its own login screens. It keeps only the account's id, `is_test` and the profile, in the schema
   `users`. A change over both systems is undone or can be repeated when half of it fails. Nobody is made an admin
   automatically: `scripts/admin.js` does it. See `docs/specs/services.md#users`, `docs/users/environment.md`.
-- **finance** (`backend/finance/`, `devops/finance/`) — Go, port 8002, Docker network only. So far only `GET /finance/ping` and
-  `/health`; its tables and routes come with Finance B2. It connects to Postgres as its own user, `finance`, which reaches only the
+- **finance** (`backend/finance/`, `devops/finance/`) — Go, port 8002, Docker network only. Cards, categories (a new user's first ten
+  made at the first use, in the app's language) and entries (`/finance/*`); a create sent twice with one `clientId` makes one entry. Its rules are
+  shared with the app's fake API by `financeApi.contract.spec.js`. It connects to Postgres as its own user, `finance`, which reaches only the
   schema `finance` and may reference `users.users(id)`. See `docs/specs/services.md#finance`, `docs/finance/environment.md`.
 - **keycloak** (`devops/keycloak/`) — [Keycloak](https://www.keycloak.org) 26.8.4: accounts, passwords, sessions and token
   keys, for the `users` service. No published port, no admin account, no web pages. The
@@ -249,6 +251,12 @@ node scripts/test-accounts.js token <n|email>   # an access token: curl -H "Auth
 node scripts/test-accounts.js delete <n|email|all>
 ```
 
+Example months for Finance (test accounts only; the stack must be up):
+```bash
+node scripts/finance-dev.js seed <n|email> [YYYY-MM]  # empties it, then fills a month (default: this one, up to today)
+node scripts/finance-dev.js reset <n|email>           # deletes its cards, categories and entries
+```
+
 Admins (on the PC only; the stack must be up). Register in the app first, then:
 ```bash
 node scripts/admin.js add <email>      # makes that account an admin
@@ -282,7 +290,7 @@ Docs drift check (from the repo root, plain Node — a task isn't done while it 
 ```bash
 node scripts/docs-check.js            # every doc ↔ code check; file:line for each problem, exit 1 if any
 node scripts/docs-check.js --changed  # first lists the docs your uncommitted changes touch (DOCS_MAP)
-node --test "scripts/*.test.js"       # tests of version.js, docs-check.js, secrets.js, test-accounts.js, admin.js, krakend.json and the Keycloak realm
+node --test "scripts/*.test.js"       # tests of version.js, docs-check.js, secrets.js, test-accounts.js, finance-dev.js, admin.js, krakend.json and the Keycloak realm
 ```
 
 Stack: see "First run" above — `devops/observability` up first, then `docker compose up -d` in

@@ -2,10 +2,9 @@
 
 Gateway (KrakenD, `devops/krakend/`), `users` and `finance` (Go, `backend/`), Keycloak (`devops/keycloak/`), the Android app
 (`frontend/`, with its calendar maths in `frontend/src/lib/jewish-calendar/`) and `apk`, the static APK registry. All but
-the app run in the compose stack. The app calls Gateway only to log in, from Account and from the hidden Admin tab (see
-[frontend](#frontend)); everything else in it works without a backend. See `architecture.md` for the topology diagram.
-
-`finance` runs, but the app doesn't call it yet: the Finance tab needs login, and its data is a fake API in the app.
+the app run in the compose stack. The app calls Gateway to log in, from the Finance tab, from Account and from the hidden
+Admin tab (see [frontend](#frontend)); everything else in it works without a backend. See `architecture.md` for the topology
+diagram.
 
 ## gateway
 
@@ -17,16 +16,19 @@ on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topol
 - **Routes:** each route is one endpoint in `krakend.json`, with the same method and path on Gateway and on the
   service it names (`http://users:8001`, `http://finance:8002`). Anything unlisted is a `404`, and a known path with the wrong method a `405`. `no-op` encoding passes the
   service's status and body through unchanged, and each endpoint lists the headers it forwards (`input_headers`):
-  `Content-Type`, plus `X-User-Id` on routes behind login. A `GET` passes its query string on as sent.
+  `Content-Type`, plus `X-User-Id` on routes behind login, and `Accept-Language` on `/finance/categories`. A `GET` passes its
+  query string on as sent; `/finance/entries` passes only `month`.
   - `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/account` and
     `DELETE /auth/account`, to `users`. No token check: each carries its own proof (a password or a refresh token).
   - `GET /users/me`, `PATCH /users/me` and `PUT /users/me/location` (token checked), to `users`.
-  - `GET /finance/ping` (token checked), to `finance`.
+  - `/finance/ping`, `/finance/cards`, `/finance/categories` and `/finance/entries`, with the methods in
+    [finance](#finance)'s table (token checked), to `finance`.
 - **The token check:** KrakenD's JWT validator checks that Keycloak signed the access token (RS256): the signature, the
   issuer, `exp` and `iat`, so a token "issued in the future" is refused too. No token, or a bad or expired one, is a `401`
   with an empty body. It fetches Keycloak's public keys when it needs them and keeps them for 15 minutes; while it has none
   and Keycloak is down, every token is a `401`.
-- **Timeouts:** the `/auth/` routes wait 20 s for `users`, the others KrakenD's default 2 s.
+- **Timeouts:** the `/auth/` routes wait 20 s for `users`, the others KrakenD's default 2 s. A service that's down or too slow
+  is a `500` with no body, which the app reads as "out of reach"; a service's own `500` has one.
 - **User identity for internal services:** a route behind login sets `X-User-Id` from the token's `sub`
   (`propagate_claims`), replacing any `X-User-Id` the client sent. Open routes never pass the header on, and no
   route passes on `Authorization`. An internal service can trust the header because only Gateway can reach it.
@@ -113,16 +115,39 @@ Go, `backend/users/`, port 8001 on the Docker network only. Login, accounts and 
 
 ## finance
 
-Go, `backend/finance/`, port 8002 on the Docker network only. It will keep the Finance tab's data; so far it has no tables, and
-the app doesn't call it ([`docs/plans/finance/plan.md`](../plans/finance/plan.md)'s Stage B2). Its variables are in
-[docs/finance/environment.md](../finance/environment.md).
+Go, `backend/finance/`, port 8002 on the Docker network only. It keeps the Finance tab's cards, categories and
+entries; the totals, photos and the monthly check come with [`docs/plans/finance/plan.md`](../plans/finance/plan.md)'s next
+stages. Its variables are in [docs/finance/environment.md](../finance/environment.md).
 
 | Route | Answers |
 |---|---|
 | `GET /finance/ping` | `200` `{ ok: true, userId }`, from `X-User-Id` · `401` without it |
+| `GET /finance/cards` | `200` your cards, the most recently used first: the card of the newest entry added; never used ones last, oldest first |
+| `POST /finance/cards` `{ cardLast4 }` | `201` the card, billing day 10 · `409` you have it |
+| `PATCH /finance/cards/{id}` `{ billingDay }` | `200` the card |
+| `DELETE /finance/cards/{id}` | `204`; its entries keep its digits |
+| `GET /finance/categories` | `200` every category in order, archived ones too. A new user's first ten are made here |
+| `POST /finance/categories` `{ name, icon }` | `201` the category, last · `409` an active one has the name |
+| `PATCH /finance/categories/{id}` `{ name?, icon?, archived? }` | `200` the category · `409` as above, restoring one too |
+| `GET /finance/entries?month=2027-01` | `200` the month's entries, the latest day first, in a day the last added first |
+| `POST /finance/entries` | `201` the entry; the same `clientId` again answers the entry already made |
+| `PATCH /finance/entries/{id}` | `200` the entry; only what's sent changes, and the whole must still keep the rules |
+| `DELETE /finance/entries/{id}` | `204`; it's hidden, not erased |
 | `GET /health` | `200` `{ status, service, version, builtAt, startedAt }` |
 
-- **Data:** the schema `finance`, over its own database user, `finance`. That user can reference `users.users(id)`, so a table's
+Every `/finance` route is a `401` without `X-User-Id`; a broken rule is a `400` with a sentence for each; another user's id, an
+unknown one, or anything that isn't an id is a `404`. The JSON of a card, a category and an entry is written at the top of
+`frontend/src/features/finance/services/financeApi.js`.
+
+- **An entry's rules** (`backend/finance/models/entry.go`):
+  - the amount is whole agorot, above 0; `direction` says which way the money went;
+  - the day isn't after today in Israel;
+  - `cardLast4` is sent only when paid by card, and is one of your cards. An edit may keep a card since removed;
+  - the category is yours, and not archived for a new entry;
+  - the description may be empty, up to 100 English or Hebrew letters, digits and `-`, with single spaces.
+- **A new user's categories** are in Hebrew when `Accept-Language` starts with `he`, else in English. From then on they're the
+  user's own.
+- **Data:** `cards`, `categories` and `entries` in the schema `finance`, over its own database user, `finance`. That user can reference `users.users(id)`, so a table's
   `ON DELETE CASCADE` works, but it can't read or change any other schema. `postgres-init` makes the user and the schema; a `users`
   migration gives the reference.
 
@@ -303,23 +328,25 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   shown. `customRemindersSlice` persists only `items` and isn't reset on sign-out
   or account deletion. Each change reschedules the
   notifications (see Reminder notifications below).
-- `(tabs)/finance` (`src/features/finance/`) — needs login: logged out, `FinanceTab` shows `RequireAuthNotice`. Every Finance screen's data —
-  the tab's month (entries, totals), the categories, your cards, the statements — comes from `financeSlice` over the fake API
-  (`finance/services/`: the routes of the plan's design README §6 answered in the app over data kept in memory until it
-  reloads, seeded from `finance/mocks/` — October 2026 as on the design canvas linked from
-  `docs/plans/finance/plan.md` — nothing reaches a server; how it behaves
-  is `EXPO_PUBLIC_FAKE_API`, `docs/frontend/environment.md`), loaded on opening, on ‹ ›, by pulling
-  down and by Retry; the add sheet picks one of your cards there (or "+ Another card" adds one) and its Save
-  creates the entry there (kept by the fake until the app
-  reloads; its photos — from the phone's camera or gallery (`expo-image-picker`; the camera permission is asked on
+- `(tabs)/finance` (`src/features/finance/`) — needs login: logged out, `FinanceTab` shows `RequireAuthNotice`. Every Finance screen's data
+  comes from `financeSlice` over `finance/services/api.js`: the entries, categories and cards are the `finance` service's, and the
+  month's totals are added up on the phone from its entries. **Photos and the monthly check are still examples** — a fake API
+  in the app, over data kept in memory until it reloads (October 2026 as on the design canvas linked from
+  `docs/plans/finance/plan.md`; how it behaves is `EXPO_PUBLIC_FAKE_API`, `docs/frontend/environment.md`): answering one of its
+  charges makes no real entry. The month is loaded on opening, on ‹ ›, by pulling
+  down and by Retry; the add sheet picks one of your cards (or "+ Another card" adds one) and its Save
+  creates the entry on the server (its photos — from the phone's camera or gallery (`expo-image-picker`; the camera permission is asked on
   first use — refused, a notice under Camera / Gallery opens Android's settings — the microphone blocked; each shrunk
   at once to a ~1600 px JPEG with no EXIF, so no location) — are kept in the app's storage and sent after their entry,
   one at a time with a ring filling to its %: waiting for the server, or refused with Try again; their × deletes one, sent
   or not; the list row counts them, "3 pics · 1 wait · 1 fail"). A Save, Edit or Delete the server doesn't answer waits in an outbox kept on
   the phone (`financeSlice`'s `outbox`, persisted), shown at once as "not sent", and is sent on start, back in the
   foreground and every minute (`OutboxSender`) — once: one send at a time, a new entry with its `clientId`; the tab's
-  notice says the server is out of reach, or counts what still waits; a change the server refused (a 4xx) is "not saved" in
-  red with its own notice, and its entry says why with Edit it and Try again. The monthly check goes through the fake too: the statement sent, followed while it's
+  notice says the server is out of reach, or counts what still waits (a login that ended, too many calls or a server error keep it
+  waiting too); a change the server refused (a 4xx) is "not saved" in
+  red with its own notice, and its entry says why with Edit it and Try again. Your categories and cards are kept on the phone too, so an entry can be added with
+  the server out of reach since the app started. All of it is one account's: logging out empties the tab, and what still waits is
+  kept for that account only, sent once it logs in again. The monthly check goes through the fake: the statement sent, followed while it's
   read, its charges answered (Yes, Neither and each answer sent at once — out of reach, nothing changes and it says so); so do the
   settings' cards (billing day on every tap, add, remove) and the categories screen (rename, add, archive, Restore), asked again on
   opening — a change the server didn't take says so. The reminders' one switch and time are kept on the phone (`financeSlice`'s
@@ -508,8 +535,7 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   - `deleteOldUpdates` (start) deletes every `.part` and every APK at or below the installed
     `versionCode`. Update files never go to Downloads.
 
-Only login/register, Account and the hidden Admin screen make API calls (Finance's are the
-fake API), and only to Gateway
+Only login/register, the Finance tab, Account and the hidden Admin screen make API calls, and only to Gateway
 (`URLS.gateway`, `EXPO_PUBLIC_GATEWAY_ORIGIN`, baked in at build time) — never a service behind it. The variable is optional: without it `URLS.gateway` is `null`
 and those calls fail; nothing else in the app needs it. The one other origin it reads is the APK registry
 (`URLS.apkRegistry`, `EXPO_PUBLIC_APK_REGISTRY_URL`): static, read-only files (`latest.json` and
@@ -525,7 +551,7 @@ the calendar maths in `src/lib/jewish-calendar/` — layout and import rules in 
 
 I/O lives in each feature's `services/` and in `src/shared/`. HTTP (fetch-based calls — `authService`,
 `usersService` for `/users/me`, `adminService` for `/admin/status`, `appUpdateService` for the APK
-registry's `latest.json`, `financeApi` for Finance's routes — answered in the app by its fake, which
+registry's `latest.json`, `financeApi` for Finance's routes — photos and the monthly check answered in the app by its fake, which
 `finance/services/api.js` picks; signed-in calls go through `httpClient`'s `authorizedFetch`
 (`shared/http/`)) and on-device I/O (`shared/device/`: `locationService` — `expo-location`
 permission + position; `localNotificationsService` — the phone's own scheduled reminder

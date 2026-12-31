@@ -15,7 +15,7 @@ func (h Handlers) EditProfile(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	in, err := requests.Read[requests.Details](w, r)
+	in, err := httpx.ReadValid[requests.Details](w, r)
 	if err != nil {
 		return err
 	}

@@ -19,7 +19,6 @@ import MatchQuestion from '../components/MatchQuestion';
 import MonthClosed from '../components/MonthClosed';
 import QuickAddSheet from '../components/QuickAddSheet';
 import UnreportedRow from '../components/UnreportedRow';
-import { TODAY } from '../mocks';
 import {
   answerCharge,
   confirmCharge,
@@ -36,6 +35,7 @@ import {
 } from '../store/financeSlice';
 import { monthOf } from '../utils/days';
 import { categoriesBySpending } from '../utils/spending';
+import { today } from '../utils/today';
 
 const layout = LinearTransition.duration(220);
 const fadeIn = FadeIn.duration(220);
@@ -272,7 +272,7 @@ export default function StatementReviewScreen({ id }) {
         charge={charge}
         categories={categoriesBySpending(categories, totals)}
         cards={cards}
-        today={TODAY}
+        today={today()}
         pickPhotos={(source) => dispatch(pickPhotos(source)).unwrap()}
         onSkip={next}
         onSave={async (fields, photos) => {

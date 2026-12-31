@@ -22,7 +22,8 @@ Gateway, `users`, `finance`, Keycloak and Postgres run alongside it; Gateway is 
 2026-12-25 Gateway is KrakenD CE (`devops/krakend/krakend.json`): Finance plan Stage BK.
 Decided 2026-12-31: the backend is written in Go, with Keycloak behind a Go `users` service, and a Python `llm` service at
 Finance B9 (`docs/plans/go-backend/`). The TypeScript services were deleted the same day, to maintain one language less,
-with every account in them: the user didn't need any. `users` and `finance` (no tables yet) are built; next is Finance B2.
+with every account in them: the user didn't need any. `users` and `finance` are built; since Finance B2 the app's entries,
+categories and cards are on the server, one Finance area at a time moving there.
 
 **Bootstrapped from [[askmycrawl-project]]'s conventions** (a sibling repo, not on this machine):
 hexagonal API/Application/Infrastructure layering, the Gateway + auth-service split, per-service

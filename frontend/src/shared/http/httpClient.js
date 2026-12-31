@@ -8,6 +8,12 @@ export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler;
 }
 
+const unreachable = () => new TypeError('Network request failed');
+
+// Gateway answers for a service that's down or too slow with a 5xx and no body; a service's own errors have one.
+const isServiceDown = async (response) =>
+  response.status >= 500 && (await response.clone().text()) === '';
+
 // No Redux knowledge — callers (thunks) pass the token in explicitly. An already-expired token is
 // renewed before sending; a 401 is retried once, with the renewed token.
 export async function authorizedFetch(url, token, options = {}) {
@@ -18,6 +24,7 @@ export async function authorizedFetch(url, token, options = {}) {
     if (renewed) response = await send(url, renewed, options);
   }
   if (!response.ok) {
+    if (await isServiceDown(response)) throw unreachable();
     const error = new Error(await parseErrorMessage(response));
     error.status = response.status;
     throw error;
@@ -37,6 +44,7 @@ export async function authorizedUpload(url, token, body, onProgress) {
   }
   const response = new Response(answer.text, { status: answer.status });
   if (!response.ok) {
+    if (await isServiceDown(response)) throw unreachable();
     const error = new Error(await parseErrorMessage(response));
     error.status = answer.status;
     throw error;
@@ -53,7 +61,7 @@ function upload(url, token, body, onProgress) {
       if (e.lengthComputable && e.total > 0) onProgress?.(e.loaded / e.total);
     };
     xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
-    xhr.onerror = () => reject(new TypeError('Network request failed'));
+    xhr.onerror = () => reject(unreachable());
     xhr.ontimeout = xhr.onerror;
     xhr.send(body);
   });

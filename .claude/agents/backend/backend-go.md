@@ -11,8 +11,8 @@ the standard library first. No framework, no DI library (our own `common/go/di` 
 **Read first:** [`docs/backend/conventions.md`](../../../docs/backend/conventions.md), the rules of every backend service
 (boundaries, layers, data, telemetry). This file is only what's specific to Go.
 
-**`users`** (login over Keycloak, and profiles) is the full example: copy its shape. **`finance`** has its start, its schema and
-`/finance/ping`; [`docs/plans/finance/plan.md`](../../../docs/plans/finance/plan.md) says which stage builds the rest. Work one task at a
+**`users`** (login over Keycloak, and profiles) is the full example: copy its shape. **`finance`** has cards, categories and
+entries; [`docs/plans/finance/plan.md`](../../../docs/plans/finance/plan.md) says which stage builds the rest. Work one task at a
 time. The routes,
 status codes and JSON to keep are in [`contract.md`](../../../docs/plans/go-backend/contract.md).
 
@@ -52,7 +52,7 @@ common/go/                   # shared by services: service, di, config, buildinf
   - `config`: `Env.String` (required) and `Env.Or` (with a default); `Env.Err` names every missing variable at once.
   - `buildinfo`: the service's version and build time, set by the Dockerfile.
   - `otel`: `Start` sets up slog, traces and metrics, and returns what flushes them.
-  - `httpx`: `Handler` (a handler that returns an error), `Problem` (an error the client sees), `ReadJSON`, `WriteJSON`,
+  - `httpx`: `Handler` (a handler that returns an error), `Problem` (an error the client sees), `ReadJSON`, `ReadValid` (and its rules), `WriteJSON`,
     `UserID`, `Wrap` (span, log line, panics, unknown routes), `AddHealth`, `Serve`, `CheckHealth`.
   - `postgres`: `OpenSchema`, which opens the pool and runs the service's migrations.
 - Code moves to `common/go` when a second service needs it, not before.
@@ -142,9 +142,8 @@ find it by the folder names alone.
 - A folder is a Go package, so name it for what its callers read: `requests.Login`, `answers.Tokens`, `handlers.New`. Packages
   in it can't import each other in a circle: `handlers` uses `requests` and `answers`, never the other way.
 - One file of a kind needs no folder yet. Make it with the second, and move the first; `handlers/` is there from the start.
-
-
-- One handler per file, and its request in a file of the same name: `handlers/login.go`, `requests/login.go`. What several
+- One handler per file, and its request in a file of the same name: `handlers/login.go`, `requests/login.go`. Where one subject has several
+  small requests, a file for the subject: `requests/entry.go`. What several
   share goes in a file named for it (`requests/details.go`).
 - One store per file and per interface: `postgres/user_store.go`, `postgres/profile_store.go`.
 - Routes are a list in `routes.go`, with no handler code. Starting and the port are in `server.go`.

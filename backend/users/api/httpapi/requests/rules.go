@@ -1,3 +1,4 @@
+// Package requests is what each route takes: its JSON, and what may be wrong with it.
 package requests
 
 import (

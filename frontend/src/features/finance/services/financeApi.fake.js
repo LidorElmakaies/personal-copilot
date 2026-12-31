@@ -13,9 +13,10 @@ import {
   STATEMENT_LINES,
   TODAY,
 } from '../mocks';
-import { categoryNameProblem } from '../utils/categories';
+import { CATEGORY_NAME_MAX, categoryNameProblem } from '../utils/categories';
 import { monthKey } from '../utils/days';
 import { PAID_WITH } from '../utils/filter';
+import { typedDescription } from '../utils/format';
 import { monthSummary } from '../utils/spending';
 import {
   chargeEntry,
@@ -44,6 +45,7 @@ const MATCHED_BY = [
   'cardLast4',
   'occurredOn',
 ];
+const MAX_AGOROT = 2 ** 31 - 1; // the server's integer
 const DIRECTIONS = ['expense', 'income', 'refund'];
 const TO_ANSWER = new Set(['unmatched', 'suggested']);
 const READING = new Set(['received', 'parsing', 'matching']);
@@ -173,7 +175,11 @@ export function createFakeFinanceApi({
 
   // The checks the server makes of an entry's fields (README §5).
   function checkEntry(e) {
-    if (!Number.isInteger(e.amountAgorot) || e.amountAgorot <= 0) {
+    if (
+      !Number.isInteger(e.amountAgorot) ||
+      e.amountAgorot <= 0 ||
+      e.amountAgorot > MAX_AGOROT
+    ) {
       throw httpError(400, 'amountAgorot must be a whole number above 0');
     }
     if (!DIRECTIONS.includes(e.direction)) {
@@ -196,8 +202,14 @@ export function createFakeFinanceApi({
     if (!categories.some((c) => c.id === e.categoryId)) {
       throw httpError(400, 'categoryId is not one of your categories');
     }
-    if (typeof e.description !== 'string') {
-      throw httpError(400, 'description must be text');
+    if (
+      typeof e.description !== 'string' ||
+      typedDescription(e.description) !== e.description
+    ) {
+      throw httpError(
+        400,
+        'description must be up to 100 English or Hebrew letters, digits and -, with single spaces',
+      );
     }
   }
 
@@ -296,20 +308,25 @@ export function createFakeFinanceApi({
 
     // ---- entries ----
     listEntries: (token, month) =>
-      respond(() =>
-        entries
+      respond(() => {
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month ?? '')) {
+          throw httpError(400, 'month must be like 2027-01');
+        }
+        return entries
           .filter((e) => !e.deletedAt && e.occurredOn.startsWith(`${month}-`))
           .sort(
             (a, b) =>
               b.occurredOn.localeCompare(a.occurredOn) ||
               b.createdAt.localeCompare(a.createdAt),
           )
-          .map(shown),
-      ),
+          .map(shown);
+      }),
 
     createEntry: (token, fields) =>
       change(() => {
-        if (!fields.clientId) throw httpError(400, 'clientId is required');
+        if (!/^[\w-]{1,64}$/.test(fields.clientId ?? '')) {
+          throw httpError(400, 'clientId must be a short id');
+        }
         const sent = entries.find((e) => e.clientId === fields.clientId);
         if (sent) return shown(sent);
         checkCard(fields);
@@ -321,6 +338,7 @@ export function createFakeFinanceApi({
         const entry = live(id);
         const { clientId, id: _, ...allowed } = changes;
         const edited = { ...entry, ...allowed };
+        edited.description = edited.description?.trim();
         checkEntry(edited);
         if (
           edited.paidWith !== entry.paidWith ||
@@ -653,10 +671,18 @@ function categoryProblem(name, icon, others) {
   if (problem === 'finance.categoryNameRequired') {
     return httpError(400, 'name is required');
   }
-  if (sanitizeName(name).trim() !== name.trim()) {
-    return httpError(400, 'name may use only English and Hebrew letters');
+  if (
+    sanitizeName(name).trim() !== name.trim() ||
+    name.trim().length > CATEGORY_NAME_MAX
+  ) {
+    return httpError(
+      400,
+      'name must be 1 to 30 English or Hebrew letters, with single spaces',
+    );
   }
-  if (!icon) return httpError(400, 'icon is required');
+  if (!/^[a-z0-9-]{1,50}$/.test(icon ?? '')) {
+    return httpError(400, 'icon must be the name of an icon');
+  }
   if (problem)
     return httpError(409, 'You already have a category by that name');
   return null;

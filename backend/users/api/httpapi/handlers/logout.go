@@ -3,12 +3,13 @@ package handlers
 import (
 	"net/http"
 
+	"personal-copilot/common/go/httpx"
 	"personal-copilot/users/api/httpapi/requests"
 )
 
 // Logout answers POST /auth/logout.
 func (h Handlers) Logout(w http.ResponseWriter, r *http.Request) error {
-	in, err := requests.Read[requests.Refresh](w, r)
+	in, err := httpx.ReadValid[requests.Refresh](w, r)
 	if err != nil {
 		return err
 	}

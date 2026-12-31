@@ -26,7 +26,8 @@ To add a route: copy an endpoint in `krakend.json` with the same auth and rate t
   - `401`, `429` and `404` have no JSON body. The app has its own words for a `429`; any other shows as "Something went
     wrong — try again in a moment." (`frontend/src/features/account/utils/errorKey.js`).
   - A known path called with the wrong method gets `405`.
-  - A service that's down or missing gives `500`.
+  - A service that's down, missing or too slow gives `500` with no body, which the app reads as out of reach, so Finance's
+    outbox holds the change.
 - **Admin's status** (`GET /admin/status`): admin tokens only, so a normal user gets `403`. KrakenD asks `users` and
   `finance` for `/health` and merges their answers. A service that doesn't answer within 3 s is left out, and the app
   shows it as down. A static block adds Gateway's own entry and the `expected` list. Gateway's version comes from

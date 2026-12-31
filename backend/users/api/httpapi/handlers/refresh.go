@@ -3,13 +3,14 @@ package handlers
 import (
 	"net/http"
 
+	"personal-copilot/common/go/httpx"
 	"personal-copilot/users/api/httpapi/answers"
 	"personal-copilot/users/api/httpapi/requests"
 )
 
 // Refresh answers POST /auth/refresh.
 func (h Handlers) Refresh(w http.ResponseWriter, r *http.Request) error {
-	in, err := requests.Read[requests.Refresh](w, r)
+	in, err := httpx.ReadValid[requests.Refresh](w, r)
 	if err != nil {
 		return err
 	}

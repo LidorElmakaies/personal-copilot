@@ -11,6 +11,7 @@ import {
 import { dropPhoto, keepPhoto } from '../../../shared/device/photoStore';
 import api from '../services/api';
 import financeReducer, {
+  accountChanged,
   addCard,
   answerCharge,
   changePhotos,
@@ -58,6 +59,9 @@ import financeReducer, {
   updateEntry,
   uploadStatement,
 } from './financeSlice';
+import { setToday } from '../utils/today';
+
+setToday('2026-10-27'); // the example data's day
 
 // The thunks over a small real store and the fake API (no delay): loading, the months, the errors.
 jest.mock('../services/api', () => {
@@ -786,6 +790,109 @@ describe('finance slice', () => {
     });
   });
 
+  describe('whose data it is', () => {
+    const tokenOf = (sub) => `x.${btoa(JSON.stringify({ sub }))}.x`;
+    let accessToken;
+    const logIn = (user) => {
+      accessToken = user && tokenOf(user);
+      store.dispatch({ type: 'token', payload: accessToken });
+      store.dispatch(accountChanged(user));
+    };
+    const waiting = () => selectWaitingCount(store.getState());
+    beforeEach(() => {
+      store = configureStore({
+        reducer: {
+          finance: financeReducer,
+          auth: (state = { accessToken: null }, action) =>
+            action.type === 'token' ? { accessToken: action.payload } : state,
+        },
+      });
+    });
+
+    it('what one account didn’t send waits for it, and is never sent as another', async () => {
+      logIn('dana');
+      await store.dispatch(loadFinance());
+      api.setMode('offline');
+      await store.dispatch(createEntry(bread('who-1')));
+      expect(waiting()).toBe(1);
+
+      logIn(null);
+      expect(waiting()).toBe(0);
+      expect(selectCategories(store.getState())).toEqual([]);
+      expect(store.getState().finance.months).toEqual({});
+
+      api.setMode('normal');
+      const create = jest.spyOn(api, 'createEntry');
+      logIn('noa');
+      await store.dispatch(sendOutbox());
+      expect(create).not.toHaveBeenCalled();
+
+      logIn('dana');
+      expect(waiting()).toBe(1);
+      expect(store.getState().finance.parked).toEqual({});
+      await store.dispatch(sendOutbox());
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(create.mock.calls[0][0]).toBe(tokenOf('dana'));
+      expect(waiting()).toBe(0);
+      create.mockRestore();
+    });
+
+    it('an answer that comes after the account changed is dropped', async () => {
+      logIn('dana');
+      const loading = store.dispatch(loadFinance());
+      logIn('noa');
+      await loading;
+      await settle();
+      expect(store.getState().finance.months).toEqual({});
+      expect(selectCategories(store.getState())).toEqual([]);
+    });
+
+    it('a Save that fails after the account changed isn’t queued for the next one', async () => {
+      logIn('dana');
+      api.setMode('offline');
+      const saving = store.dispatch(createEntry(bread('who-2')));
+      logIn('noa');
+      await saving;
+      expect(waiting()).toBe(0);
+    });
+
+    it('a deleted account leaves nothing waiting', async () => {
+      logIn('dana');
+      api.setMode('offline');
+      await store.dispatch(createEntry(bread('who-3')));
+      store.dispatch({ type: 'auth/deleteAccount/fulfilled' });
+      logIn(null);
+      expect(store.getState().finance.parked).toEqual({});
+    });
+
+    it('the reminders stay: they’re the phone’s', async () => {
+      logIn('dana');
+      await store.dispatch(fetchCards());
+      store.dispatch(reminderSettingsChanged({ hour: 8 }));
+      const { reminderCards } = store.getState().finance;
+      expect(reminderCards.length).toBeGreaterThan(0);
+      logIn(null);
+      expect(store.getState().finance.reminderCards).toEqual(reminderCards);
+      expect(selectReminderSettings(store.getState()).hour).toBe(8);
+    });
+  });
+
+  it.each([401, 408, 429, 500])(
+    'a %i is not about the entry: it waits, not refused',
+    async (status) => {
+      api.setMode('offline');
+      await store.dispatch(createEntry(bread(`later-${status}`)));
+      api.setMode('normal');
+      const create = jest
+        .spyOn(api, 'createEntry')
+        .mockRejectedValue(Object.assign(new Error('no'), { status }));
+      await store.dispatch(sendOutbox());
+      expect(selectWaitingCount(store.getState())).toBe(1);
+      expect(selectRefusedCount(store.getState())).toBe(0);
+      create.mockRestore();
+    },
+  );
+
   describe('the monthly check’s statement', () => {
     const file = {
       uri: 'file:///cache/DocumentPicker/a.xlsx',
@@ -1213,6 +1320,7 @@ describe('finance slice', () => {
         { kind: 'delete', attachmentId: first.attachmentId },
       ]);
       expect(shown(id).map((p) => p.id)).not.toContain(first.id);
+      await settle(); // the send that couldn’t reach the server is over
       api.setMode('normal');
       await store.dispatch(sendPhotos());
       await settle();

@@ -8,7 +8,7 @@ Each service gets one folder here, named for what it does, whatever its language
 | Folder | Language | |
 |---|---|---|
 | `users/` | Go | login, accounts and profiles, in front of Keycloak |
-| `finance/` | Go | the Finance tab's data: no tables yet |
+| `finance/` | Go | the Finance tab's cards, categories and entries |
 | `common/go/` | Go | the code Go services share |
 
 - `go.mod`, `.golangci.yml`, `Dockerfile`, `.dockerignore` — one of each for every Go service: the module, the linter's

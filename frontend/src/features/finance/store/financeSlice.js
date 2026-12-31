@@ -16,7 +16,7 @@ import {
 } from '../../../shared/device/documentPickerService';
 import { dropPhoto, keepPhoto } from '../../../shared/device/photoStore';
 import { isUnreachable } from '../../../shared/http/apiError';
-import { TODAY } from '../mocks';
+import { getUserFromToken } from '../../../shared/utils/jwt';
 import api from '../services/api';
 import { monthKey, monthOf } from '../utils/days';
 import { newClientId } from '../utils/entry';
@@ -49,14 +49,40 @@ import {
 } from '../utils/photoQueue';
 import { summaryTotals } from '../utils/spending';
 import { answerLine, confirmLine, rejectLine } from '../utils/statement';
+import { today } from '../utils/today';
 
-// The Finance tab's data from the API (services/api.js — the fake in Phase L): the month shown, each
+// The Finance tab's data from the API (services/api.js): the month shown, each
 // month's entries and summary, the categories, your cards. Persisted (the store's finance config): the outbox
 // and the photo queue (utils/outbox.js, utils/photoQueue.js: changes the server didn't get), the reminders'
-// switch and time, and a copy of your cards for the statement-day reminders; the rest the API keeps.
+// switch and time, a copy of your cards for the statement-day reminders, and your categories and cards, so an
+// entry can be added with the server out of reach; the rest the API keeps. All of it is one account's (`owner`).
 // A failed call's `error` is `{ message, unreachable }` — unreachable: the server never answered.
 
-const token = (getState) => getState().auth?.accessToken ?? null;
+const userOf = (getState) =>
+  getUserFromToken(getState().auth?.accessToken)?.id ?? null;
+
+// api's functions for whoever is logged in, without their token argument. An answer that comes after the account
+// changed is nobody's: it rejects, so one account's data never shows, or is queued, as another's.
+const server = (getState) =>
+  new Proxy(api, {
+    get:
+      (_, name) =>
+      async (...args) => {
+        const user = userOf(getState);
+        const check = () => {
+          if (userOf(getState) !== user) throw new Error('The account changed');
+        };
+        try {
+          return await api[name](getState().auth?.accessToken ?? null, ...args);
+        } finally {
+          check();
+        }
+      },
+  });
+
+// Not about what was sent, so it's sent again later: a server error, a login that ended, too many calls.
+const isForLater = (error) =>
+  !(error.status < 500) || [401, 408, 429].includes(error.status);
 const failure = (error) => ({
   message: error.message,
   unreachable: isUnreachable(error),
@@ -118,7 +144,7 @@ export const uploadStatement = createAsyncThunk(
   'finance/uploadStatement',
   async (statement, { getState, rejectWithValue }) => {
     try {
-      return await api.uploadStatement(token(getState), statement);
+      return await server(getState).uploadStatement(statement);
     } catch (error) {
       return rejectWithValue({ ...failure(error), status: error.status });
     }
@@ -131,7 +157,7 @@ export const fetchStatement = createAsyncThunk(
   'finance/fetchStatement',
   async (id, { getState, rejectWithValue }) => {
     try {
-      return await api.getStatement(token(getState), id);
+      return await server(getState).getStatement(id);
     } catch (error) {
       return rejectWithValue({ ...failure(error), status: error.status });
     }
@@ -148,7 +174,7 @@ export const retryStatement = createAsyncThunk(
   'finance/retryStatement',
   async (id, { getState, dispatch, rejectWithValue }) => {
     try {
-      await api.retryStatement(token(getState), id);
+      await server(getState).retryStatement(id);
     } catch (error) {
       return rejectWithValue({ ...failure(error), status: error.status });
     }
@@ -163,7 +189,7 @@ export const fetchWaitingStatements = createAsyncThunk(
   'finance/fetchWaitingStatements',
   async (_, { getState, rejectWithValue }) => {
     try {
-      return await api.listStatements(token(getState), {
+      return await server(getState).listStatements({
         status: 'needs_review',
       });
     } catch (error) {
@@ -183,8 +209,8 @@ export const fetchReview = createAsyncThunk(
   async (id, { getState, rejectWithValue }) => {
     try {
       const [statement, { lines, entries }] = await Promise.all([
-        api.getStatement(token(getState), id),
-        api.getToReview(token(getState), id),
+        server(getState).getStatement(id),
+        server(getState).getToReview(id),
       ]);
       return { statement, lines, entries };
     } catch (error) {
@@ -206,7 +232,7 @@ export const confirmCharge = createAsyncThunk(
   'finance/confirmCharge',
   async ({ lineId, entryId }, { getState, dispatch, rejectWithValue }) => {
     try {
-      await api.confirmLine(token(getState), lineId, entryId);
+      await server(getState).confirmLine(lineId, entryId);
     } catch (error) {
       return rejectWithValue(failure(error));
     }
@@ -220,7 +246,7 @@ export const rejectCharge = createAsyncThunk(
   'finance/rejectCharge',
   async (lineId, { getState, rejectWithValue }) => {
     try {
-      await api.rejectLine(token(getState), lineId);
+      await server(getState).rejectLine(lineId);
     } catch (error) {
       return rejectWithValue(failure(error));
     }
@@ -240,7 +266,7 @@ export const answerCharge = createAsyncThunk(
     const { clientId, description, categoryId } = fields;
     let entry;
     try {
-      ({ entry } = await api.answerLine(token(getState), lineId, {
+      ({ entry } = await server(getState).answerLine(lineId, {
         clientId,
         description,
         categoryId,
@@ -260,7 +286,7 @@ export const fetchCategories = createAsyncThunk(
   'finance/fetchCategories',
   async (_, { getState, rejectWithValue }) => {
     try {
-      return await api.listCategories(token(getState));
+      return await server(getState).listCategories(getState().language?.code);
     } catch (error) {
       return rejectWithValue(failure(error));
     }
@@ -276,7 +302,7 @@ export const fetchCards = createAsyncThunk(
   'finance/fetchCards',
   async (_, { getState, rejectWithValue }) => {
     try {
-      return await api.listCards(token(getState));
+      return await server(getState).listCards();
     } catch (error) {
       return rejectWithValue(failure(error));
     }
@@ -293,7 +319,10 @@ export const createCategory = createAsyncThunk(
   'finance/createCategory',
   async (fields, { getState, rejectWithValue }) => {
     try {
-      return await api.createCategory(token(getState), fields);
+      return await server(getState).createCategory(
+        fields,
+        getState().language?.code,
+      );
     } catch (error) {
       return rejectWithValue({ ...failure(error), status: error.status });
     }
@@ -305,7 +334,7 @@ export const addCard = createAsyncThunk(
   'finance/addCard',
   async (cardLast4, { getState, rejectWithValue }) => {
     try {
-      return await api.createCard(token(getState), { cardLast4 });
+      return await server(getState).createCard({ cardLast4 });
     } catch (error) {
       return rejectWithValue({ ...failure(error), status: error.status });
     }
@@ -318,7 +347,7 @@ export const setBillingDay = createAsyncThunk(
   'finance/setBillingDay',
   async ({ id, billingDay }, { getState, rejectWithValue }) => {
     try {
-      return await api.updateCard(token(getState), id, { billingDay });
+      return await server(getState).updateCard(id, { billingDay });
     } catch (error) {
       return rejectWithValue({ ...failure(error), status: error.status });
     }
@@ -330,7 +359,7 @@ export const removeCard = createAsyncThunk(
   'finance/removeCard',
   async (id, { getState, rejectWithValue }) => {
     try {
-      await api.deleteCard(token(getState), id);
+      await server(getState).deleteCard(id);
       return id;
     } catch (error) {
       return rejectWithValue({ ...failure(error), status: error.status });
@@ -344,7 +373,7 @@ export const updateCategory = createAsyncThunk(
   'finance/updateCategory',
   async ({ id, changes }, { getState, rejectWithValue }) => {
     try {
-      return await api.updateCategory(token(getState), id, changes);
+      return await server(getState).updateCategory(id, changes);
     } catch (error) {
       return rejectWithValue({ ...failure(error), status: error.status });
     }
@@ -357,8 +386,8 @@ export const fetchMonth = createAsyncThunk(
   async ({ month }, { getState, rejectWithValue }) => {
     try {
       const [entries, summary] = await Promise.all([
-        api.listEntries(token(getState), month),
-        api.getSummary(token(getState), month),
+        server(getState).listEntries(month),
+        server(getState).getSummary(month),
       ]);
       return { entries, summary };
     } catch (error) {
@@ -380,7 +409,7 @@ export const createEntry = createAsyncThunk(
   async (fields, { getState, dispatch, rejectWithValue, fulfillWithValue }) => {
     let entry;
     try {
-      entry = await api.createEntry(token(getState), fields);
+      entry = await server(getState).createEntry(fields);
     } catch (error) {
       if (!isUnreachable(error)) return rejectWithValue(failure(error));
       dispatch(createQueued(fields));
@@ -436,7 +465,7 @@ export const updateEntry = createAsyncThunk(
     const was = monthHolding(getState().finance, id);
     let entry;
     try {
-      entry = await api.updateEntry(token(getState), id, changes);
+      entry = await server(getState).updateEntry(id, changes);
     } catch (error) {
       if (!isUnreachable(error)) return rejectWithValue(failure(error));
       return queue(false);
@@ -464,7 +493,7 @@ export const deleteEntry = createAsyncThunk(
     }
     const was = monthHolding(getState().finance, id);
     try {
-      await api.deleteEntry(token(getState), id);
+      await server(getState).deleteEntry(id);
     } catch (error) {
       if (!isUnreachable(error)) return rejectWithValue(failure(error));
       return queue(false);
@@ -478,11 +507,12 @@ export const deleteEntry = createAsyncThunk(
 
 // One outbox item to the server: a create's or update's answer, or null (a delete).
 const sendItem = (getState, item) => {
-  if (item.kind === 'create')
-    return api.createEntry(token(getState), item.fields);
+  if (item.kind === 'create') return server(getState).createEntry(item.fields);
   if (item.kind === 'update')
-    return api.updateEntry(token(getState), item.key, item.changes);
-  return api.deleteEntry(token(getState), item.key).then(() => null);
+    return server(getState).updateEntry(item.key, item.changes);
+  return server(getState)
+    .deleteEntry(item.key)
+    .then(() => null);
 };
 
 // The outbox to the server (OutboxSender: on start, back in the foreground, every minute), oldest first, one
@@ -514,7 +544,7 @@ export const sendOutbox = createAsyncThunk(
           dispatch(pcUnreached());
           break;
         }
-        if (!(error.status < 500)) break;
+        if (isForLater(error)) break;
         if (error.status === 404 && item.kind !== 'create') {
           dispatch(outboxSent({ sent: item, entry: null }));
           sent += 1;
@@ -535,8 +565,10 @@ export const sendOutbox = createAsyncThunk(
   },
   {
     condition: (_, { getState }) => {
-      const { outbox, sending } = getState().finance;
-      return !sending && toSend(outbox).length > 0;
+      const { outbox, sending, owner } = getState().finance;
+      return (
+        !sending && toSend(outbox).length > 0 && owner === userOf(getState)
+      );
     },
   },
 );
@@ -613,8 +645,7 @@ export const sendPhotos = createAsyncThunk(
         if (item.kind === 'upload') {
           dispatch(photoProgress({ id: item.id, progress: 0 }));
           let percent = 0; // one dispatch a whole percent
-          const { id: attachmentId } = await api.uploadAttachment(
-            token(getState),
+          const { id: attachmentId } = await server(getState).uploadAttachment(
             item.entryId,
             { uri: item.uri, name: `${item.id}.jpg`, mimeType: 'image/jpeg' },
             (progress) => {
@@ -629,7 +660,7 @@ export const sendPhotos = createAsyncThunk(
           );
           await dropPhoto(item.uri).catch(() => {});
         } else {
-          await api.deleteAttachment(token(getState), item.attachmentId);
+          await server(getState).deleteAttachment(item.attachmentId);
           dispatch(photoRemoved(item));
         }
         entryIds.add(item.entryId);
@@ -640,7 +671,7 @@ export const sendPhotos = createAsyncThunk(
           dispatch(pcUnreached());
           break;
         }
-        if (!(error.status < 500)) break;
+        if (isForLater(error)) break;
         if (error.status === 404 || item.kind === 'delete') {
           dispatch(photoDropped(item.id));
           if (item.kind === 'upload') await dropPhoto(item.uri).catch(() => {});
@@ -661,8 +692,12 @@ export const sendPhotos = createAsyncThunk(
   },
   {
     condition: (_, { getState }) => {
-      const { photoQueue, sendingPhotos } = getState().finance;
-      return !sendingPhotos && !!nextToSend(photoQueue, new Set());
+      const { photoQueue, sendingPhotos, owner } = getState().finance;
+      return (
+        !sendingPhotos &&
+        !!nextToSend(photoQueue, new Set()) &&
+        owner === userOf(getState)
+      );
     },
   },
 );
@@ -680,7 +715,7 @@ export const loadPhotoImages = createAsyncThunk(
     for (const id of ids) {
       if (getState().finance.images[id]) continue;
       try {
-        const source = await api.attachmentImage(token(getState), id);
+        const source = await server(getState).attachmentImage(id);
         dispatch(photoImageLoaded({ id, source }));
       } catch {
         // Not there (any more): its tile keeps its icon.
@@ -769,36 +804,65 @@ const syncReminderCards = (state) => {
   );
 };
 
+const initialState = () => ({
+  month: monthKey(monthOf(today())), // 'YYYY-MM'
+  // Whose data this is: a user id, or null (logged out). Persisted, as is what the others left unsent.
+  owner: null,
+  parked: {}, // user id → { outbox, photoQueue }
+  categories: { items: null, status: 'idle', error: null },
+  cards: { items: null, status: 'idle', error: null },
+  // By month: { entries, summary, status: 'loading' | 'succeeded' | 'failed', error, refreshing }.
+  months: {},
+  outbox: [], // persisted — utils/outbox.js
+  sending: false,
+  photoQueue: [], // persisted — utils/photoQueue.js
+  sendingPhotos: false,
+  photoSending: null, // the upload on its way: { id, progress 0..1 }
+  images: {}, // the server's photos: attachment id → what an <Image> loads
+  // Statements being read (screen 5): id → { item, status, error }.
+  statements: {},
+  waiting: { items: null, status: 'idle', error: null }, // needs_review, newest first
+  // Screen 6's statement: { id, statement, lines (still to answer), entries (their suggestions'), status,
+  // error, confirmed, answered (Yes and answers given here, for MonthClosed) } — or null.
+  review: null,
+  // The server didn't answer the last change or send (ConnectionNotice); any answer clears it.
+  unreachable: false,
+  // Persisted: the statement-day reminders' one switch and time, for all your cards — the phone schedules them.
+  reminderSettings: { enabled: true, hour: 21, minute: 0 },
+  // Persisted: `[{ cardLast4, issuer, billingDay }]`, a copy of the server's cards refreshed whenever they change
+  // here, so the phone plans the statement-day reminders with the app closed.
+  reminderCards: [],
+});
+
 const financeSlice = createSlice({
   name: 'finance',
-  initialState: {
-    // 'YYYY-MM' — the canvas's today's month (mocks' TODAY) until real data brings the real one (B2).
-    month: monthKey(monthOf(TODAY)),
-    categories: { items: null, status: 'idle', error: null },
-    cards: { items: null, status: 'idle', error: null },
-    // By month: { entries, summary, status: 'loading' | 'succeeded' | 'failed', error, refreshing }.
-    months: {},
-    outbox: [], // persisted — utils/outbox.js
-    sending: false,
-    photoQueue: [], // persisted — utils/photoQueue.js
-    sendingPhotos: false,
-    photoSending: null, // the upload on its way: { id, progress 0..1 }
-    images: {}, // the server's photos: attachment id → what an <Image> loads
-    // Statements being read (screen 5): id → { item, status, error }.
-    statements: {},
-    waiting: { items: null, status: 'idle', error: null }, // needs_review, newest first
-    // Screen 6's statement: { id, statement, lines (still to answer), entries (their suggestions'), status,
-    // error, confirmed, answered (Yes and answers given here, for MonthClosed) } — or null.
-    review: null,
-    // The server didn't answer the last change or send (ConnectionNotice); any answer clears it.
-    unreachable: false,
-    // Persisted: the statement-day reminders' one switch and time, for all your cards — the phone schedules them.
-    reminderSettings: { enabled: true, hour: 21, minute: 0 },
-    // Persisted: `[{ cardLast4, issuer, billingDay }]`, a copy of the server's cards refreshed whenever they change
-    // here, so the phone plans the statement-day reminders with the app closed.
-    reminderCards: [],
-  },
+  initialState,
   reducers: {
+    // Someone logged in, out, or as someone else (a user id, or null). What the last one didn't send waits for them;
+    // the rest starts afresh, but the reminders, which are the phone's.
+    accountChanged(state, action) {
+      const user = action.payload;
+      if (user === state.owner) return state;
+      const parked = { ...state.parked };
+      if (state.owner && state.outbox.length + state.photoQueue.length > 0) {
+        parked[state.owner] = {
+          outbox: state.outbox,
+          photoQueue: state.photoQueue,
+        };
+      }
+      const mine = parked[user] ?? { outbox: [], photoQueue: [] };
+      delete parked[user];
+      return {
+        ...initialState(),
+        ...mine,
+        parked,
+        owner: user,
+        sending: state.sending,
+        sendingPhotos: state.sendingPhotos,
+        reminderSettings: state.reminderSettings,
+        reminderCards: state.reminderCards,
+      };
+    },
     // `{ enabled?, hour?, minute? }`.
     reminderSettingsChanged(state, action) {
       Object.assign(state.reminderSettings, action.payload);
@@ -906,6 +970,11 @@ const financeSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      // The account feature's deleteAccount: nobody is left to send these for.
+      .addCase('auth/deleteAccount/fulfilled', (state) => {
+        state.outbox = [];
+        state.photoQueue = [];
+      })
       .addCase(fetchCategories.pending, (state) => {
         state.categories.status = 'loading';
         state.categories.error = null;
@@ -1131,6 +1200,7 @@ const financeSlice = createSlice({
 });
 
 export const {
+  accountChanged,
   reminderSettingsChanged,
   monthShown,
   createQueued,

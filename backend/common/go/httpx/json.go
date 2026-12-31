@@ -49,7 +49,10 @@ func ReadJSON[T any](w http.ResponseWriter, r *http.Request) (T, error) {
 	if err == nil {
 		return value, nil
 	}
-	if wrongType, ok := errors.AsType[*json.UnmarshalTypeError](err); ok && wrongType.Field != "" {
+	if wrongType, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
+		if wrongType.Field == "" {
+			return zero, NewProblem(http.StatusBadRequest, "The body has a value of the wrong type")
+		}
 		return zero, Invalid([]string{wrongType.Field + " has the wrong type"})
 	}
 	return zero, NewProblem(http.StatusBadRequest, "The body isn't valid JSON")
@@ -94,4 +97,19 @@ func UserID(r *http.Request) (string, error) {
 		return id, nil
 	}
 	return "", NewProblem(http.StatusUnauthorized, "Missing forwarded user id")
+}
+
+// ReadValid is ReadJSON, then the body's own rules: Problems has a sentence for each broken one.
+func ReadValid[T any, P interface {
+	*T
+	Problems() []string
+}](w http.ResponseWriter, r *http.Request) (T, error) {
+	value, err := ReadJSON[T](w, r)
+	if err != nil {
+		return value, err
+	}
+	if problems := P(&value).Problems(); len(problems) > 0 {
+		return value, Invalid(problems)
+	}
+	return value, nil
 }

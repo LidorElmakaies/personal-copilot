@@ -6,7 +6,6 @@ import BackButton from '../../../shared/components/base/buttons/BackButton';
 import AmbientBackground from '../../../shared/components/composite/AmbientBackground';
 import EntryDetails from '../components/EntryDetails';
 import QuickAddSheet from '../components/QuickAddSheet';
-import { TODAY } from '../mocks';
 import {
   addCard,
   changePhotos,
@@ -24,6 +23,7 @@ import {
 } from '../store/financeSlice';
 import { refusalReason } from '../utils/refusal';
 import { categoriesBySpending } from '../utils/spending';
+import { today } from '../utils/today';
 
 // Screen 3, an entry opened from the list, from the finance slice (not loaded, or an unknown `id`: only
 // the back arrow). Edit and Delete go through it (Delete goes back once done); so do its photos (the
@@ -62,7 +62,7 @@ export default function EntryScreen({ id }) {
           <EntryDetails
             entry={current}
             category={nameOf(current.categoryId)}
-            today={TODAY}
+            today={today()}
             statementMonth={Number(current.occurredOn.slice(5, 7))}
             photos={photos}
             onChangePhotos={setPhotos}
@@ -90,7 +90,7 @@ export default function EntryScreen({ id }) {
         categories={categoriesBySpending(categories, totals)}
         cards={cards}
         onAddCard={(last4) => dispatch(addCard(last4)).unwrap()}
-        today={TODAY}
+        today={today()}
         pickPhotos={pick}
         entry={entry}
         entryPhotos={photos}

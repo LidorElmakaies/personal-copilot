@@ -1387,17 +1387,29 @@ Home and Calendar never ask to log in.
 
 Starts after the Go backend plan ([`../go-backend/plan.md`](../go-backend/plan.md)). Code in `backend/finance`.
 
-- [ ] **B2.1 Tables and rules** — migrations for `cards`, `categories` and `entries` (§5): foreign keys to `users.users` with
+- [x] **B2.1 Tables and rules** — migrations for `cards`, `categories` and `entries` (§5): foreign keys to `users.users` with
   `ON DELETE CASCADE`, unique `client_id` per user. In `models`: `Agorot`, the month in Israel time, how something was
   paid, validation. Unit tests for every rule the app's fake API has.
-- [ ] **B2.2 Repositories** — pgx, every query by user id; integration tests on a real Postgres.
-- [ ] **B2.3 Cards and categories routes** — §6, with a user's default categories made on first use. Endpoints in
+  *Done 2026-12-31:* `00002_entries.sql`. An entry's category is referenced together with its user, so it can't be someone
+  else's. `client_id` is text, not a uuid: the phone makes its own short ids. The rules the app had only in its fields (what a
+  description or a category name may contain, their length) are the server's and the fake's too now.
+- [x] **B2.2 Repositories** — pgx, every query by user id; integration tests on a real Postgres.
+  *Done 2026-12-31:* three stores behind the interfaces in `infrastructure`, all passing `storetest`: another user's rows, five
+  creates at once with one `client_id` (one entry), ten edits at once (none lost), a deleted account taking its data along.
+- [x] **B2.3 Cards and categories routes** — §6, with a user's default categories made on first use. Endpoints in
   `krakend.json`. API tests, another user's id included (`404`).
-- [ ] **B2.4 Entries routes** — a month's list, add (the same `client_id` twice gives one entry), edit, soft delete. An entry paid by
+  *Done 2026-12-31:* the first ten categories come in Hebrew or English by `Accept-Language`, which the app sends.
+- [x] **B2.4 Entries routes** — a month's list, add (the same `client_id` twice gives one entry), edit, soft delete. An entry paid by
   card must name one of the user's cards.
-- [ ] **B2.5 Test months** — `scripts/finance-dev.js reset|seed <email>`, for test accounts only.
-- [ ] **B2.6 Switch the app** — cards, categories and entries come from the real API; the outbox sends to the server. The
+  *Done 2026-12-31:* `financeApi.contract.spec.js` runs the same 16 cases on the fake and, through Gateway, on the server.
+- [x] **B2.5 Test months** — `scripts/finance-dev.js reset|seed <email>`, for test accounts only.
+  *Done 2026-12-31:* the app's own example month, moved to the month asked for (up to today).
+- [x] **B2.6 Switch the app** — cards, categories and entries come from the real API; the outbox sends to the server. The
   outbox question in "Open questions" is settled first.
+  *Done 2026-12-31:* the outbox is each account's own, and the phone keeps a copy of the categories and cards. "Today" is the
+  real one. A service that's down is an empty `500` from Gateway, which the app now reads as out of reach, or nothing would have
+  waited in the outbox. A `401`, `408` or `429` no longer marks an entry refused. Until B3 the phone adds the month's total up;
+  photos and the monthly check stay examples until B5–B8 (the user's choice). **Not yet tried on the phone.**
 
 **Try it:** everything from U2–L4 again on the real server; stop `finance` → the outbox holds;
 start it → entries arrive once (Claude checks Postgres); reinstall the app → your entries are back.
@@ -1535,10 +1547,9 @@ stop `llm` or FreeToken → after 3 tries, "Couldn't reach the LLM".
 
 ## Open questions
 
-- **For Phase B (raised in L4.1, 2026-12-09):** (a) with the PC out of reach when the app *starts*, the tab can't load
-  (nothing of Finance is kept on the phone but the outbox), so quick add has no categories or cards and nothing can be
-  added offline — keep it that way, or keep the categories and cards on the phone too? (b) whose outbox: an item waiting
-  when you log out (B1) — sent as the next user, dropped, or kept for you? It holds no user id today.
+- ~~**For Phase B (raised in L4.1, 2026-12-09)**~~ — decided 2026-12-31: (a) the phone keeps a copy of the categories and cards, so
+  an entry can be added with the PC out of reach since the app started; (b) what waits when you log out is kept for your
+  account, and never sent as another.
 
 1. **Paste or file?** Copying from MAX's website or downloading its Excel? Needed before B6: one
    real MAX statement file, card numbers blurred.

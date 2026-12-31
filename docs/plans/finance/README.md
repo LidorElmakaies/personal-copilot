@@ -247,7 +247,7 @@ erDiagram
   entries {
     uuid id PK
     uuid user_id
-    uuid client_id UK "from the phone - safe retries"
+    text client_id UK "from the phone - safe retries, unique per user"
     uuid category_id FK
     date occurred_on
     int amount_agorot
@@ -325,7 +325,7 @@ erDiagram
 | `POST` | `/finance/entries/:id/attachments` | Upload one photo (multipart, **streamed**) |
 | `GET` | `/finance/attachments/:id` | The photo (binary, **streamed**) |
 | `DELETE` | `/finance/attachments/:id` | Remove a photo |
-| `GET` / `POST` / `PATCH` | `/finance/categories[/:id]` | Categories |
+| `GET` / `POST` / `PATCH` | `/finance/categories[/:id]` | Categories. A new user's first ten are made by the first `GET`, in the language of `Accept-Language` |
 | `GET` | `/finance/cards` | Your cards, the most recently used first (the newest entry added with it; never used: last, oldest first) |
 | `POST` | `/finance/cards` | Add one by its last 4 digits — billing day 10; `409` if you have it |
 | `PATCH` / `DELETE` | `/finance/cards/:id` | Its billing day / remove it (its entries keep their digits) |

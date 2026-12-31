@@ -32,7 +32,7 @@ features land, extend this file's priority list rather than starting from scratc
    - register and email change refuse a `.test` email (test accounts come only from `scripts/test-accounts.js`).
 
    When `krakend.json` changes, also try the route through `127.0.0.1:8000`: the test reads the config, it doesn't
-   run KrakenD. `node scripts/test-accounts.js token <n>` gives a token for it.
+   run KrakenD. `node scripts/test-accounts.js token <n>` gives a token for it, and `node scripts/finance-dev.js seed <n>` a month of entries.
 2. **An account is never left in halves.** It's in Keycloak and in `users.users`: `backend/users/application/accounts/accounts_test.go`
    fails each step in turn and checks what is undone.
 3. **Shabbat times follow Israel's calendar and clock, not the device's** (`frontend/src/lib/jewish-calendar/`).
@@ -52,7 +52,9 @@ reminder slices, planners and scheduling, `notificationsSlice`, the background t
 the language (`src/shared/i18n/`: both dictionaries hold the same keys, `format.js`'s dates in
 each language, `languageSlice`), Finance's rules (`finance/utils/`), its example data
 (`mocks.spec.js` pins the canvas's numbers), its fake API (`financeApi.fake.spec.js`: every route,
-its errors and modes, and the same functions as the real client), `financeSlice` (over the fake,
+its errors and modes, and the same functions as the real client), the contract it shares with the server
+(`financeApi.contract.spec.js`: run it against the real one too when a `/finance` route changes, the command is at its top),
+`financeSlice` (over the fake,
 `delayMs: 0`, `jest.mock('../services/api', …)`; the outbox through `setMode`) and its component and screen specs,
 `localNotificationsService.android.js` over a mocked expo-notifications, and component specs
 (`CandleReminder`, `NotificationsPrompt`, `ReminderRow`, `RemindersSheet`, `CustomReminderSheet`,

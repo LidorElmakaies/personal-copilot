@@ -1,4 +1,8 @@
-import { authorizedUpload, setUnauthorizedHandler } from './httpClient';
+import {
+  authorizedFetch,
+  authorizedUpload,
+  setUnauthorizedHandler,
+} from './httpClient';
 
 // A stand-in XMLHttpRequest: each request answers what `answers` says next, reporting progress first.
 let answers;
@@ -93,5 +97,33 @@ describe('authorizedUpload', () => {
       'Bearer old',
       'Bearer new',
     ]);
+  });
+});
+
+describe('a service that’s down (Gateway’s 5xx with no body)', () => {
+  const realFetch = global.fetch;
+  const realXhr = global.XMLHttpRequest;
+  afterEach(() => {
+    global.fetch = realFetch;
+    global.XMLHttpRequest = realXhr;
+  });
+  const fetched = (body) => {
+    global.fetch = async () => new Response(body, { status: 500 });
+    return authorizedFetch('https://x/', 'tok');
+  };
+
+  it('is a TypeError (unreachable)', async () => {
+    await expect(fetched('')).rejects.toBeInstanceOf(TypeError);
+    global.XMLHttpRequest = FakeXhr;
+    answers = [{ status: 500, text: '' }];
+    await expect(
+      authorizedUpload('https://x/up', 'tok', 'B'),
+    ).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it('a service’s own 500 is an error with its message', async () => {
+    await expect(
+      fetched('{"statusCode":500,"message":"Internal server error"}'),
+    ).rejects.toMatchObject({ status: 500, message: 'Internal server error' });
   });
 });

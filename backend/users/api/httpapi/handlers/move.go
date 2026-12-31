@@ -15,7 +15,7 @@ func (h Handlers) Move(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	in, err := requests.Read[requests.Move](w, r)
+	in, err := httpx.ReadValid[requests.Move](w, r)
 	if err != nil {
 		return err
 	}

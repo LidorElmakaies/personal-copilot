@@ -8,7 +8,10 @@ import languageReducer, {
 } from '../../../shared/i18n/languageSlice';
 import { createFakeFinanceApi } from '../services/financeApi.fake';
 import financeReducer from '../store/financeSlice';
+import { setToday } from '../utils/today';
 import StatementReviewScreen from './StatementReviewScreen';
+
+setToday('2026-10-27'); // the example data's day
 
 // Screen 6 over a real store and a fresh fake API each test (October's example statement): what it shows,
 // and that each Yes, Neither and answer reaches the server.

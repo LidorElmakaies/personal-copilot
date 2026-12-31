@@ -1,8 +1,12 @@
 import { useMemo } from 'react';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
+import { TODAY } from '../src/features/finance/mocks';
+import { setToday } from '../src/features/finance/utils/today';
 import { persistor, store } from '../src/store';
 import StoryFrame from './StoryFrame';
+
+setToday(TODAY); // Finance's example data is October 2026's
 
 // Every story renders inside the app's real store, once its saved state is back (PersistGate, as in
 // app/_layout.js), and a StoryFrame — the system's light/dark and a focused screen for hooks like

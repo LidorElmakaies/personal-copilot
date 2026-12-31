@@ -23,7 +23,6 @@ import NoMatch from '../components/NoMatch';
 import QuickAddSheet from '../components/QuickAddSheet';
 import ReviewBanner from '../components/ReviewBanner';
 import SpentCard from '../components/SpentCard';
-import { TODAY } from '../mocks';
 import {
   addCard,
   changePhotos,
@@ -56,10 +55,11 @@ import {
   sheetFiltering,
 } from '../utils/filter';
 import { categoriesBySpending } from '../utils/spending';
-const CURRENT = monthIndex(monthOf(TODAY));
+import { today } from '../utils/today';
+
 const NO_ENTRIES = [];
 
-// The Finance tab, screen 1: the shown month from the finance slice (the API — the fake in Phase L),
+// The Finance tab, screen 1: the shown month from the finance slice (services/api.js),
 // loaded on opening, on ‹ ›, by pulling down and by Retry; Quick add's Save creates through it
 // (its photos queued behind it — changePhotos; the server out of reach, it waits in the outbox — the notice says so, or counts
 // what waits; one it refused has its own notice, which opens it — L4.3), its cards are yours from it and "+ Another card" adds one. The banner
@@ -138,7 +138,11 @@ export default function FinanceScreen() {
         <FinanceHeader
           month={month}
           onPrevious={() => goTo(index - 1)}
-          onNext={index < CURRENT ? () => goTo(index + 1) : undefined}
+          onNext={
+            index < monthIndex(monthOf(today()))
+              ? () => goTo(index + 1)
+              : undefined
+          }
           onMonthlyCheck={() => router.push('/finance-check')}
           onSettings={() => router.push('/finance-settings')}
         />
@@ -159,11 +163,20 @@ export default function FinanceScreen() {
             />
           )}
         {status.state !== 'ready' ? (
-          <FinanceStatus
-            state={status.state}
-            unreachable={status.error?.unreachable}
-            onRetry={() => dispatch(loadFinance())}
-          />
+          <>
+            <FinanceStatus
+              state={status.state}
+              unreachable={status.error?.unreachable}
+              onRetry={() => dispatch(loadFinance())}
+            />
+            {/* Added with the month not here: only the count says it's kept. */}
+            <ConnectionNotice
+              reachable
+              waiting={waiting}
+              refused={refused}
+              onOpenRefused={() => firstRefused && openEntry(firstRefused)}
+            />
+          </>
         ) : (
           <ConnectionNotice
             reachable={reachable}
@@ -180,7 +193,7 @@ export default function FinanceScreen() {
             <EntryList
               entries={shown}
               categories={categories}
-              today={TODAY}
+              today={today()}
               sort={sort}
               onPressEntry={({ id }) => openEntry(id)}
               empty={
@@ -234,7 +247,7 @@ export default function FinanceScreen() {
         categories={ordered}
         cards={cards}
         onAddCard={(last4) => dispatch(addCard(last4)).unwrap()}
-        today={TODAY}
+        today={today()}
         pickPhotos={(source) => dispatch(pickPhotos(source)).unwrap()}
         onSave={async (fields, photos) => {
           const entry = await dispatch(createEntry(fields)).unwrap();

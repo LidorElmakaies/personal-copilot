@@ -7,7 +7,7 @@ import {
 // Finance's routes through Gateway (the plan's README §6), one function each: the contract
 // financeApi.fake.js answers exactly like. No Redux — thunks pass the token. Errors are
 // authorizedFetch's: an Error with `status`, or a TypeError when the server never answered
-// (`isUnreachable`). api.js picks this or the fake, area by area (Phase B).
+// (`isUnreachable`). api.js picks this or the fake, area by area (Phase B). Both pass financeApi.contract.spec.js.
 
 /**
  * A month: `'YYYY-MM'`. A day: `'YYYY-MM-DD'`, Israel time. Money: whole agorot.
@@ -146,12 +146,20 @@ export const deleteAttachment = async (token, id) => {
 
 // ---- categories ----
 
-/** Every category, archived ones too (a new user's are seeded on first use). @returns {Promise<Category[]>} */
-export const listCategories = (token) => call(token, '/categories');
+// A new user's first categories are written in the app's language.
+const inLanguage = (language) =>
+  language ? { headers: { 'Accept-Language': language } } : {};
+
+/** Every category, archived ones too (a new user's are made on first use, in `language`). @returns {Promise<Category[]>} */
+export const listCategories = (token, language) =>
+  call(token, '/categories', inLanguage(language));
 
 /** An expense category at the end; `409` when an active one has the name. @returns {Promise<Category>} */
-export const createCategory = (token, { name, icon }) =>
-  call(token, '/categories', json('POST', { name, icon }));
+export const createCategory = (token, { name, icon }, language) =>
+  call(token, '/categories', {
+    ...json('POST', { name, icon }),
+    ...inLanguage(language),
+  });
 
 /** @param {{ name?: string, icon?: string, archived?: boolean }} changes @returns {Promise<Category>} */
 export const updateCategory = (token, id, changes) =>

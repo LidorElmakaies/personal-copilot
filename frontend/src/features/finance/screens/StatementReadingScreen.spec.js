@@ -3,7 +3,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import { createFakeFinanceApi } from '../services/financeApi.fake';
 import financeReducer from '../store/financeSlice';
+import { setToday } from '../utils/today';
 import StatementReadingScreen from './StatementReadingScreen';
+
+setToday('2026-10-27'); // the example data's day
 
 // Screen 5 over a real store and a fresh fake API each test, on the fake clock: it polls the statement it
 // was given, steps from its status, then is done — or shows its error.

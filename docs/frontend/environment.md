@@ -15,11 +15,12 @@ environment to read later. `node devops/android/apk.js build` sets them for the 
 - **`EXPO_PUBLIC_FRONTEND_VERSION`** / **`EXPO_PUBLIC_BUILT_AT`** — the `frontend` version from
   `version/versions.json` and the build time, shown by `VersionInfo` and compared with the
   registry's `latest.json`. Unset in a dev server ("dev").
-- **`EXPO_PUBLIC_FAKE_API`** — how Finance's fake API, every Finance screen's data (the Finance plan's Phase L —
-  `finance/services/financeApi.fake.js`, read through `src/shared/config/fakeApi.js`) answers: `slow`
-  (3 s a call — the loading states), `offline` (every call as if the server never answered — the tab can't
-  load), `saves-offline` (reads answer, every change as if the server never answered — Finance's outbox),
-  `fails` (every call a server error); unset or anything else, `normal` — every APK. Set it for a dev server
+- **`EXPO_PUBLIC_FAKE_API`** — how Finance's fake API, the photos and the monthly check until they're on the server
+  (`finance/services/financeApi.fake.js`, read through `src/shared/config/fakeApi.js`) answers: `slow`
+  (3 s a call — the loading states), `offline` (every call as if the server never answered),
+  `saves-offline` (reads answer, every change as if the server never answered — the photo queue),
+  `fails` (every call a server error); unset or anything else, `normal` — every APK. For the real part — entries, categories, cards — stop the service instead
+  (`docker compose stop finance` in `devops/`). Set it for a dev server
   with `--clear` (it's baked into the cached bundle), e.g. `EXPO_PUBLIC_FAKE_API=offline APP_VARIANT=dev …
   npx expo start … --clear`; back to normal the same way without it.
 - **`EXPO_PUBLIC_STORYBOOK`** — `true` only for a dev server started for Storybook (below): the

@@ -17,7 +17,7 @@ flowchart LR
             Gateway["gateway (KrakenD)\n127.0.0.1:8000"]
             subgraph Docker["Docker network: personal-copilot"]
                 Users["users (Go)\n:8001, login and profiles"]
-                Finance["finance (Go)\n:8002, no tables yet"]
+                Finance["finance (Go)\n:8002, cards, categories, entries"]
                 Keycloak["keycloak\n:8080, accounts and tokens"]
                 Postgres[("postgres\nDB personal_copilot, a schema per service")]
             end
@@ -25,12 +25,12 @@ flowchart LR
     end
 
     Phone -->|"HTTPS: update check, APK download"| TsServe
-    Phone -.->|"HTTPS: login (Finance tab), Account/Admin"| TsServe
+    Phone -.->|"HTTPS: login, Finance, Account/Admin"| TsServe
     TsServe -->|":443 → :8081"| Apk
     TsServe -.->|":8443 → :8000"| Gateway
     Apk -->|"serves /apk/ (read-only)"| ApkRegistry
     Gateway -->|"/auth/*, /users/me*"| Users
-    Gateway -->|"/finance/ping"| Finance
+    Gateway -->|"/finance/*"| Finance
     Gateway -->|"public keys"| Keycloak
     Users -->|"accounts, sessions, tokens"| Keycloak
     Users -->|"schema users"| Postgres
@@ -39,8 +39,8 @@ flowchart LR
 ```
 
 `users` answers login and profiles, with the accounts in Keycloak; the phone never reaches either directly. Gateway checks
-each access token by itself, with Keycloak's public keys. `finance` has only its health and `/finance/ping`:
-the Finance tab's data is a fake API in the app.
+each access token by itself, with Keycloak's public keys. `finance` keeps the Finance tab's cards, categories and
+entries; its photos and the monthly check are still examples in the app.
 
 Without login, the app needs no backend: it computes the calendar on the phone
 (`frontend/src/lib/jewish-calendar/`), keeps its reminders there and fires them as local
@@ -52,7 +52,7 @@ notifications. What the PC serves it is `apk`, a Caddy container published on
 
 Gateway (compose service `krakend`), `users`, `finance`, `keycloak`, `postgres` and the one-shot `postgres-init` start with
 `apk` in the same `docker compose up -d`. Gateway is KrakenD CE, configured by `devops/krakend/krakend.json`,
-with no code of ours. Dashed is the path only logging in (the Finance tab), Account and the hidden Admin tab use:
+with no code of ours. Dashed is the path only login, the Finance tab, Account and the hidden Admin tab use:
 `tailscale serve` forwards `:8443` to Gateway, the address the APK bakes in when
 `GATEWAY_PUBLIC_URL` is set. Gateway's `:8000` is
 bound to `127.0.0.1`, so nothing reaches it without going through `tailscale serve`.

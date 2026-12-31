@@ -3,12 +3,13 @@ package handlers
 import (
 	"net/http"
 
+	"personal-copilot/common/go/httpx"
 	"personal-copilot/users/api/httpapi/requests"
 )
 
 // DeleteAccount answers DELETE /auth/account.
 func (h Handlers) DeleteAccount(w http.ResponseWriter, r *http.Request) error {
-	in, err := requests.Read[requests.DeleteAccount](w, r)
+	in, err := httpx.ReadValid[requests.DeleteAccount](w, r)
 	if err != nil {
 		return err
 	}

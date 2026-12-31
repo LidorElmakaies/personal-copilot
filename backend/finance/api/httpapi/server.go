@@ -6,13 +6,14 @@ import (
 
 	"personal-copilot/common/go/buildinfo"
 	"personal-copilot/common/go/httpx"
+	"personal-copilot/finance/application"
 )
 
 const port = ":8002"
 
 // Serve answers requests until ctx ends.
-func Serve(ctx context.Context, info buildinfo.Info) error {
-	return httpx.Serve(ctx, port, Routes(info))
+func Serve(ctx context.Context, info buildinfo.Info, app application.Providers) error {
+	return httpx.Serve(ctx, port, Routes(info, app))
 }
 
 // CheckHealth asks the running service for its health; the image's health check runs it.

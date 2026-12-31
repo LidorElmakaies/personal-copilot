@@ -1,4 +1,3 @@
-// Package handlers has one handler for each route.
 package handlers
 
 import (

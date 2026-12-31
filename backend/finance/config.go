@@ -4,18 +4,15 @@ import (
 	"fmt"
 
 	"personal-copilot/common/go/config"
+	"personal-copilot/finance/infrastructure/factory"
 )
 
-// settings is everything the service is told from outside; docs/finance/environment.md explains each.
-type settings struct {
-	databaseURL string
-}
-
-func loadConfig() (settings, error) {
+// loadConfig reads everything the service is told from outside; docs/finance/environment.md explains each.
+func loadConfig() (factory.Settings, error) {
 	var env config.Env
-	loaded := settings{databaseURL: env.String("DATABASE_URL")}
+	settings := factory.Settings{DatabaseURL: env.String("DATABASE_URL")}
 	if err := env.Err(); err != nil {
-		return settings{}, fmt.Errorf("settings: %w", err)
+		return factory.Settings{}, fmt.Errorf("settings: %w", err)
 	}
-	return loaded, nil
+	return settings, nil
 }

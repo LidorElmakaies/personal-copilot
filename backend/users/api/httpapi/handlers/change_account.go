@@ -11,7 +11,7 @@ import (
 
 // ChangeAccount answers POST /auth/account.
 func (h Handlers) ChangeAccount(w http.ResponseWriter, r *http.Request) error {
-	in, err := requests.Read[requests.ChangeAccount](w, r)
+	in, err := httpx.ReadValid[requests.ChangeAccount](w, r)
 	if err != nil {
 		return err
 	}

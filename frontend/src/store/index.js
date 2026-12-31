@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { configureStore } from '@reduxjs/toolkit';
 import {
+  createTransform,
   FLUSH,
   PAUSE,
   PERSIST,
@@ -78,12 +79,29 @@ const appUpdatePersistConfig = {
   whitelist: ['dismissedVersionCode'], // the release itself is re-read on every start
 };
 
+// Only what was loaded, not how: a saved 'loading' would keep it from loading again.
+const itemsOnly = createTransform(
+  ({ items }) => ({ items, status: 'idle', error: null }),
+  null,
+  { whitelist: ['categories', 'cards'] },
+);
+
 const financePersistConfig = {
   key: 'finance',
   storage: AsyncStorage,
-  // Changes the server didn't get yet; the reminders' switch, time and cards (the phone schedules them); the
-  // rest the API keeps.
-  whitelist: ['outbox', 'photoQueue', 'reminderSettings', 'reminderCards'],
+  // Changes the server didn't get yet, and whose they are; the reminders' switch, time and cards (the phone
+  // schedules them); your categories and cards, to add an entry with the server out of reach. The rest the API keeps.
+  whitelist: [
+    'owner',
+    'parked',
+    'outbox',
+    'photoQueue',
+    'reminderSettings',
+    'reminderCards',
+    'categories',
+    'cards',
+  ],
+  transforms: [itemsOnly],
 };
 
 const authPersistConfig = {
