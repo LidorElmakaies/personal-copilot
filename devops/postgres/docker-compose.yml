@@ -41,6 +41,7 @@ services:
         set -e
         psql -v ON_ERROR_STOP=1 <<'SQL'
         CREATE SCHEMA IF NOT EXISTS keycloak;
+        CREATE SCHEMA IF NOT EXISTS users;
         SQL
     restart: "no"
     networks:

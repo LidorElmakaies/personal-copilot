@@ -101,7 +101,4 @@ What Keycloak answers, tried in G3 (`devops/keycloak/`), for whoever writes `use
 - `role` is a user attribute, `user` unless set. Only the admin API can set it, to `user` or `admin`.
 - Changing a password ends no session: `users` has to end them.
 
-The settings of KrakenD's token check that accepted Keycloak's tokens, for G4.6: `"alg": "RS256"`,
-`"jwk_url": "http://keycloak:8080/realms/personal-copilot/protocol/openid-connect/certs"`, `"disable_jwk_security": true`
-(the address is HTTP, inside the Docker network), `"cache": true` and
-`"issuer": "http://keycloak:8080/realms/personal-copilot"`; `propagate_claims`, `roles_key` and `roles` stay as they are.
+`users` is built to this contract; what it answers today is in [services.md](../../specs/services.md#users).

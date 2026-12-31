@@ -16,8 +16,9 @@ flowchart LR
         subgraph Backend["backend"]
             Gateway["gateway (KrakenD)\n127.0.0.1:8000"]
             subgraph Docker["Docker network: personal-copilot"]
+                Users["users (Go)\n:8001, login and profiles"]
                 Keycloak["keycloak\n:8080, accounts and tokens"]
-                Postgres[("postgres\nDB personal_copilot, schema keycloak")]
+                Postgres[("postgres\nDB personal_copilot, a schema per service")]
             end
         end
     end
@@ -27,15 +28,18 @@ flowchart LR
     TsServe -->|":443 → :8081"| Apk
     TsServe -.->|":8443 → :8000"| Gateway
     Apk -->|"serves /apk/ (read-only)"| ApkRegistry
+    Gateway -->|"/auth/*, /users/me*"| Users
+    Gateway -->|"public keys"| Keycloak
+    Users -->|"accounts, sessions, tokens"| Keycloak
+    Users -->|"schema users"| Postgres
     Keycloak -->|"schema keycloak"| Postgres
 ```
 
-**Nothing is behind Gateway:** its routes name two services, `users` and `finance`, that the stack doesn't have, so
-nobody can log in and the Finance tab can't be used. That lasts until stage G4 of
-[`docs/plans/go-backend/plan.md`](../plans/go-backend/plan.md). Keycloak runs, with its
-data in Postgres, but nothing calls it yet.
+`users` answers login and profiles, with the accounts in Keycloak; the phone never reaches either directly. Gateway checks
+each access token by itself, with Keycloak's public keys. One route of Gateway names `finance`, which the stack doesn't have
+yet ([`docs/plans/go-backend/plan.md`](../plans/go-backend/plan.md)): the Finance tab's data is a fake API in the app.
 
-The app needs no backend: it computes the calendar on the phone
+Without login, the app needs no backend: it computes the calendar on the phone
 (`frontend/src/lib/jewish-calendar/`), keeps its reminders there and fires them as local
 notifications. What the PC serves it is `apk`, a Caddy container published on
 `127.0.0.1:8081` serving the APK registry (`devops/data/apk`, written by `apk.js publish`) at
@@ -43,7 +47,7 @@ notifications. What the PC serves it is `apk`, a Caddy container published on
 (`devops/tailscale/serve.js`) puts it behind HTTPS with the machine's `*.ts.net` certificate,
 `https://<pc>.ts.net/apk/` — Android blocks plain HTTP.
 
-Gateway (compose service `krakend`), `keycloak`, `postgres` and the one-shot `postgres-init` start with
+Gateway (compose service `krakend`), `users`, `keycloak`, `postgres` and the one-shot `postgres-init` start with
 `apk` in the same `docker compose up -d`. Gateway is KrakenD CE, configured by `devops/krakend/krakend.json`,
 with no code of ours. Dashed is the path only logging in (the Finance tab), Account and the hidden Admin tab use:
 `tailscale serve` forwards `:8443` to Gateway, the address the APK bakes in when
@@ -61,25 +65,36 @@ bound to `127.0.0.1`.
 
 ## Flow: register / login
 
-It ends at Gateway, which has no `users` service to pass the request to.
+Register makes the account in Keycloak and its row in `users.users`, then logs in the same way; if a later step fails, both
+are deleted again.
 
 ```mermaid
 sequenceDiagram
     actor User
     participant Frontend
     participant Gateway
+    participant Users
+    participant Keycloak
 
     User->>Frontend: submit email + password
     Frontend->>Gateway: POST /auth/login
-    Gateway-->>Frontend: 500, empty body (no users service)
-    Frontend-->>User: "Something went wrong — try again in a moment."
+    Gateway->>Users: the same (5 a minute per IP)
+    Users->>Keycloak: password grant, as the client "users"
+    alt right password
+        Keycloak-->>Users: access + refresh token
+        Users->>Users: make the user's row if it's missing
+        Users-->>Frontend: 200 { access_token, refresh_token }
+    else wrong password or unknown email
+        Keycloak-->>Users: 400 invalid_grant
+        Users-->>Frontend: 401 "Invalid email or password"
+    end
 ```
 
 ## Flow: access token rejected (signed in)
 
 What the app does on any signed-in call (only Account and the hidden Admin tab make them); see `services.md#frontend`'s
 "Staying signed in" and "Session ended". A call whose token has already expired renews before
-sending, the same way. With no `users` service, a renewal always ends in "no answer" (Gateway's `500`).
+sending, the same way.
 
 ```mermaid
 sequenceDiagram
@@ -288,11 +303,11 @@ sequenceDiagram
 ## Compose & build layout
 
 `devops/docker-compose.yml` only lists what to `include:` (one `devops/<unit>/docker-compose.yml`
-per unit: `apk`, `krakend` (Gateway), `keycloak` and `postgres` today), plus the shared `networks:`.
+per unit: `apk`, `krakend` (Gateway), `users`, `keycloak` and `postgres` today), plus the shared `networks:`.
 `docker compose up -d` starts all of them. One more include, `test-accounts`, is a tool, not a service:
 its `tools` profile keeps `up` from starting it, and `node scripts/test-accounts.js` runs it
 (`docker compose run --rm -T test-accounts`) to call `http://users:8001` on the stack's own network, so a change to
-the network reaches the script with no edit there; those calls fail while the stack has no `users`. Adding a backend
+the network reaches the script with no edit there. Adding a backend
 service means a new `devops/<service>/docker-compose.yml` and one more `include:` line — see
 `.claude/agents/devops.md`; where its code and Dockerfile go is in `docs/plans/go-backend/plan.md`'s "The folders".
 
@@ -301,10 +316,10 @@ applied per-service via `extends:` (YAML anchors don't resolve across the split 
 an option here). Every service of the app stack extends it, so each one's logs rotate the same way
 (json-file, 10 MB × 3). `apk`, `krakend`, `keycloak`, `postgres-init` and `test-accounts` reset `env_file`
 (`!reset []`): the registry, Postgres' one-shot schema setup and the test-accounts tool need no
-`backend/.env`, KrakenD gets only `JWT_SECRET`, and Keycloak only `KEYCLOAK_USERS_SECRET`; the two one-shots also set `restart: "no"`.
-Only `postgres` keeps it, and uses nothing in it, but Compose won't start without the file.
+`backend/.env`, KrakenD has no secret, and Keycloak gets only `KEYCLOAK_USERS_SECRET`; the two one-shots also set `restart: "no"`.
+`users` keeps it; so does `postgres`, which uses nothing in it. Compose won't start without the file.
 A new service extends `_defaults` too.
-`networks:` stays out of `common.yml` and per-service instead, since KrakenD and Keycloak, like anything that exports telemetry,
+`networks:` stays out of `common.yml` and per-service instead, since KrakenD, `users` and Keycloak, like anything that exports telemetry,
 need `[personal-copilot, observability]` while `postgres` needs just
 `[personal-copilot]` and `apk` none (Compose's default network).
 A backend service gets two `env_file` layers in order: `backend/.env` (the shared base), then `devops/docker.env`
@@ -314,7 +329,7 @@ A backend service gets two `env_file` layers in order: `backend/.env` (the share
 table-owning service, which connects with the shared `DATABASE_URL` and writes only its own schema.
 `devops/postgres`'s `postgres-init` is a one-shot container where each schema is created if missing, on
 every `up` (idempotent; Postgres's own first-boot init scripts can't, once `devops/data/postgres`
-exists). It creates one today, `keycloak`, which Keycloak fills itself. Adding a service with tables = add its schema there.
+exists). It creates `users`, and `keycloak`, which Keycloak fills itself. Adding a service with tables = add its schema there.
 
 `devops/docker-compose.yml`'s `observability` network is declared `external: true` — the telemetry
 stack (`devops/observability/`) owns it and must already be running before the app stack's

@@ -1,12 +1,13 @@
 # App stack (as opposed to devops/observability/docker-compose.yml, the telemetry stack).
 # See docs/specs/architecture.md#compose--build-layout for the include/extends layout, and
 # .claude/agents/devops.md for how to add a new service. `docker compose up -d` starts everything: the APK
-# registry, Gateway, Keycloak and Postgres — after devops/observability (its network, below).
+# registry, Gateway, Users, Keycloak and Postgres — after devops/observability (its network, below).
 
 include:
   - path: apk/docker-compose.yml
   - path: krakend/docker-compose.yml
   - path: keycloak/docker-compose.yml
+  - path: users/docker-compose.yml
   - path: postgres/docker-compose.yml
   - path: test-accounts/docker-compose.yml   # a tool (profile "tools"): `up` never starts it
 

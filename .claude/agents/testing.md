@@ -17,9 +17,9 @@ features land, extend this file's priority list rather than starting from scratc
   realm file has its own, `scripts/keycloak.test.js`.
 - **Scripts and tools**: `*.test.js` beside each script in `scripts/`, `devops/android/`, `devops/go/` and
   `devops/maestro/`, run by Node's own test runner.
-- **Backend services**: there are none yet, so no tests; `node devops/go/go.js check` runs the Go ones.
-  How the Go services will be tested is in
-  `.claude/agents/backend/backend-go.md`'s "Tests"; what they must answer is `docs/plans/go-backend/contract.md`.
+- **Backend services**: `*_test.go` beside the code (`backend/users/`, `backend/common/go/`), run by `node devops/go/go.js check`.
+  How they're written is in `.claude/agents/backend/backend-go.md`'s "Tests"; what each service answers is in
+  `docs/specs/services.md`.
 
 ## What actually matters here, in priority order
 
@@ -32,10 +32,9 @@ features land, extend this file's priority list rather than starting from scratc
    - register and email change refuse a `.test` email (test accounts come only from `scripts/test-accounts.js`).
 
    When `krakend.json` changes, also try the route through `127.0.0.1:8000`: the test reads the config, it doesn't
-   run KrakenD. No service is behind it, so a request that passes its checks answers `500`. Test accounts
-   (`node scripts/test-accounts.js`) need the `users` service, so there are none until stage G4 of
-   `docs/plans/go-backend/plan.md`.
-2. **`JWT_SECRET` in `devops/.env` is at least 32 bytes**, or KrakenD won't start. No unit test catches that.
+   run KrakenD. `node scripts/test-accounts.js token <n>` gives a token for it.
+2. **An account is never left in halves.** It's in Keycloak and in `users.users`: `backend/users/application/accounts_test.go`
+   fails each step in turn and checks what is undone.
 3. **Shabbat times follow Israel's calendar and clock, not the device's** (`frontend/src/lib/jewish-calendar/`).
    Pin real `@hebcal/core` output for known weeks (regular week, holiday Shabbat, Rosh Hashana's
    second day after Shabbat, a point abroad still on Israel's calendar, no-sunset location), keep

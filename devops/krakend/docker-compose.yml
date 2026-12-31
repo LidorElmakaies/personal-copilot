@@ -5,20 +5,17 @@ services:
       file: ../common.yml
       service: _defaults
     image: krakend:3.0.7
-    # Only JWT_SECRET (from devops/.env): KrakenD needs nothing in backend/.env.
+    # KrakenD needs nothing in backend/.env.
     env_file: !reset []
     environment:
-      - JWT_SECRET=${JWT_SECRET}
       # Flexible config: krakend.json is a template, so /admin/status reports Gateway's version from versions.json.
       - FC_ENABLE=1
       - FC_SETTINGS=/etc/krakend/settings
       # KrakenD reports anonymous usage stats to its makers by default: off.
       - USAGE_DISABLE=1
-    entrypoint: ["/bin/sh", "/etc/krakend/entrypoint.sh"]
     command: ["krakend", "run", "-c", "/etc/krakend/krakend.json"]
     volumes:
       - ./krakend.json:/etc/krakend/krakend.json:ro
-      - ./entrypoint.sh:/etc/krakend/entrypoint.sh:ro
       - ../../version/versions.json:/etc/krakend/settings/versions.json:ro
     # The only service published to the host (see .claude/memory/feedback_gateway_only_service_access.md) — on
     # 127.0.0.1 only: phones reach it through tailscale serve, a local proxy. That's what makes trusting

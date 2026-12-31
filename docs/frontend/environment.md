@@ -6,8 +6,7 @@ environment to read later. `node devops/android/apk.js build` sets them for the 
 
 - **`EXPO_PUBLIC_GATEWAY_ORIGIN`** (`frontend/.env.example` → `frontend/.env`) — optional: only
   logging in (the Finance tab), Account and the hidden Admin call Gateway (`URLS.gateway` is `null`
-  without it, and their calls fail; with it, logging in still fails until there is a service behind Gateway —
-  `docs/plans/go-backend/plan.md`, stage G4); Home, Calendar, reminders and updates don't need it. A shell env var overrides the
+  without it, and their calls fail); Home, Calendar, reminders and updates don't need it. A shell env var overrides the
   file (see the dev build below). The APK gets it from `devops/.env`'s `GATEWAY_PUBLIC_URL` (HTTPS when
   set — `docs/devops/environment.md`).
 - **`EXPO_PUBLIC_APK_REGISTRY_URL`** — where the update check looks (`URLS.apkRegistry`), from

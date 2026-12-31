@@ -158,15 +158,24 @@ old kind get `401`.
 
 ## Stage G4: `users` in Go
 
-- [ ] **G4.1 The service** — `backend/users`, the `users` and `profiles` tables as migrations, `/health`, its compose file.
-- [ ] **G4.2 The Keycloak client** — make, find, change and delete a user; log in, refresh and end sessions. Its Keycloak
+- [x] **G4.1 The service** — `backend/users`, the `users` and `profiles` tables as migrations, `/health`, its compose file.
+  *Done 2026-12-31:* 33 MB image, about 15 MB of memory.
+- [x] **G4.2 The Keycloak client** — make, find, change and delete a user; log in, refresh and end sessions. Its Keycloak
   account may manage users only. Tested against a fake, and once against the real one.
-- [ ] **G4.3 Login** — register, login, refresh, logout. If the second half of a register fails, the first is undone.
-- [ ] **G4.4 Account and profile** — change email or password, delete, `/users/me`, by the contract's rules. A delete that
+  *Done 2026-12-31:* one call changes email and password together. The real one was tried through the whole service.
+- [x] **G4.3 Login** — register, login, refresh, logout. If the second half of a register fails, the first is undone.
+  *Done 2026-12-31:* login also makes a user's row if it's missing, which repairs what a crash left.
+- [x] **G4.4 Account and profile** — change email or password, delete, `/users/me`, by the contract's rules. A delete that
   stops halfway can be repeated.
-- [ ] **G4.5 Admin and test accounts** — the one admin made at first start; `scripts/test-accounts.js` works again.
-- [ ] **G4.6 Gateway** — every checked route uses Keycloak's keys; `scripts/krakend.test.js` follows; `JWT_SECRET` and
+  *Done 2026-12-31:* our data goes first, then the account.
+- [x] **G4.5 Admin and test accounts** — the one admin made at first start; `scripts/test-accounts.js` works again.
+  *Done 2026-12-31:* its `list` reads the emails from Keycloak's table, as they're nowhere else.
+- [x] **G4.6 Gateway** — every checked route uses Keycloak's keys; `scripts/krakend.test.js` follows; `JWT_SECRET` and
   `PASSWORD_PEPPER` leave the env files, `secrets.js` and the docs.
+  *Done 2026-12-31:* 36 checks passed through a real KrakenD, Keycloak and Postgres on a throwaway stack: every route, both
+  systems failing in turn, an edited token and one of the old kind. `/auth/*` got a 20 s timeout. `secrets.js pull` now
+  guards `KEYCLOAK_USERS_SECRET` instead. "Try it" passed on the phone, over Tailscale; the app renewed
+  its login by itself after 14 minutes. The admin's own view of the Admin tab was not opened there.
 
 **Try it** (on the phone): register, log in, still logged in after 20 minutes, change the password, edit the profile,
 delete the account. The Admin tab opens for the admin only.

@@ -10,19 +10,19 @@ metadata:
 https://github.com/LidorElmakaies/personal-copilot. Since 2026-10-23 an **Android-only Expo app**:
 Shabbat times, the Jewish calendar and every reminder are computed and stored on the phone and fired
 as local notifications, no login needed (the Android-only refactor; its plan and the earlier
-Shabbat & calendar plan were deleted 2026-10-27). Next feature: Finance, `docs/plans/finance/`. The app asks for login for the Finance tab and Account only (Finance B1, 2026-12), and login has no service to answer it
-until the Go backend plan's G4. The Reminders and
+Shabbat & calendar plan were deleted 2026-10-27). Next feature: Finance, `docs/plans/finance/`. The app asks for login for the Finance tab and Account only (Finance B1, 2026-12), and the Go
+`users` service answers it. The Reminders and
 Notification services, Kafka, Redis and the web app were deleted. **The root `CLAUDE.md` is the
 source of truth for what exists** — this file only holds context that isn't in the code.
 
 **Hosting**: the user's personal PC, reached from their phone over Tailscale. `devops/apk/` — a Caddy
 serving the APK registry at `https://<pc>.ts.net/apk/` (through `tailscale serve`), where installed
 apps check for updates; that address must never change or every installed phone loses its updates.
-Gateway, Keycloak and Postgres run alongside it; Gateway is published on `127.0.0.1` only. Since
+Gateway, `users`, Keycloak and Postgres run alongside it; Gateway is published on `127.0.0.1` only. Since
 2026-12-25 Gateway is KrakenD CE (`devops/krakend/krakend.json`): Finance plan Stage BK.
 Decided 2026-12-31: the backend is written in Go, with Keycloak behind a Go `users` service, and a Python `llm` service at
 Finance B9 (`docs/plans/go-backend/`). The TypeScript services were deleted the same day, to maintain one language less,
-with every account in them: the user didn't need any. Next `users`, then `finance`.
+with every account in them: the user didn't need any. `users` is built; next `finance`.
 
 **Bootstrapped from [[askmycrawl-project]]'s conventions** (a sibling repo, not on this machine):
 hexagonal API/Application/Infrastructure layering, the Gateway + auth-service split, per-service

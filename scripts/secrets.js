@@ -11,8 +11,8 @@
 // secrets-key.json ({ key: 32 random bytes base64, createdAt, from }) and the bundle secrets.enc
 // (AES-256-GCM, so a damaged or tampered copy fails to open instead of writing garbage). Push
 // overwrites secrets.enc; Google Drive keeps the versions you upload over. Refused without --force:
-// a pull that would change the signing key or PASSWORD_PEPPER (which breaks every password stored
-// on this PC).
+// a pull that would change the signing key or KEYCLOAK_USERS_SECRET (this PC's Keycloak keeps the one
+// it was first started with, so login would stop working).
 // Tests: node --test scripts/secrets.test.js
 'use strict';
 const fs = require('fs');
@@ -167,9 +167,9 @@ function planPull(bundle, { root = ROOT, force = false } = {}) {
     if (mine?.equals(data)) return { ...f, action: 'same' };
     if (!force && mine && f.guarded)
       return { ...f, action: 'refuse', why: 'a different signing key — the installed app is signed with one of them' };
-    const pepper = [envValue(mine?.toString('utf8'), 'PASSWORD_PEPPER'), envValue(data.toString('utf8'), 'PASSWORD_PEPPER')];
-    if (!force && f.env && pepper[0] && pepper[1] && pepper[0] !== pepper[1])
-      return { ...f, action: 'refuse', why: "a different PASSWORD_PEPPER — every password stored on this PC would stop working" };
+    const [ours, theirs] = [mine, data].map((text) => envValue(text?.toString('utf8'), 'KEYCLOAK_USERS_SECRET'));
+    if (!force && f.env && ours && theirs && ours !== theirs)
+      return { ...f, action: 'refuse', why: "a different KEYCLOAK_USERS_SECRET — this PC's Keycloak has the old one, so login would stop working" };
     return { ...f, action: mine ? 'write' : 'create', data };
   });
 }

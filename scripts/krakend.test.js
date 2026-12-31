@@ -12,6 +12,7 @@ const id = (e) => `${e.method} ${e.endpoint}`;
 const validatorOf = (e) => e.extra_config?.['auth/validator'];
 const lists = (e, header) => (e.input_headers ?? []).some((h) => h.toLowerCase() === header.toLowerCase());
 const ADMIN = '/admin/status';
+const REALM = 'http://keycloak:8080/realms/personal-copilot';
 // /auth/* carry their own credentials (a password or a refresh token); every other route needs a login.
 const isOpen = (e) => e.endpoint.startsWith('/auth/');
 // The credential routes: 5 a minute per client IP. Logout only ends a session.
@@ -26,12 +27,17 @@ for (const e of config.endpoints) {
     const v = validatorOf(e);
     if (isOpen(e)) {
       assert.equal(v, undefined);
+      // Over the 15 s `users` gives a change: KrakenD's default is 2 s, and a password takes Keycloak a while.
+      assert.equal(e.timeout, '20s');
       // Without the token check, a listed X-User-Id would be the client's own.
       assert.ok(!lists(e, 'X-User-Id'), 'an open route must not pass X-User-Id on');
     } else {
       assert.ok(v, 'not under /auth/, so it must check the token');
-      assert.equal(v.alg, 'HS256');
-      assert.ok(read('entrypoint.sh').includes(`> ${v.jwk_local_path}`), 'reads the key file entrypoint.sh writes');
+      // Only Keycloak's own signature, with its public keys, on a token of our realm.
+      assert.equal(v.alg, 'RS256');
+      assert.equal(v.issuer, REALM);
+      assert.equal(v.jwk_url, `${REALM}/protocol/openid-connect/certs`);
+      assert.equal(v.cache, true);
       if (e.endpoint === ADMIN) {
         assert.equal(v.roles_key, 'role');
         assert.deepEqual(v.roles, ['admin']);
@@ -86,11 +92,6 @@ test('the client IP comes from X-Forwarded-For only through loopback and private
   assert.deepEqual(router.remote_ip_headers, ['X-Forwarded-For']);
   // tailscale serve and Docker's bridge; never the internet, or a caller could pick its own IP.
   assert.deepEqual(router.trusted_proxies, ['127.0.0.0/8', '::1/128', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7']);
-});
-
-test('entrypoint.sh removes the last key file first, or a restart fails (Permission denied)', () => {
-  const sh = read('entrypoint.sh');
-  assert.ok(sh.indexOf('rm -f /tmp/jwk.json') >= 0 && sh.indexOf('rm -f /tmp/jwk.json') < sh.indexOf('> /tmp/jwk.json'));
 });
 
 test("usage stats to KrakenD's makers are off", () => {

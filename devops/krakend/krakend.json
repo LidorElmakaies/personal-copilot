@@ -44,6 +44,7 @@
       "endpoint": "/auth/register",
       "method": "POST",
       "output_encoding": "no-op",
+      "timeout": "20s",
       "input_headers": [
         "Content-Type"
       ],
@@ -81,6 +82,7 @@
       "endpoint": "/auth/login",
       "method": "POST",
       "output_encoding": "no-op",
+      "timeout": "20s",
       "input_headers": [
         "Content-Type"
       ],
@@ -107,6 +109,7 @@
       "endpoint": "/auth/refresh",
       "method": "POST",
       "output_encoding": "no-op",
+      "timeout": "20s",
       "input_headers": [
         "Content-Type"
       ],
@@ -133,6 +136,7 @@
       "endpoint": "/auth/logout",
       "method": "POST",
       "output_encoding": "no-op",
+      "timeout": "20s",
       "input_headers": [
         "Content-Type"
       ],
@@ -159,6 +163,7 @@
       "endpoint": "/auth/account",
       "method": "POST",
       "output_encoding": "no-op",
+      "timeout": "20s",
       "input_headers": [
         "Content-Type"
       ],
@@ -196,6 +201,7 @@
       "endpoint": "/auth/account",
       "method": "DELETE",
       "output_encoding": "no-op",
+      "timeout": "20s",
       "input_headers": [
         "Content-Type"
       ],
@@ -231,9 +237,11 @@
       ],
       "extra_config": {
         "auth/validator": {
-          "alg": "HS256",
-          "jwk_local_path": "/tmp/jwk.json",
+          "alg": "RS256",
+          "jwk_url": "http://keycloak:8080/realms/personal-copilot/protocol/openid-connect/certs",
           "disable_jwk_security": true,
+          "cache": true,
+          "issuer": "http://keycloak:8080/realms/personal-copilot",
           "propagate_claims": [
             [
               "sub",
@@ -269,9 +277,11 @@
       ],
       "extra_config": {
         "auth/validator": {
-          "alg": "HS256",
-          "jwk_local_path": "/tmp/jwk.json",
+          "alg": "RS256",
+          "jwk_url": "http://keycloak:8080/realms/personal-copilot/protocol/openid-connect/certs",
           "disable_jwk_security": true,
+          "cache": true,
+          "issuer": "http://keycloak:8080/realms/personal-copilot",
           "propagate_claims": [
             [
               "sub",
@@ -307,9 +317,11 @@
       ],
       "extra_config": {
         "auth/validator": {
-          "alg": "HS256",
-          "jwk_local_path": "/tmp/jwk.json",
+          "alg": "RS256",
+          "jwk_url": "http://keycloak:8080/realms/personal-copilot/protocol/openid-connect/certs",
           "disable_jwk_security": true,
+          "cache": true,
+          "issuer": "http://keycloak:8080/realms/personal-copilot",
           "propagate_claims": [
             [
               "sub",
@@ -348,9 +360,11 @@
       ],
       "extra_config": {
         "auth/validator": {
-          "alg": "HS256",
-          "jwk_local_path": "/tmp/jwk.json",
+          "alg": "RS256",
+          "jwk_url": "http://keycloak:8080/realms/personal-copilot/protocol/openid-connect/certs",
           "disable_jwk_security": true,
+          "cache": true,
+          "issuer": "http://keycloak:8080/realms/personal-copilot",
           "propagate_claims": [
             [
               "sub",
@@ -383,9 +397,11 @@
       "timeout": "3s",
       "extra_config": {
         "auth/validator": {
-          "alg": "HS256",
-          "jwk_local_path": "/tmp/jwk.json",
+          "alg": "RS256",
+          "jwk_url": "http://keycloak:8080/realms/personal-copilot/protocol/openid-connect/certs",
           "disable_jwk_security": true,
+          "cache": true,
+          "issuer": "http://keycloak:8080/realms/personal-copilot",
           "roles_key": "role",
           "roles": [
             "admin"

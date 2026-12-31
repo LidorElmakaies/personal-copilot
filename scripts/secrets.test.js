@@ -49,11 +49,11 @@ test('the key is read from its JSON file; anything else is refused', () => {
 });
 
 test('per-PC .env keys are stored blank and filled back from this PC', () => {
-  const env = '# c\nGATEWAY_PUBLIC_URL=https://a.ts.net:8443\r\nJWT_SECRET=s\n';
+  const env = '# c\nGATEWAY_PUBLIC_URL=https://a.ts.net:8443\r\nTEST_ACCOUNTS_SECRET=s\n';
   const masked = maskEnv(env, ['GATEWAY_PUBLIC_URL']);
-  assert.strictEqual(masked, '# c\nGATEWAY_PUBLIC_URL=\r\nJWT_SECRET=s\n');
+  assert.strictEqual(masked, '# c\nGATEWAY_PUBLIC_URL=\r\nTEST_ACCOUNTS_SECRET=s\n');
   assert.strictEqual(fillEnv(masked, 'GATEWAY_PUBLIC_URL=https://b.ts.net:8443\n', ['GATEWAY_PUBLIC_URL']),
-    '# c\nGATEWAY_PUBLIC_URL=https://b.ts.net:8443\r\nJWT_SECRET=s\n');
+    '# c\nGATEWAY_PUBLIC_URL=https://b.ts.net:8443\r\nTEST_ACCOUNTS_SECRET=s\n');
   assert.strictEqual(fillEnv(masked, undefined, ['GATEWAY_PUBLIC_URL']), masked); // a new PC: left blank
   assert.strictEqual(fillEnv('A=1\n', 'APK_REGISTRY_URL=x', ['APK_REGISTRY_URL']), 'A=1\nAPK_REGISTRY_URL=x\n');
 });
@@ -68,50 +68,52 @@ test('a keystore that is not one, or has no password, is refused before it goes 
 
 test('push collects this PC\'s files over the bundle\'s, keeps what this PC lacks, drops what\'s no longer shared', () => {
   const root = tree({
-    'devops/.env': 'GATEWAY_PUBLIC_URL=https://me.ts.net:8443\nJWT_SECRET=s\n',
+    'devops/.env': 'GATEWAY_PUBLIC_URL=https://me.ts.net:8443\nTEST_ACCOUNTS_SECRET=s\n',
     'devops/data/android/release.keystore': KS,
     'devops/data/android/keystore.properties': PROPS,
   });
   const previous = bundleOf({
     'devops/data/android/google-services.json': '{"x":1}',
     'backend/.env': 'A=0\n',
-    'devops/.env': 'GATEWAY_PUBLIC_URL=\nJWT_SECRET=old\n',
+    'devops/.env': 'GATEWAY_PUBLIC_URL=\nTEST_ACCOUNTS_SECRET=old\n',
   });
   const { files, done, fingerprint } = collect({ root, previous, keytool });
   assert.strictEqual(Buffer.from(files['backend/.env'], 'base64').toString(), 'A=0\n');
-  assert.strictEqual(Buffer.from(files['devops/.env'], 'base64').toString(), 'GATEWAY_PUBLIC_URL=\nJWT_SECRET=s\n');
+  assert.strictEqual(Buffer.from(files['devops/.env'], 'base64').toString(), 'GATEWAY_PUBLIC_URL=\nTEST_ACCOUNTS_SECRET=s\n');
   assert.strictEqual(files['devops/data/android/google-services.json'], undefined);
   assert.deepStrictEqual(done.length, 3);
   assert.strictEqual(fingerprint, 'AA:BB');
 });
 
-test('pull: same files are left, new ones created, a different signing key or pepper refused', () => {
+test('pull: same files are left, new ones created, a different signing key or Keycloak secret refused', () => {
   const root = tree({
-    'backend/.env': 'PASSWORD_PEPPER=mine\n',
-    'devops/.env': 'GATEWAY_PUBLIC_URL=https://me.ts.net:8443\nJWT_SECRET=s\n',
+    'backend/.env': 'ADMIN_EMAIL=a@x.com\n',
+    'devops/.env': 'GATEWAY_PUBLIC_URL=https://me.ts.net:8443\nKEYCLOAK_USERS_SECRET=mine\n',
     'devops/data/android/release.keystore': Buffer.from([0x30, 0x82, 9]),
   });
   const bundle = bundleOf({
-    'backend/.env': 'PASSWORD_PEPPER=theirs\n',
-    'devops/.env': 'GATEWAY_PUBLIC_URL=\nJWT_SECRET=s\n',
+    'backend/.env': 'ADMIN_EMAIL=a@x.com\n',
+    'devops/.env': 'GATEWAY_PUBLIC_URL=\nKEYCLOAK_USERS_SECRET=theirs\n',
     'devops/data/android/release.keystore': KS,
     'devops/data/android/keystore.properties': PROPS,
     'devops/data/android/google-services.json': '{}', // an older bundle's, no longer shared
   });
   const by = (plan) => Object.fromEntries(plan.map((p) => [p.path, p.action]));
   assert.deepStrictEqual(by(planPull(bundle, { root })), {
-    'backend/.env': 'refuse',
-    'devops/.env': 'same', // its per-PC URL is kept
+    'backend/.env': 'same',
+    'devops/.env': 'refuse',
     'devops/data/android/release.keystore': 'refuse',
     'devops/data/android/keystore.properties': 'create',
   });
   const forced = by(planPull(bundle, { root, force: true }));
-  assert.strictEqual(forced['backend/.env'], 'write');
+  assert.strictEqual(forced['devops/.env'], 'write');
+  const sameSecret = planPull(bundleOf({ 'devops/.env': 'GATEWAY_PUBLIC_URL=\nKEYCLOAK_USERS_SECRET=mine\n' }), { root });
+  assert.deepStrictEqual(by(sameSecret), { 'devops/.env': 'same' }); // its per-PC URL is kept
   assert.strictEqual(forced['devops/data/android/release.keystore'], 'write');
 });
 
 test('pull onto a PC without the files creates them all, no refusals', () => {
   const root = tree({});
-  const bundle = bundleOf({ 'backend/.env': 'PASSWORD_PEPPER=p\n', 'devops/data/android/release.keystore': KS });
+  const bundle = bundleOf({ 'backend/.env': 'ADMIN_EMAIL=a@x.com\n', 'devops/data/android/release.keystore': KS });
   assert.deepStrictEqual(planPull(bundle, { root }).map((p) => p.action), ['create', 'create']);
 });

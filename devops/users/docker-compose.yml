@@ -1,0 +1,25 @@
+services:
+  users:
+    extends:
+      file: ../common.yml
+      service: _defaults
+    build:
+      context: ../../backend
+      args:
+        SERVICE: users
+      additional_contexts:
+        version: ../../version
+    env_file:
+      - ../docker.env
+    environment:
+      # The same as Keycloak's own (devops/keycloak/docker-compose.yml).
+      - KEYCLOAK_USERS_SECRET=${KEYCLOAK_USERS_SECRET}
+    # No ports: — internal-only (see .claude/memory/feedback_gateway_only_service_access.md).
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+    networks:
+      - personal-copilot
+      - observability

@@ -1,7 +1,6 @@
 # Not a running service: the container node scripts/test-accounts.js starts for each batch of calls to
 # http://users:8001 (`docker compose run --rm -T test-accounts`), on the stack's own network, so `users` needs no
-# published port. The `tools` profile keeps `docker compose up` from starting it. The stack has no `users`
-# service, so its calls fail — see docs/plans/go-backend/plan.md (G4).
+# published port. The `tools` profile keeps `docker compose up` from starting it.
 services:
   test-accounts:
     extends:

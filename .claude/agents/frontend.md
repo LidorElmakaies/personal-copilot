@@ -18,7 +18,7 @@ second one.
 
 `frontend/` — see root `CLAUDE.md` for the overall stack. The app ships only as an Android APK
 (`node devops/android/apk.js build`). It is optional auth
-(login/register, not a whole-app gate — only the Finance tab needs it, `FinanceTab`; no service answers them until stage G4 of `docs/plans/go-backend/plan.md`, so to work on the Finance screens use their stories) + a Home tab (landing, no session required; clock, dates,
+(login/register, not a whole-app gate — only the Finance tab needs it, `FinanceTab`) + a Home tab (landing, no session required; clock, dates,
 and Shabbat times for the device's location via `locationSlice` + `calendarSlice` — computed on the phone by `calendarService` from `src/lib/jewish-calendar/`, no network;
 under them the candle-lighting reminder bell + offset sheet, `CandleReminder` + `remindersSlice` —
 kept on the phone) + a Calendar tab (month grid, `MonthGrid` + `calendarSlice.fetchMonth` —

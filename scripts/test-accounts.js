@@ -1,8 +1,5 @@
-// Needs a `users` service in the stack, and there is none: only `password` works. See
-// docs/plans/go-backend/plan.md (G4).
-//
 // Test accounts, for checking the backend by hand and for load tests. Their emails end in .test
-// (tester-<n>@personal-copilot.test) and Users marks them in the database (users.is_test). Gateway and
+// (tester-<n>@personal-copilot.test) and Users marks them in its table (is_test). Gateway and
 // the app refuse a .test email, so this script makes them straight on Users (http://users:8001), from
 // the stack's `test-accounts` compose service (devops/test-accounts/), a throwaway container on the
 // stack's own network: Users keeps no published port, and a network change in compose reaches this
@@ -120,8 +117,9 @@ function onUsers(jobs) {
   return JSON.parse(docker([...COMPOSE, 'run', '--rm', '-T', '--quiet-pull', 'test-accounts'], JSON.stringify(jobs)));
 }
 
+// Emails are in Keycloak only, so this reads its table; everything else goes through Users.
 function testAccounts() {
-  const sql = "SELECT email, to_char(created_at, 'YYYY-MM-DD HH24:MI') FROM users.users WHERE is_test ORDER BY created_at, email";
+  const sql = "SELECT email, to_char(to_timestamp(created_timestamp / 1000), 'YYYY-MM-DD HH24:MI') FROM keycloak.user_entity WHERE email LIKE '%.test' ORDER BY created_timestamp, email";
   return docker([...COMPOSE, 'exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'personal_copilot', '-tA', '-F', '\t', '-c', sql])
     .split('\n').filter(Boolean).map((l) => { const [email, created] = l.split('\t'); return { email, created }; });
 }

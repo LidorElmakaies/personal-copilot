@@ -1,13 +1,12 @@
 # Services
 
-Gateway (KrakenD, `devops/krakend/`), the Android app (`frontend/`, with its calendar maths in
-`frontend/src/lib/jewish-calendar/`), Keycloak (`devops/keycloak/`, which nothing calls yet) and `apk`, the static APK registry. Gateway runs with the rest of the compose
-stack, and the app calls it only to log in, from Account and from the hidden Admin tab (see [frontend](#frontend)). See
-`architecture.md` for the topology diagram.
+Gateway (KrakenD, `devops/krakend/`), `users` (Go, `backend/users/`), Keycloak (`devops/keycloak/`), the Android app
+(`frontend/`, with its calendar maths in `frontend/src/lib/jewish-calendar/`) and `apk`, the static APK registry. All but
+the app run in the compose stack. The app calls Gateway only to log in, from Account and from the hidden Admin tab (see
+[frontend](#frontend)); everything else in it works without a backend. See `architecture.md` for the topology diagram.
 
-**There is no service behind Gateway, so nobody can log in, and the Finance tab, which needs login, can't be used.**
-That lasts until stage G4 of [`docs/plans/go-backend/plan.md`](../plans/go-backend/plan.md), which builds the services;
-what they must answer is in [`contract.md`](../plans/go-backend/contract.md). Everything else in the app works.
+There is no `finance` service yet ([`docs/plans/go-backend/plan.md`](../plans/go-backend/plan.md) builds it): the Finance
+tab needs login, but its data is a fake API in the app.
 
 ## gateway
 
@@ -17,19 +16,19 @@ and name everywhere else is `gateway`. It is the only backend service reachable 
 on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topology"). HTTP only.
 
 - **Routes:** each route is one endpoint in `krakend.json`, with the same method and path on Gateway and on the
-  service it names (`http://users:8001`, `http://finance:8002`). The stack has neither service, so a request that
-  passes Gateway's own checks gets a `500` with an empty body. Anything unlisted is a `404`, and a known path with the wrong method a `405`. `no-op` encoding passes the
+  service it names (`http://users:8001`, `http://finance:8002`). There is no `finance` yet, so its route
+  answers `500` with an empty body. Anything unlisted is a `404`, and a known path with the wrong method a `405`. `no-op` encoding passes the
   service's status and body through unchanged, and each endpoint lists the headers it forwards (`input_headers`):
   `Content-Type`, plus `X-User-Id` on routes behind login. A `GET` passes its query string on as sent.
   - `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/account` and
     `DELETE /auth/account`, to `users`. No token check: each carries its own proof (a password or a refresh token).
   - `GET /users/me`, `PATCH /users/me` and `PUT /users/me/location` (token checked), to `users`.
   - `GET /finance/ping` (token checked), to `finance`.
-- **The token check:** KrakenD's JWT validator checks an HS256 access token against `JWT_SECRET`: the signature,
-  `exp` and `iat`, so a token "issued in the future" is refused too. No token, or a bad or expired one, is a `401`
-  with an empty body.
-  - `JWT_SECRET` must be at least 32 bytes; see [its environment](../gateway/environment.md).
-  - `devops/krakend/entrypoint.sh` writes the key as a JWK file when the container starts.
+- **The token check:** KrakenD's JWT validator checks that Keycloak signed the access token (RS256): the signature, the
+  issuer, `exp` and `iat`, so a token "issued in the future" is refused too. No token, or a bad or expired one, is a `401`
+  with an empty body. It fetches Keycloak's public keys when it needs them and keeps them for 15 minutes; while it has none
+  and Keycloak is down, every token is a `401`.
+- **Timeouts:** the `/auth/` routes wait 20 s for `users`, the others KrakenD's default 2 s.
 - **User identity for internal services:** a route behind login sets `X-User-Id` from the token's `sub`
   (`propagate_claims`), replacing any `X-User-Id` the client sent. Open routes never pass the header on, and no
   route passes on `Authorization`. An internal service can trust the header because only Gateway can reach it.
@@ -39,12 +38,12 @@ on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topol
     name. A static block adds Gateway's own entry, with its version from `version/versions.json` (flexible config,
     `FC_ENABLE`), and the list of services expected.
   - A service that doesn't answer is left out of the result (`X-KrakenD-Completed: false`), and the app shows it as
-    down (`frontend/src/features/account/utils/systemStatus.js`). With neither service in the stack, Gateway's entry is
-    the only one:
+    down (`frontend/src/features/account/utils/systemStatus.js`). For example, with no `finance`:
 
   ```json
   { "expected": ["users", "finance"],
-    "gateway": { "status": "ok", "service": "gateway", "version": "1.0.0" } }
+    "gateway": { "status": "ok", "service": "gateway", "version": "1.0.0" },
+    "users": { "status": "ok", "service": "users", "version": "0.4.0", "builtAt": "…", "startedAt": "…" } }
   ```
 - **Rate limits** (per client IP, in memory): 5 a minute on `register`, `login`, `refresh` and `account` (both
   methods), and 100 a minute on each other route.
@@ -56,7 +55,7 @@ on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topol
 - **No test accounts:** `POST /auth/register`'s `email` and `POST /auth/account`'s `newEmail` may not end in
   `.test` (KrakenD's JSON Schema validator): such a request is a `400` with an empty body and goes no further. Such an
   email is a test account's, which only `scripts/test-accounts.js` may make, by calling `users` from inside the Docker
-  network (`devops/test-accounts/`); with no `users` in the stack, it can't make any.
+  network (`devops/test-accounts/`).
 - **No request-size limit:** that's Enterprise-only in KrakenD, so each service has to set its own.
 - **No CORS headers:** the app is native, so CORS doesn't apply to it.
 - **Errors:** a service that's down or missing gives a `500` with an empty body.
@@ -66,12 +65,54 @@ on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topol
 - **Test:** `scripts/krakend.test.js` (host, no Docker) applies the safety rules above to every endpoint in
   `krakend.json`.
 
+## users
+
+Go, `backend/users/`, port 8001 on the Docker network only. Login, accounts and profiles: a facade over
+[Keycloak](#keycloak), so the app keeps its own login screens and never sees Keycloak. Its variables are in
+[docs/users/environment.md](../users/environment.md).
+
+| Route | Body | Answers |
+|---|---|---|
+| `POST /auth/register` | `email`, `password`, `firstName?`, `lastName?`, `phone?` | `201` tokens · `409` email taken |
+| `POST /auth/login` | `email`, `password` | `200` tokens · `401` |
+| `POST /auth/refresh` | `refresh_token` | `200` tokens · `401` used, expired or unknown |
+| `POST /auth/logout` | `refresh_token` | `204`, also for an unknown one |
+| `POST /auth/account` | `email`, `currentPassword`, `newEmail?`, `newPassword?` | `200` tokens · `400` neither sent · `401` · `409` |
+| `DELETE /auth/account` | `email`, `currentPassword` | `204` · `401` |
+| `GET /users/me` | — | `200` profile · `404` |
+| `PATCH /users/me` | any of `firstName`, `lastName`, `phone`; `null` clears one | `200` profile · `400` nothing sent · `404` |
+| `PUT /users/me/location` | `lat`, `lon` | `200` profile · `404` |
+| `GET /health` | — | `200` `{ status, service, version, builtAt, startedAt }` |
+
+- **Tokens** are `{ access_token, refresh_token }`, Keycloak's own. **A profile** is `{ firstName, lastName, phone, location }`,
+  with `location` as `{ lat, lon, updatedAt }` or `null`.
+- **Who's asking:** `/users/me*` takes the user from `X-User-Id`, which Gateway sets. `/auth/*` carries its own proof.
+- **Errors** are `{ statusCode, message, error }`. A body that breaks a rule is a `400` with a list, one sentence for each
+  problem. The app finds its own words by the text of `Invalid email or password`, `Email is already registered` and
+  `Account not found` (`frontend/src/features/account/utils/errorKey.js`), so those stay word for word.
+- **Rules:** a password has at least 8 characters. A name is 1 to 100 English or Hebrew letters with single spaces, a phone
+  is in international format. Fields that aren't listed are ignored, and named on the trace.
+- **When Keycloak or Postgres is down**, the answer is a `500`, never a `401`: a `400` or `401` from `/auth/refresh` signs the
+  app out.
+- **Two systems hold an account,** Keycloak and `users.users`:
+  - Register undoes everything if a later step fails.
+  - Delete removes our data first, then the account, so one that stopped halfway can be repeated.
+  - Login makes the row if it's missing.
+  - A change goes on to its end when the caller hangs up.
+- **A new password** ends every other session at its next refresh. **A new email** alone ends none. Both sent together are
+  saved together or not at all.
+- **The admin:** made at start from `ADMIN_EMAIL` and `ADMIN_PASSWORD`, if no account has that email. Register always makes a
+  `user`.
+- **Data:** the schema `users`. `users.users` (Keycloak's id, `is_test`, `created_at`) is what other services' tables
+  reference, with `ON DELETE CASCADE`; `users.profiles` has the details. Emails, passwords and roles are only in Keycloak.
+  `is_test` marks an account whose email ends in `.test`.
+
 ## keycloak
 
 [Keycloak](https://www.keycloak.org) (`quay.io/keycloak/keycloak:26.8.4`): no code of ours, only the realm
 `personal-copilot`, `devops/keycloak/personal-copilot-realm.json`; how to change it is in `devops/keycloak/README.md`. It
-keeps accounts, passwords and sessions, and signs the access tokens. **Nothing uses it yet:** Gateway doesn't check its
-tokens, and the `users` service that will call it doesn't exist. No published port: only the Docker network reaches it, at
+keeps accounts, passwords and sessions, and signs the access tokens. `users` calls it, and
+Gateway checks tokens with its public keys. No published port: only the Docker network reaches it, at
 `http://keycloak:8080`.
 
 - **Accounts:** an email (also the username, unique in any case), a password of at least 8 characters, and `role`: `user`
@@ -96,8 +137,7 @@ tokens, and the `users` service that will call it doesn't exist. No published po
 
 Expo Router app, built only as an Android APK (`node devops/android/apk.js build`). Login is optional app-wide, not a gate on the whole app: `(tabs)` routes are
 reachable while signed out, and `(auth)/login`/`(auth)/register` each add a "Continue without
-logging in" link (routes to `/`) for whoever lands there without wanting to authenticate. Until there is a service
-behind Gateway (see the top of this page), Log In and Register answer "Something went wrong — try again in a moment."
+logging in" link (routes to `/`) for whoever lands there without wanting to authenticate.
 
 The root layout (`app/_layout.js`), inside the Redux `Provider` and `PersistGate`, renders
 `ThemedStatusBar`, the router's `Stack`, then the app-wide `AuthGate` (the session, below),
@@ -340,9 +380,8 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   (`authSlice.refreshSession` → `authService.refresh`, `POST /auth/refresh`; each use rotates the
   pair), so an app opened at least once in 30 days stays signed in. One renewal at a time:
   concurrent callers share the one in flight (a rotated refresh token can't be used twice), and at
-  most one starts per 30 s (`RENEW_RETRY_MS` — the route is rate-limited). With no service to answer it, a renewal
-  fails with a `500`, which keeps the session: a phone that is already logged in stays so, Finance tab included, while
-  its Account calls fail. `authorizedFetch`
+  most one starts per 30 s (`RENEW_RETRY_MS` — the route is rate-limited). A renewal that
+  fails with a `5xx` keeps the session. `authorizedFetch`
   (every signed-in HTTP call) renews before sending when its token has already expired. 
   `AuthGate` (mounted by `app/_layout.js`) also renews a
   minute before expiry (`RENEW_BEFORE_EXPIRY_MS`) and on `AppState` `active` when due
@@ -498,7 +537,7 @@ files go out as `application/vnd.android.package-archive`; the page and `latest.
 
 `version/versions.json` (repo root) holds one version per deployable component (`frontend`,
 `gateway`, `users`, `finance`), each its own; `gateway` versions `devops/krakend/`'s config, which reads it at
-start for Admin's status (there's no image to bake it into). `users` and `finance` have an entry but no service yet.
+start for Admin's status (there's no image to bake it into). `finance` has an entry but no service yet.
 Bumped only by
 `node scripts/version.js` (bump rules: `CLAUDE.md`'s "Versions" section; tests:
 `node --test scripts/version.test.js`):

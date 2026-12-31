@@ -10,9 +10,9 @@ English or Hebrew (right to left), picked in Settings. A Finance tab (daily spen
 monthly check of the card statement and a reminder on each card's statement day) runs on a fake API in the app, with
 example data and no finance backend yet ([docs/plans/finance/](docs/plans/finance/)).
 
-**Login doesn't work yet, so the Finance tab, which needs it, can't be used.** Only Gateway (KrakenD), Keycloak and Postgres run;
-the services behind Gateway are being built in Go ([docs/plans/go-backend/](docs/plans/go-backend/)), and login comes
-with stage G4 of that plan. Everything else in the app works without a backend.
+Login, which the Finance tab asks for, is served by the PC: Gateway (KrakenD) in front of a `users` service in Go, with
+Keycloak keeping the accounts. The `finance` service comes next ([docs/plans/go-backend/](docs/plans/go-backend/)).
+Everything else in the app works without a backend.
 
 See [CLAUDE.md](CLAUDE.md) for architecture, setup, and how this repo is organized —
 [docs/specs/](docs/specs/) for the service contracts. To start the stack, follow CLAUDE.md's
@@ -40,7 +40,7 @@ Then:
 ```bash
 node devops/tailscale/serve.js     # prints https://<pc>.ts.net/apk/ and the Gateway URL (:8443)
 cd devops/observability && docker compose up -d   # first: Gateway joins its network
-cd devops && docker compose up -d                  # the APK registry, Gateway, Keycloak and Postgres
+cd devops && docker compose up -d                  # the APK registry, Gateway, Users, Keycloak and Postgres
 ```
 
 Set the printed registry URL as `APK_REGISTRY_URL` in `devops/.env` (or the Gateway URL as
@@ -132,7 +132,8 @@ versions. `node scripts/secrets.js status` shows what differs between secrets.en
 
 Each PC keeps its own `GATEWAY_PUBLIC_URL`/`APK_REGISTRY_URL` (stored blank, filled from the PC's
 own `devops/.env`). `pull` refuses, unless you add `--force`, to replace this PC's signing key or to
-change `PASSWORD_PEPPER` in `backend/.env` (no service reads it today). A damaged secrets.enc, or
+change `KEYCLOAK_USERS_SECRET` in `devops/.env` (this PC's Keycloak keeps the one it was first started with, so login
+would stop working). A damaged secrets.enc, or
 the wrong key, is refused instead of written out. `node scripts/secrets.js init` made the key once;
 run it again only to start over with a new key (then push and upload both files).
 
@@ -140,8 +141,7 @@ run it again only to start over with a new key (then push and upload both files)
 
 Every component's version is in `version/versions.json`; `node scripts/version.js` shows and bumps them
 (rules in CLAUDE.md's "Versions"). The Settings screen (the gear on each tab) shows the
-frontend's version. Gateway reports its own in the status the hidden Admin tab shows (admins only, so not until login
-works).
+frontend's version. Gateway reports its own in the status the hidden Admin tab shows (admins only).
 
 ## Commit hook
 

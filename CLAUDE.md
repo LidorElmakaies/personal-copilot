@@ -6,12 +6,12 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 **personal-copilot**: an Android app (Expo/React Native, built as an APK) that computes Shabbat
 times and the Jewish calendar on the phone and keeps its reminders there as local notifications —
-no login, no server — plus the start of a backend: Gateway (KrakenD), Keycloak and Postgres, with OTel observability, started with
-the stack. **No service is behind Gateway yet, so login doesn't work, and neither does the Finance tab, which needs it,
-until stage G4 of the Go backend plan.** Login is optional: only Finance, the Account screen and the hidden Admin tab need it.
+no login, no server — plus the start of a backend: Gateway (KrakenD), the `users` service (Go, login and profiles), Keycloak and Postgres, with
+OTel observability, started with the stack. **There is no `finance` service yet:** the Finance tab needs login, but its data
+is a fake API in the app. Login is optional: only Finance, the Account screen and the hidden Admin tab need it.
 **Current work: the backend in Go, with Keycloak for login** —
-[`docs/plans/go-backend/plan.md`](docs/plans/go-backend/plan.md), before Finance B2: `users` over Keycloak, then
-`finance`. What the services must answer: [`contract.md`](docs/plans/go-backend/contract.md).
+[`docs/plans/go-backend/plan.md`](docs/plans/go-backend/plan.md), before Finance B2: `users` is done, `finance`
+is next. What the services must answer: [`contract.md`](docs/plans/go-backend/contract.md).
 Then **the Finance plan** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
 design in [`docs/plans/finance/README.md`](docs/plans/finance/README.md), its screens in the Claude
 design canvas linked at the top of the plan; read them before working on the feature. The Hebrew plan
@@ -25,7 +25,7 @@ phase) — never saved up for the end.
 
 Runs on the user's personal PC, reached from their phone via **Tailscale**. The PC runs `apk`
 (`devops/apk/`): a Caddy serving the APK registry the app installs and updates from, published on
-`127.0.0.1:8081` — and `krakend` (Gateway), `keycloak` and `postgres`. `tailscale serve`
+`127.0.0.1:8081` — and `krakend` (Gateway), `users`, `keycloak` and `postgres`. `tailscale serve`
 (`devops/tailscale/serve.js`) puts the registry behind HTTPS at `https://<pc>.ts.net/apk/`, and
 `gateway` (the only backend service published to the host, on `127.0.0.1:8000`) at `:8443` —
 Android blocks plain HTTP. See
@@ -67,7 +67,7 @@ every agent in `.claude/agents/` too. Also in [README.md](README.md).
 
 Every version lives in [`version/versions.json`](version/versions.json), one per deployable
 component (`frontend`, `gateway`, `users`, `finance`) — each component's own;
-there's no project-wide version. `users` and `finance` have an entry but no service yet. Semver `MAJOR.MINOR.PATCH`: major = breaks or changes how the app
+there's no project-wide version. `finance` has an entry but no service yet. Semver `MAJOR.MINOR.PATCH`: major = breaks or changes how the app
 works, minor = a feature or an important API/route change, patch = a small fix; bumping one part
 resets the parts to its right. Test builds while fixing are `-test.N` (`1.3.0-test.1`, `-test.2`, …);
 the release drops it (`1.3.0`). Bump only with `node scripts/version.js` — it applies those rules; it
@@ -100,13 +100,14 @@ Applies to every agent in `.claude/agents/` too.
 ## Repo layout
 
 ```
-backend/                  one folder per service (none yet); common/go/, the code Go services share; go.mod and
-                          Dockerfile, for every Go service; .env.example, the variables services will share
+backend/                  one folder per service: users/ (Go); common/go/, the code Go services share; go.mod and
+                          Dockerfile, for every Go service; .env.example, the variables services share
 frontend/                 Expo/React Native app, built as an Android APK;
                           src/lib/jewish-calendar/ holds the calendar maths;
                           maestro/ the phone smoke-test flows
-devops/                   docker-compose.yml (app stack: apk, krakend, keycloak, postgres)
+devops/                   docker-compose.yml (app stack: apk, krakend, users, keycloak, postgres)
                           + krakend/ (Gateway: KrakenD's krakend.json, its compose file)
+                          + users/ (the users service's compose file)
                           + keycloak/ (Keycloak: its realm file, its compose file)
                           + test-accounts/ (the tool scripts/test-accounts.js runs, profile "tools")
                           + apk/ (Caddy serving the APK registry at /apk/)
@@ -119,7 +120,7 @@ devops/                   docker-compose.yml (app stack: apk, krakend, keycloak,
                           Gateway via a shared Docker network)
 docs/specs/               services.md, architecture.md (Mermaid diagrams) —
                           source of truth for how it's wired
-docs/<name>/              environment.md — every variable it reads (devops, frontend, gateway)
+docs/<name>/              environment.md — every variable it reads (devops, frontend, gateway, users)
 docs/backend/             conventions.md — the rules of every backend service, in any language
 docs/plans/               staged feature plans; each links its screens, a Claude design
                           canvas (see .claude/agents/frontend.md) — no HTML mockups in the repo
@@ -129,7 +130,7 @@ scripts/secrets.js        secrets between PCs (+ secrets.test.js) — see Comman
 scripts/docs-check.js     docs drift check (+ docs-check.test.js) — see Commands
 scripts/krakend.test.js   Gateway's safety rules, checked on every endpoint of devops/krakend/krakend.json
 scripts/keycloak.test.js  the realm's safety rules, checked on devops/keycloak/personal-copilot-realm.json
-scripts/test-accounts.js  test accounts (*.test emails), made straight on `users`: needs that service — see Commands
+scripts/test-accounts.js  test accounts (*.test emails), made straight on `users` — see Commands
 scripts/project-map/      the user's project-map page: project-map.js fills template.html — see "Project map"
 ```
 
@@ -164,8 +165,7 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   on start and back in the foreground). `index.js` loads the foreground notification handler
   (`src/shared/device/notificationDisplay.js`) and the background tasks before the app.
   Login is asked by the Finance tab only (Finance plan B1): logged out, the tab shows "Log in to use
-  them" with Log In and Register (`FinanceTab` → `RequireAuthNotice`); logged in, its month. With no service behind
-  Gateway, both answer "Something went wrong — try again in a moment." Home,
+  them" with Log In and Register (`FinanceTab` → `RequireAuthNotice`); logged in, its month. Home,
   Calendar and Settings never ask. `AuthGate` (`app/_layout.js`) renews the session a minute before
   it expires and, after login or register, goes one step back to the screen that asked; a session
   the server ended shows its notice on the tab, never opens login. Only login, register, Account and the
@@ -176,13 +176,13 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   every published APK.
 - **gateway** (`devops/krakend/`, compose service `krakend`) — [KrakenD CE](https://github.com/krakend/krakend-ce)
   (`krakend:3.0.7`), configured by `krakend.json` with no code of ours. It runs with the stack; the app calls it to
-  log in (the Finance tab), from Account and from the hidden Admin tab. **The services its routes name, `users` and
-  `finance`, don't exist yet**: a request that passes its checks gets a `500`. HTTP; the only backend service reachable from outside the Docker
+  log in (the Finance tab), from Account and from the hidden Admin tab. **`finance`, which one
+  route names, doesn't exist yet**: that route's requests get a `500`. HTTP; the only backend service reachable from outside the Docker
   network (`127.0.0.1:8000`).
   - **Routes:** each route is one endpoint in `krakend.json`, and anything unlisted is a `404`. To `users`:
     `/auth/*` and `/users/me*`. To `finance`: `GET /finance/ping`.
-  - **The token check:** every route outside `/auth/` checks an HS256 access token against `JWT_SECRET`
-    (at least 32 bytes) and sets `X-User-Id` from its `sub`, replacing any `X-User-Id` the client sent.
+  - **The token check:** every route outside `/auth/` checks the access token with Keycloak's public keys
+    (RS256, and its issuer) and sets `X-User-Id` from its `sub`, replacing any `X-User-Id` the client sent.
   - **Rate limits:** per client IP, 5 a minute on `/auth/register`, `/login`, `/refresh` and `/account`, and 100 a
     minute on each other route.
   - **No `.test` emails:** register and email change refuse an email ending in `.test` (`400`): test accounts are
@@ -190,23 +190,29 @@ Each service's contract is in [`docs/specs/services.md`](docs/specs/services.md)
   - **`GET /admin/status`:** `role: admin` only. It merges each service's `/health` with Gateway's own
     version; a service that doesn't answer is left out.
   - **Test:** `scripts/krakend.test.js` checks those rules on every endpoint. See `docs/specs/services.md#gateway`.
+- **users** (`backend/users/`, `devops/users/`) — Go, port 8001, Docker network only. Register, login, refresh, logout, change
+  or delete the account (`/auth/*`), and the profile (`/users/me*`). It's a facade over Keycloak, which the phone never
+  sees: the app has its own login screens. It keeps only the account's id, `is_test` and the profile, in the schema
+  `users`. A change over both systems is undone or can be repeated when half of it fails. The one admin is made at start
+  from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. See `docs/specs/services.md#users`, `docs/users/environment.md`.
 - **keycloak** (`devops/keycloak/`) — [Keycloak](https://www.keycloak.org) 26.8.4: accounts, passwords, sessions and token
-  keys, for the `users` service to use. **Nothing calls it yet.** No published port, no admin account, no web pages. The
+  keys, for the `users` service. No published port, no admin account, no web pages. The
   realm is a file, `personal-copilot-realm.json`, read only when the realm doesn't exist yet (see its README). Its data is
   the schema `keycloak`. Test: `scripts/keycloak.test.js`. See `docs/specs/services.md#keycloak`.
 - **postgres** (`devops/postgres/`) — `postgres:16-alpine`, database `personal_copilot`. `postgres-init` is
-  where each service's schema gets created: only `keycloak` today.
+  where each service's schema gets created: `keycloak` and `users`.
 
 ## First run
 
-1. `cp devops/.env.example devops/.env` and set a real random `JWT_SECRET` in it: Gateway won't start without one of at
-   least 32 bytes. Set a random `KEYCLOAK_USERS_SECRET` too (at least 32 characters), or Keycloak won't start. `cp backend/.env.example backend/.env` as it is: Compose needs the file, though nothing reads its values.
+1. `cp devops/.env.example devops/.env` and set a random `KEYCLOAK_USERS_SECRET` in it (at least 32 characters): Keycloak won't
+   start without one, and nobody can log in without Keycloak. `cp backend/.env.example backend/.env` and set the admin's
+   `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 2. Phone access: run `node devops/tailscale/serve.js` once (see README's "Phone access (Tailscale
    HTTPS)" for the one-time Tailscale setup) and put the registry URL it prints into
    `APK_REGISTRY_URL` (or the Gateway URL into `GATEWAY_PUBLIC_URL`, whose host it defaults to).
 3. `cd devops/observability && docker compose up -d` first (Gateway joins its network,
    declared `external: true`), then `cd devops && docker compose up -d` — starts `apk` (the
-   registry at `https://<pc>.ts.net/apk/`), `krakend` (Gateway), `keycloak` and `postgres`.
+   registry at `https://<pc>.ts.net/apk/`), `krakend` (Gateway), `users`, `keycloak` and `postgres`.
 4. Build and publish the APK (see Commands), then install it from that page on the phone.
 
 ## Commands
@@ -233,8 +239,7 @@ Secrets between PCs (never git — one encrypted file kept in Google Drive by ha
 node scripts/secrets.js pull | push | status | init  # secrets/secrets.enc + secrets/secrets-key.json (gitignored, kept in Google Drive)
 ```
 
-Test accounts (`tester-<n>@personal-copilot.test`; **they need the `users` service, so only `password` works until
-stage G4 of the Go backend plan**; each call to `users` runs in the stack's `test-accounts` compose service, `devops/test-accounts/`, on its own network; passwords are worked out from `TEST_ACCOUNTS_SECRET` in `devops/.env`, never stored):
+Test accounts (`tester-<n>@personal-copilot.test`; the stack must be up; each call to `users` runs in the stack's `test-accounts` compose service, `devops/test-accounts/`, on its own network; passwords are worked out from `TEST_ACCOUNTS_SECRET` in `devops/.env`, never stored):
 ```bash
 node scripts/test-accounts.js create [N]        # tester-1..N (default 1); existing ones are kept
 node scripts/test-accounts.js list              # every test account, from the database
@@ -277,10 +282,10 @@ Stack: see "First run" above — `devops/observability` up first, then `docker c
 
 ## Architecture
 
-**Backend** — Gateway, Keycloak and Postgres run; `backend/` has the Go module and no service yet. Before writing any, read
+**Backend** — Gateway, `users`, Keycloak and Postgres run. Before writing a service, read
 `docs/backend/conventions.md` (clean/hexagonal layering: API → Application → Infrastructure, plus a `models/` domain
 layer) and `.claude/agents/backend/backend-go.md`. Postgres is one instance: one database, `personal_copilot`, a
-schema per table-owning service, each writing only its own; today only `keycloak`, which is Keycloak's.
+schema per table-owning service, each writing only its own; today `users`, and `keycloak`, which is Keycloak's.
 
 **Frontend** — Expo Router, file-based routing, `(auth)`/`(tabs)` groups; the route files only
 render a screen from a feature folder, `src/features/<name>/` (`shabbat`, `calendar`, `reminders`,
@@ -296,9 +301,9 @@ Theming is a two-layer pipeline ported from `ask-my-crawl`, minus its Gluestack 
 `isDark`/`colors`/`colorMode` — the only way a screen should read colors). `src/shared/theme/colors.js`
 holds the two static palettes. See `frontend/README.md` and `.claude/agents/frontend.md`.
 
-**Observability** — `devops/observability/`: Gateway (traces and metrics) and Keycloak (traces) → OTLP/gRPC → Collector → fans out to Loki
+**Observability** — `devops/observability/`: Gateway (traces and metrics), `users` (traces, metrics and logs) and Keycloak (traces) → OTLP/gRPC → Collector → fans out to Loki
 (logs), Prometheus (metrics), Tempo (traces), viewable in Grafana (`127.0.0.1:3001`, on this PC only, no JWT gate like `ask-my-crawl`'s admin-only proxy;
-every observability port is on `127.0.0.1` — Gateway reaches them over the `observability` network). No
+every observability port is on `127.0.0.1` — the services reach them over the `observability` network). No
 dashboards are provisioned yet; see `.claude/agents/devops.md`'s "Grafana dashboards" section for
 the rules to follow when adding one per service.
 

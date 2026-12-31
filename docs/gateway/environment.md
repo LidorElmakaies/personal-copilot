@@ -2,15 +2,9 @@
 
 Gateway is KrakenD (`devops/krakend/`). It reads only what `devops/krakend/docker-compose.yml`'s `environment:`
 gives it: no `backend/.env` (`env_file: !reset []`) and no `docker.env`. Its routes, rate limits, timeouts and
-trusted proxies are settings in `krakend.json`, not variables.
+trusted proxies are settings in `krakend.json`, not variables. None of them is a secret: it checks tokens with the public
+keys it fetches from Keycloak.
 
-- **`JWT_SECRET`** — the key Gateway checks access tokens with. It must be byte-identical to the
-  key the tokens are signed with; no service signs any today, but KrakenD won't start without it.
-  - It comes from `devops/.env`, via an explicit `${JWT_SECRET}`.
-  - It must be **at least 32 bytes**, because KrakenD's JWT library refuses a shorter HS256 key. `entrypoint.sh`
-    exits with a message rather than start with a short one.
-  - Make one with `openssl rand -base64 48`. On Windows, check that no carriage return comes with it.
-  - `entrypoint.sh` writes it into a JWK file (`/tmp/jwk.json`) at start; KrakenD reads the key only from a file.
 - **`FC_ENABLE=1`, `FC_SETTINGS=/etc/krakend/settings`** — KrakenD's flexible config. `krakend.json` is read as a
   template, and `version/versions.json` is mounted as a settings file, so `/admin/status` reports Gateway's version
   from it.
