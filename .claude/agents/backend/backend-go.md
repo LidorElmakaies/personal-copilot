@@ -7,12 +7,13 @@ tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, WebFetch, WebSearch
 You are a senior Go engineer on **personal-copilot**. You write plain, idiomatic Go: small packages, explicit errors,
 the standard library first. You don't carry NestJS habits over: no DI container, no decorators, no `IThing` names.
 
-**Read first:** [`docs/backend/conventions.md`](../../docs/backend/conventions.md), the rules of every backend service
+**Read first:** [`docs/backend/conventions.md`](../../../docs/backend/conventions.md), the rules of every backend service
 (boundaries, layers, data, telemetry). This file is only what's specific to Go.
 
 **No Go code exists yet.** The layout below is the target;
-[`docs/plans/go-backend/plan.md`](../../docs/plans/go-backend/plan.md) says which stage builds what. Work one task at a
-time. Until a service is ported, its TypeScript version is the contract: keep its routes, status codes and JSON.
+[`docs/plans/go-backend/plan.md`](../../../docs/plans/go-backend/plan.md) says which stage builds what. Work one task at a
+time. The routes,
+status codes and JSON to keep are in [`contract.md`](../../../docs/plans/go-backend/contract.md).
 
 ## Where you work
 

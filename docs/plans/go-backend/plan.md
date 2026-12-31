@@ -1,20 +1,22 @@
 # Plan: the backend in Go, login in Keycloak
 
-Asked 2026-12-31. The backend moves from TypeScript to Go, and Python joins later for the LLM. It comes **before Finance
-B2** ([`../finance/plan.md`](../finance/plan.md)): Finance has no tables yet, so nothing has to be moved.
+Asked 2026-12-31; order changed the same day: TypeScript leaves first, then `users`, then `finance`. It comes **before
+Finance B2** ([`../finance/plan.md`](../finance/plan.md)). What the services must answer:
+[`contract.md`](contract.md).
 
 ## Decisions (2026-12-31)
 
-- **Go** for backend services: `finance`, and `users` in front of Keycloak.
+- **Go** for backend services: `users`, in front of Keycloak, and `finance`.
 - **Python** for one service, `llm`, which manages the model. Added at Finance B9, with its own agent.
 - **Keycloak** keeps the accounts, passwords and sessions, and signs the tokens.
-- **TypeScript leaves the backend.** One language less to maintain. The phone app stays as it is (JavaScript).
-- **Keycloak comes before Finance's entries.** Every entry is stored under a user id, and Keycloak gives out new ids.
-  Changing over while there are no entries saves a migration.
-- **The app keeps its own login screens** (answered 2026-12-31). The Go `users` service is a facade over Keycloak: the
-  user never sees Keycloak, and the phone never reaches it.
-- **No account is kept** (answered 2026-12-31): Keycloak starts empty and everyone registers again.
-- **This PC has the RAM for Keycloak** (answered 2026-12-31).
+- **TypeScript leaves the backend, and it leaves first.** One language less to maintain. The phone app stays JavaScript.
+- **The app keeps its own login screens.** The Go `users` service is a facade over Keycloak: the user never sees
+  Keycloak, and the phone never reaches it.
+- **No account is kept.** Keycloak starts empty and everyone registers again.
+- **This PC has the RAM for Keycloak**, about 1.25 GB.
+
+**What this order costs:** from G1 until G4 there is no login, so the Finance tab stays on "Log in to use them". Home,
+Calendar, reminders and the app's updates keep working: none of them uses the backend.
 
 ## The folders
 
@@ -22,49 +24,31 @@ B2** ([`../finance/plan.md`](../finance/plan.md)): Finance has no tables yet, so
 backend/
   go/                         one Go module, one binary per service
     go.mod
+    Dockerfile                one for all; the service is a build argument
     cmd/
-      finance/main.go
       users/main.go
+      finance/main.go
     internal/
-      finance/
-        api/  application/  models/  infrastructure/
       users/
         api/  application/  models/  infrastructure/
+      finance/
+        api/  application/  models/  infrastructure/
       platform/               shared: otel, buildinfo, httpx, config, postgres
-    Dockerfile                one for all; the service is a build argument
   python/                     from Finance B9
     llm/
       pyproject.toml
       src/llm/
       tests/
   contracts/                  from Finance B9: the llm API, OpenAPI, read by both languages
-  .env, .env.example          stay here, shared by every service
-devops/<service>/             as today: one compose file per service, plus keycloak/
-docs/<service>/               as today
+  .env, .env.example          shared by every service
+.claude/agents/backend/       backend-go; backend-python joins it at B9
+devops/<service>/             one compose file per service, plus keycloak/
 ```
 
-**Why by language, then by service:**
-- Go's shared code needs one module. Python's tools need their own project. Each stays inside its folder.
-- One agent per folder: `backend-go` owns `backend/go`, a future `backend-python` owns `backend/python`.
-- What isn't tied to a language (`devops/`, `docs/`, `version/`) doesn't move.
+Folders are by language, then by service: Go's shared code needs one module, Python's tools need their own project, and
+each agent owns one folder. What isn't tied to a language (`devops/`, `docs/`, `version/`) doesn't move.
 
-**The TypeScript code stays where it is** (`backend/apps`, `backend/libs`) until its stage deletes it. Moving it to
-`backend/js` first would mean editing the Dockerfiles, compose files, scripts and docs for code that's about to go.
-At the end nothing but `go/`, `python/`, `contracts/` and the env files is left in `backend/`.
-
-## What assumes TypeScript today
-
-| Where | What it assumes | Fixed in |
-|---|---|---|
-| `scripts/docs-check.js` | Services are the folders of `backend/apps`; env variables are read with `process.env` or `ConfigService` | G1 |
-| `backend/apps/*/Dockerfile`, `devops/*/docker-compose.yml` | An npm build of the whole monorepo | G1–G3 |
-| `package.json` (lint-staged) | Only `.ts` files are formatted before a commit | G1 |
-| `scripts/project-map/notes.json` | Notes on `backend/apps` and `backend/libs` | G1, G4 |
-| `devops/krakend/krakend.json`, `entrypoint.sh`, `scripts/krakend.test.js` | HS256 tokens and the shared `JWT_SECRET` | G2–G3 |
-| `scripts/test-accounts.js` | Users' `/auth/*` routes, `users.is_test` and emails in Postgres | G3 |
-| `testing.md`, `devops.md`, `docs.md`, CLAUDE.md, READMEs | NestJS, Jest, TypeORM | each stage |
-
-## How login works with Keycloak
+## How login works
 
 ```mermaid
 flowchart LR
@@ -78,81 +62,111 @@ flowchart LR
   FIN --> PG
 ```
 
-- **The app doesn't change.** The Go `users` service answers the same `/auth/*` and `/users/me` routes and calls
-  Keycloak behind them.
-- **Keycloak stays internal**, with no published port, so Gateway is still the only way in.
-- **Gateway checks tokens with Keycloak's public keys.** The shared `JWT_SECRET` goes away.
-- **`users.users` stays, thinner:** the Keycloak id and `is_test`, no password. Finance's tables still reference it, so
-  deleting an account still deletes its data.
-- **Cost:** about 1.25 GB of RAM by Keycloak's own sizing guide. The container needs a memory limit.
-
-**The trade-off:** the app's own login screens need Keycloak's password grant ("direct access grants"). OAuth's current
-security guidance advises against it, and it can't do Google login or two-factor. The alternative is Keycloak's login
-page in a browser: it does all of those, but Keycloak must then be reachable from the phone, which breaks the "only
-Gateway" rule, and the login, register and account screens are rebuilt. **Decided 2026-12-31: the password grant.** The app is
-ours, the network is private, and it can change later without moving accounts.
+- `users` answers the same routes as before and calls Keycloak behind them, so the app doesn't change.
+- Gateway checks each token with Keycloak's public keys and sets `X-User-Id`, as it does now.
+- `users.users` holds the Keycloak id and `is_test`. Finance's tables reference it with `ON DELETE CASCADE`, so deleting
+  an account deletes its data.
+- **The trade-off:** the app's own screens need Keycloak's password grant ("direct access grants"). OAuth's current
+  guidance advises against it, and it can't do Google login or two-factor. Accepted because the app is ours and the
+  network is private. Moving to Keycloak's own page later keeps the accounts.
 
 ## How we work through this plan
 
-One task at a time; stop for review after each. Docs change in the same stage as the code. `docs-check` and every test
-pass before a box is ticked. Nothing is staged or committed by Claude.
+- One task at a time; stop for review after each.
+- `docs-check` and every test pass before a box is ticked, with a dated *Done* note.
+- Docs change in the same stage as the code.
+- Only the user says when to commit.
+- After each stage, ask which versions to bump.
 
 ## Stage G0: agents and this plan
 
-- [x] **G0.1** `backend.md` split into `backend-js.md` (keep it running) and `backend-go.md`. The rules both follow are in
-  `docs/backend/conventions.md`, so a Python agent can use them too.
-- [x] **G0.2** The user reviews this plan and answers the open questions. *Done 2026-12-31:* the answers are under
-  "Decisions".
+- [x] **G0.1** The backend agent split by language, in `.claude/agents/backend/`; the rules they share are in
+  `docs/backend/conventions.md`.
+- [x] **G0.2** The user reviewed the plan and answered its questions (2026-12-31).
+- [x] **G0.3** The contract of the TypeScript services written down (`contract.md`).
 
-## Stage G1: Finance in Go
+## Stage G1: TypeScript leaves
 
-- [ ] **G1.1 The Go module** — `backend/go`: `platform` (OTel, build info, config, HTTP server, Postgres pool), the
-  Dockerfile, linter settings, and one documented way to run its checks in Docker. `lint-staged` runs `gofmt`.
-- [ ] **G1.2 `finance`** — `/health` and `GET /finance/ping` with the same answers as today, `goose` migrations on
-  start, tests. It replaces the TypeScript container on the same port.
-- [ ] **G1.3 Clean-up** — `backend/apps/finance` deleted; `docs-check.js` finds Go services and the variables they read;
-  docs.
+- [ ] **G1.1 The code** — delete `backend/apps`, `backend/libs`, and every npm, Nest, Jest, ESLint and Prettier file in
+  `backend/`, with `node_modules` and `dist`. `backend/.env` and `.env.example` stay. The root `package.json` loses its
+  backend formatting rule.
+- [ ] **G1.2 The stack** — `users` and `finance` leave `devops/` with their containers and images. Gateway stays, with
+  `krakend.json` unchanged: its routes answer an error until their Go service exists. Nothing in compose may depend on
+  a service that's gone. The old `users` and `finance` schemas are dropped.
+- [ ] **G1.3 Scripts** — `docs-check.js` and its tests work with no service in the repo; `backend-js.md` goes.
+- [ ] **G1.4 Every doc, read from start to end** — not only searched. Each says what exists after the removal, never what
+  was removed (`.claude/agents/docs.md`):
+  - `docs/specs/services.md`: `users`, `finance` and the three `libs/` sections go; the intro, Gateway, Versions and the
+    app's login text follow.
+  - `docs/specs/architecture.md`: the topology diagram, the login flows, "Compose & build layout" (the per-service
+    Dockerfile, the schemas, the version stage).
+  - `docs/users/`, `docs/finance/`: deleted. `docs/backend/environment.md`, `docs/devops/environment.md`,
+    `docs/gateway/environment.md`: only variables something still reads.
+  - `docs/backend/conventions.md`: stays; its link to the JS agent goes.
+  - CLAUDE.md (summary, agents, layout, "What's implemented", First run, Commands, Architecture, constraints), `README.md`,
+    `backend/README.md`, `devops/krakend/README.md`, `devops/observability/README.md`, `frontend/README.md`.
+  - The agents `backend-go.md`, `testing.md`, `devops.md`, `docs.md`, `frontend.md`, and `.claude/memory/`.
+  - Comments in compose files, `.env.example` files and scripts, and `scripts/project-map/notes.json`.
+  - Plans: finished stages stay as history. Fix only open tasks and links that point at deleted files.
 
-**Try it:** `/finance/ping` through Gateway gives `401` without a token and `200` with one. The Admin tab shows Finance
-and its version. One request is one trace in Grafana, from Gateway to Finance.
+**Try it:** `docker compose up -d` starts the APK registry, Gateway and Postgres, all healthy. Home, Calendar and
+reminders work on the phone. No TypeScript is left in `backend/`.
 
-## Stage G2: Keycloak
+## Stage G2: the Go module
 
-- [ ] **G2.1 Keycloak in the stack** — `devops/keycloak/`: a pinned image, a memory limit, its own Postgres schema, no
-  port, the realm as a file in git (no secrets in it).
-- [ ] **G2.2 Prove the token** — before any code depends on it:
-  - it carries `sub`, `email` and a single-value `role`, which the app and Gateway read today;
-  - 15 minutes, with a 30-day refresh token that works once;
-  - KrakenD accepts it by public key, checks its issuer, and still sets `X-User-Id`;
-  - the user can't edit their own `role`.
+- [ ] **G2.1 The module and its checks** — `backend/go` with `go.mod`, the linter's settings, and one command that runs
+  format, vet, lint, tests with `-race`, and the vulnerability check in Docker. `gofmt` runs before a commit.
+- [ ] **G2.2 `platform`** — config from the environment, telemetry (traces, metrics, logs with the trace id), build info,
+  the HTTP server (timeouts, body limit, errors in the contract's shape, clean shutdown), the Postgres pool, migrations
+  and transactions. Tests for each.
+- [ ] **G2.3 The image** — one Dockerfile for every service: non-root, minimal, the service's version baked in, its own
+  health check. `docs-check.js` finds Go services and the variables they read.
 
-**Try it** (on the PC, with Claude): a token made by hand in Keycloak passes a test route on Gateway; an expired or
-edited one gets `401`.
+**Try it** (on the PC, with Claude): the check command passes. A throwaway service on `platform` shows one trace, with its
+log lines, in Grafana; then it's deleted.
 
-## Stage G3: `users` in Go
+## Stage G3: Keycloak
 
-- [ ] **G3.1 Login** — register, login, refresh and logout over Keycloak, same routes and answers. The service's Keycloak
-  account may manage users only. If the second half of a register fails, the first is undone.
-- [ ] **G3.2 Account and profile** — change email or password, delete, `/users/me`. Today's rules stay: the current
-  password proves who you are, a new password ends the other sessions, an email is unique.
-- [ ] **G3.3 Admin and test accounts** — the one admin made at first start; `scripts/test-accounts.js` works as before.
-- [ ] **G3.4 The switch** — Gateway checks Keycloak's tokens and sends `/auth/*` and `/users/me*` to the Go service;
-  `scripts/krakend.test.js` follows; `JWT_SECRET` and `PASSWORD_PEPPER` are removed.
+- [ ] **G3.1 Keycloak in the stack** — `devops/keycloak/`: a pinned image, a memory limit, its own Postgres schema, no
+  published port, the realm as a file in git with no secrets in it.
+- [ ] **G3.2 Prove the token** — before any code depends on it:
+  - it carries `sub`, `email` and `role` as one string;
+  - it lasts 15 minutes, with a 30-day refresh token that works once;
+  - KrakenD accepts it by public key, checks its issuer, and sets `X-User-Id`;
+  - a user can't change their own `role`.
 
-**Try it:** on the phone: register, log in, stay logged in after 20 minutes, change the password, edit the profile,
-delete the account.
+**Try it** (on the PC, with Claude): on a test route, a real token passes; an expired one, an edited one and one of the
+old kind get `401`.
 
-## Stage G4: TypeScript leaves
+## Stage G4: `users` in Go
 
-- [ ] **G4.1** Delete `backend/apps`, `backend/libs` and the npm files in `backend/`; their containers and images;
-  `backend-js.md`.
-- [ ] **G4.2** `testing.md`, `devops.md`, `docs.md`, CLAUDE.md, the READMEs and `docs/specs/` describe the Go backend.
+- [ ] **G4.1 The service** — `cmd/users`, the `users` and `profiles` tables as migrations, `/health`, its compose file.
+- [ ] **G4.2 The Keycloak client** — make, find, change and delete a user; log in, refresh and end sessions. Its Keycloak
+  account may manage users only. Tested against a fake, and once against the real one.
+- [ ] **G4.3 Login** — register, login, refresh, logout. If the second half of a register fails, the first is undone.
+- [ ] **G4.4 Account and profile** — change email or password, delete, `/users/me`, by the contract's rules. A delete that
+  stops halfway can be repeated.
+- [ ] **G4.5 Admin and test accounts** — the one admin made at first start; `scripts/test-accounts.js` works again.
+- [ ] **G4.6 Gateway** — every checked route uses Keycloak's keys; `scripts/krakend.test.js` follows; `JWT_SECRET` and
+  `PASSWORD_PEPPER` leave the env files, `secrets.js` and the docs.
 
-Then Finance B2, in Go.
+**Try it** (on the phone): register, log in, still logged in after 20 minutes, change the password, edit the profile,
+delete the account. The Admin tab opens for the admin only.
+
+## Stage G5: `finance` in Go
+
+- [ ] **G5.1 The service** — `cmd/finance`: `/health`, `GET /finance/ping`, an empty `finance` schema with migrations on
+  start, its compose file.
+- [ ] **G5.2 Docs sweep** — `docs/specs/`, CLAUDE.md, the READMEs and the agents describe the Go backend.
+
+**Try it:** `/finance/ping` through Gateway gives `401` without a token and `200` with one. The Admin tab shows Users and
+Finance with their versions. One request is one trace, from Gateway to Finance.
+
+Then Finance B2.
 
 ## Risks
 
-- **Existing accounts don't move.** Their password hashes use our own pepper, which Keycloak can't check. Everyone
-  registers again. Finance has no data to lose; the saved profile (name, phone) is typed again.
-- **Finance waits.** Entries reach the server only after G4.
+- **No login from G1 to G4**, on the phone too.
 - **Two systems hold a user** (Keycloak and `users.users`). A failure in between must be undone or safely repeated.
+- **Keycloak's token may not fit** the contract as it is, `role` as one string above all. G3.2 finds out before any code
+  depends on it.

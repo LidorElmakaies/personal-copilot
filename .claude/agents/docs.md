@@ -30,7 +30,7 @@ someone who has only ever seen the current code. Two consequences:
 - **`docs/specs/*.md`** — `services.md`, `architecture.md` (topology + flow
   diagrams). Source of truth for how the system is wired *right now*.
 - **Root `CLAUDE.md`** — kept dense but accurate; this is what a Claude session reads first.
-- **`README.md`** at the repo root, `backend/`, `frontend/` and `devops/observability/` — shorter,
+- **`README.md`** at the repo root, `backend/`, `frontend/`, `devops/krakend/` and `devops/observability/` — shorter,
   entry-point-level, must not contradict `CLAUDE.md`; update these in the same pass, they drift
   otherwise.
 - **`backend/apps/<service>/README.md`** and **`frontend/src/lib/jewish-calendar/README.md`** — the "why"
@@ -40,7 +40,7 @@ someone who has only ever seen the current code. Two consequences:
   decision in it is shaped the way it is. Don't duplicate one into the other — cross-reference.
 - **`docs/backend/conventions.md`** — the rules both backend agents follow. A rule for every language goes here, one
   about a single language in that agent's guide, never in both.
-- **`.claude/agents/{backend-go,backend-js,devops,frontend,testing}.md`** — these must reflect the actual current
+- **`.claude/agents/{backend/backend-go,backend/backend-js,devops,frontend,testing}.md`** — these must reflect the actual current
   file layout, tokens, env vars, and (for `frontend.md`) component/theme conventions. An
   agent operating from a stale `backend-go.md` will confidently build against a service shape that no
   longer exists.
@@ -75,8 +75,8 @@ one, plus that each path and link a doc names exists and that nothing outside
 
 ## Diagrams — Mermaid, in `docs/specs/architecture.md`
 
-- **One system-topology diagram** (`flowchart`): every service (`apk` and the backend
-  profile's), the Postgres instance, any external API a feature integrates with, the Android app,
+- **One system-topology diagram** (`flowchart`): every service (`apk` and the
+  backend's), the Postgres instance, any external API a feature integrates with, the Android app,
   and the Tailscale boundary. This is the single "how does it all fit together" page — keep it one diagram, not one
   per service.
 - **One sequence diagram per real end-to-end flow** (`sequenceDiagram`) — add

@@ -48,7 +48,7 @@ function setting(name) {
 // its code from `npx expo start`; no update check, installs next to the real app.
 function build({ dev = false } = {}) {
   const version = frontendVersion();
-  // Optional: only the dormant login and account screens call Gateway.
+  // Optional: only logging in, Account and the hidden Admin tab call Gateway.
   const gateway = setting('GATEWAY_PUBLIC_URL');
   if (gateway && !gateway.startsWith('https://'))
     throw new Refusal(

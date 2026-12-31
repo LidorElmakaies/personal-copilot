@@ -1,7 +1,7 @@
 # KrakenD — the Gateway
 
 Gateway is [KrakenD CE](https://github.com/krakend/krakend-ce) (`krakend:3.0.7`, Apache 2.0), configured by
-`krakend.json`; it replaced the NestJS Gateway in the Finance plan's Stage BK. Its compose service is `krakend`; its job (and name in Admin's status, Grafana and
+`krakend.json`. Its compose service is `krakend`; its job (and name in Admin's status, Grafana and
 `versions.json`) is `gateway`. It is the only backend service published
 to the host, on `127.0.0.1:8000` (container port 8080), and `tailscale serve` exposes it at `https://<pc>.ts.net:8443`.
 It waits for Users and Finance to be healthy, and its own health check is KrakenD's `/__health`. It sends traces and
@@ -22,10 +22,11 @@ To add a route: copy an endpoint in `krakend.json` with the same auth and rate t
   makes test accounts straight on Users instead; logging in with one works here as usual.
 - **The client IP:** read from `X-Forwarded-For` only when the request comes through loopback or a private network
   (`trusted_proxies`). That covers `tailscale serve` and Docker's bridge.
-- **How it differs from Gateway:**
-  - KrakenD's own `401`, `429` and `404` answers have no JSON body, so the app shows `HTTP 429`.
-  - A known path called with the wrong method gets `405`, where Gateway gave `404`.
-  - A service that's down gives `500`, where Gateway gave `502`.
+- **Its own errors:**
+  - `401`, `429` and `404` have no JSON body. The app has its own words for a `429` on login; any other shows as
+    `HTTP <status>`.
+  - A known path called with the wrong method gets `405`.
+  - A service that's down gives `500`.
 - **Admin's status** (`GET /admin/status`): admin tokens only, so a normal user gets `403`. KrakenD asks Users' and
   Finance's `/health` and merges their answers. A service that doesn't answer within 3 s is left out, and the app
   shows it as down. A static block adds Gateway's own entry and the `expected` list. Gateway's version comes from

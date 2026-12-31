@@ -31,4 +31,4 @@ This is intentionally a one-time seed, not a sync:
   ever calls `create()`, never touches an existing row. This is deliberate: a password changed
   since must survive a restart instead of reverting to whatever's still in `.env`.
 - To change the seed password *before* the account exists, edit `.env` and restart. *After*,
-  change it like any user, on the Account tab (`POST /auth/account`) — not `.env`.
+  change it like any user, on the Account screen (`POST /auth/account`) — not `.env`.

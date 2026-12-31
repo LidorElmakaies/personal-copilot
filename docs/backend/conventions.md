@@ -1,7 +1,7 @@
 # Backend conventions — every language
 
 The rules every backend service follows, whatever it's written in. Each language's own rules are in its agent guide:
-[`backend-go.md`](../../.claude/agents/backend-go.md), [`backend-js.md`](../../.claude/agents/backend-js.md).
+[`backend-go.md`](../../.claude/agents/backend/backend-go.md), [`backend-js.md`](../../.claude/agents/backend/backend-js.md).
 
 ## Boundaries
 

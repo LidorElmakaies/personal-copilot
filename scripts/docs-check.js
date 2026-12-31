@@ -16,9 +16,9 @@ const ROOT = path.join(__dirname, '..');
 // Changed path → docs to review. `docs` gets the regex match; a doc ending in `?` is listed only
 // if that file exists. A label after ` — ` names the section to look at.
 const DOCS_MAP = [
-  { match: /^backend\/apps\/([^/]+)\//, docs: ([, app]) => [`docs/specs/services.md — ## ${app}`, `docs/${app}/environment.md`, `backend/apps/${app}/README.md?`, `CLAUDE.md — What's implemented: ${app}`, '.claude/agents/backend-js.md'] },
-  { match: /^backend\/libs\/([^/]+)\//, docs: ([, lib]) => [`docs/specs/services.md — ## libs/${lib}`, `backend/libs/${lib}/README.md?`, 'docs/backend/environment.md', 'CLAUDE.md — Architecture', '.claude/agents/backend-js.md'] },
-  { match: /^backend\/(package(-lock)?\.json|nest-cli\.json|tsconfig\.json|jest\.config\.js)$/, docs: () => ['.claude/agents/backend-js.md', 'CLAUDE.md — Repo layout, Architecture, Commands', 'backend/README.md'] },
+  { match: /^backend\/apps\/([^/]+)\//, docs: ([, app]) => [`docs/specs/services.md — ## ${app}`, `docs/${app}/environment.md`, `backend/apps/${app}/README.md?`, `CLAUDE.md — What's implemented: ${app}`, '.claude/agents/backend/backend-js.md'] },
+  { match: /^backend\/libs\/([^/]+)\//, docs: ([, lib]) => [`docs/specs/services.md — ## libs/${lib}`, `backend/libs/${lib}/README.md?`, 'docs/backend/environment.md', 'CLAUDE.md — Architecture', '.claude/agents/backend/backend-js.md'] },
+  { match: /^backend\/(package(-lock)?\.json|nest-cli\.json|tsconfig\.json|jest\.config\.js)$/, docs: () => ['.claude/agents/backend/backend-js.md', 'CLAUDE.md — Repo layout, Architecture, Commands', 'backend/README.md'] },
   { match: /^backend\/\.env\.example$/, docs: () => ['docs/<app>/environment.md — each app reading a changed variable', 'CLAUDE.md — First run'] },
   { match: /^devops\/apk\//, docs: () => ['docs/specs/services.md — ## apk', 'frontend/README.md — APK registry'] },
   { match: /^(?:devops\/krakend\/|scripts\/krakend\.test\.js$)/, docs: () => ['docs/specs/services.md — ## gateway', 'docs/gateway/environment.md', 'devops/krakend/README.md', 'CLAUDE.md — What\'s implemented: gateway'] },
@@ -110,7 +110,7 @@ function context(root) {
 const lineAt = (text, index) => text.slice(0, index).split('\n').length;
 const problem = (file, line, message) => ({ file, line, message });
 
-/** The docs whose file paths are checked: CLAUDE.md, READMEs, specs, environment pages, agent guides. */
+/** The docs whose file paths are checked: CLAUDE.md, READMEs, specs, environment and conventions pages, agent guides. */
 const docFiles = (ctx) =>
   ctx.files.filter(
     (f) =>
@@ -118,8 +118,8 @@ const docFiles = (ctx) =>
       (f === 'CLAUDE.md' ||
         /(^|\/)README\.md$/.test(f) ||
         /^docs\/specs\/[^/]+\.md$/.test(f) ||
-        /^docs\/[^/]+\/environment\.md$/.test(f) ||
-        /^\.claude\/agents\/[^/]+\.md$/.test(f)),
+        /^docs\/[^/]+\/(environment|conventions)\.md$/.test(f) ||
+        /^\.claude\/agents\/.+\.md$/.test(f)),
   );
 
 /** `## heading` sections of a markdown file: { title, line, body }. */

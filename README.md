@@ -10,7 +10,7 @@ English or Hebrew (right to left), picked in Settings. A Finance tab (daily spen
 monthly check of the card statement and a reminder on each card's statement day) runs on a fake API in the app, with
 example data and no finance backend yet ([docs/plans/finance/](docs/plans/finance/)). A backend for
 optional login (Gateway, which is KrakenD, plus the NestJS Users and Finance services) runs with the stack: the app
-logs in to it for the Finance tab (whose data is still the fake API) and Account and its hidden Admin tab.
+calls it to log in (needed by the Finance tab, whose data is still the fake API), from Account and from a hidden Admin tab.
 
 See [CLAUDE.md](CLAUDE.md) for architecture, setup, and how this repo is organized —
 [docs/specs/](docs/specs/) for the service contracts. To start the stack, follow CLAUDE.md's
@@ -139,7 +139,7 @@ run it again only to start over with a new key (then push and upload both files)
 Every component's version is in `version/versions.json`; `node scripts/version.js` shows and bumps them
 (rules in CLAUDE.md's "Versions"). The Settings screen (the gear on each tab) shows the
 frontend's version; the backend services report theirs (Users on its internal `/health`), and the
-Admin tab (admins only, also hidden) lists them.
+hidden Admin tab (admins only) lists them.
 
 ## Docs drift check
 

@@ -24,15 +24,15 @@ background detail, not the headline.
 
 ## Navigation
 
-- **Top bar** — each screen draws its own title row (e.g. `MonthHeader`, `FinanceHeader`); there's
-  no shared top bar. Not built yet: a small connection-status dot beside the title, showing real
+- **Top bar** — `TabTitleBar` on every tab: its name, then two round corner buttons, a gear (Settings) and
+  the account button (your initial, or a guest's person icon). A screen over the tabs starts with `BackButton`. Not built yet: a small connection-status dot beside the title, showing real
   state (whether the backend is reachable), not decoration.
-- **Bottom tab bar** — the primary nav, one destination per tab (Home, Calendar, Finance and Settings; Account
-  and Admin are hidden, reached by a direct link). Icon + label per tab, Ionicons outline icons (not emoji) — see `(tabs)/_layout.js`'s
+- **Bottom tab bar** — the primary nav, one destination per tab (Home, Calendar, Finance; Admin
+  is hidden, reached by a direct link). Icon + label per tab, Ionicons outline icons (not emoji) — see `(tabs)/_layout.js`'s
   `TABS` for each tab's outline/active icon pair. Active tab: icon switches to its filled variant
   in the accent color and gets a soft outer glow; inactive tabs stay in `text-faint`.
-- **Content transitions** — switching tabs is a plain ~180ms fade + slight rise on the incoming
-  panel. No travel, no zoom, no scene to move through.
+- **Content transitions** — tabs sit in a row and slide sideways (250 ms), following the finger on a drag.
+  No zoom, no scene to move through.
 - **Side drawer** — a fallback pattern, not the active one. Revisit only if the tab bar runs out of
   room for more destinations than four-ish icons comfortably hold.
 - **Top segmented control** — compared side-by-side with the tab bar and not chosen; don't

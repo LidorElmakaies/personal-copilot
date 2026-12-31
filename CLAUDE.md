@@ -10,7 +10,9 @@ no login, no server — plus a backend: Gateway (KrakenD) in front of NestJS ser
 Service (login + profiles) and Finance, with full OTel observability, started with the stack. Login is optional:
 only the Finance tab and the Account screen (and the hidden Admin tab) need it.
 **Current work: the backend moves to Go, with Keycloak for login** —
-[`docs/plans/go-backend/plan.md`](docs/plans/go-backend/plan.md), before Finance B2; the services are still TypeScript.
+[`docs/plans/go-backend/plan.md`](docs/plans/go-backend/plan.md), before Finance B2: TypeScript leaves, then `users` over
+Keycloak, then `finance`. What the services must keep answering:
+[`contract.md`](docs/plans/go-backend/contract.md). The services are still TypeScript.
 Then **the Finance plan** — staged in [`docs/plans/finance/plan.md`](docs/plans/finance/plan.md), its
 design in [`docs/plans/finance/README.md`](docs/plans/finance/README.md), its screens in the Claude
 design canvas linked at the top of the plan; read them before working on the feature. The Hebrew plan
@@ -44,7 +46,7 @@ The current look (space/glow/gradient) is a known stepping-stone, not a final de
 be replaced by a different, more animated style later.
 
 Six agent personas exist for working this repo:
-`.claude/agents/{backend-go,backend-js,devops,frontend,testing,docs}.md` — `backend-go` writes everything new on the
+`.claude/agents/{backend/backend-go,backend/backend-js,devops,frontend,testing,docs}.md` — `backend-go` writes everything new on the
 backend, `backend-js` keeps the NestJS services running until Go replaces them; both follow
 [`docs/backend/conventions.md`](docs/backend/conventions.md). `docs` is the one to hand off to when a
 change is otherwise done — it keeps `docs/specs/`, `CLAUDE.md`, the READMEs, and this file's own
@@ -288,7 +290,7 @@ Stack: see "First run" above — `devops/observability` up first, then `docker c
 
 NestJS monorepo, clean/hexagonal layering (API → Application → Infrastructure, plus a `models/`
 domain layer and an `entities/` folder for TypeORM table mappings) enforced in every app — see
-`docs/backend/conventions.md` and the language's agent guide (`.claude/agents/backend-js.md`, `backend-go.md`) before
+`docs/backend/conventions.md` and the language's agent guide (`.claude/agents/backend/backend-js.md`, `backend-go.md`) before
 writing backend code.
 Shared code lives in `backend/libs/` (each described in `docs/specs/services.md`): `auth-kernel`
 (signing the access tokens Gateway checks, the user roles, the forwarded user id), `build-info` (what `/health`

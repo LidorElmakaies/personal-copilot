@@ -33,12 +33,14 @@ flowchart LR
     REM["Monthly reminder<br/>(local notification)"]
   end
 
-  subgraph PC["Your PC (Docker, backend profile)"]
+  subgraph PC["Your PC (Docker)"]
     GW["Gateway<br/>auth + rate limit"]
-    US["Users<br/>(login)"]
-    FIN["Finance service<br/>NEW"]
+    US["Users · Go<br/>(login, profiles)"]
+    KC["Keycloak<br/>accounts, no port"]
+    FIN["Finance · Go<br/>NEW"]
+    LS["llm · Python<br/>NEW, no port"]
     OL["FreeToken · local LLM<br/>NEW, no port"]
-    PG[("Postgres<br/>schemas: users, finance, pgboss")]
+    PG[("Postgres<br/>schemas: users, finance, keycloak")]
     FS[("Local S3 · Garage<br/>NEW, no port")]
   end
 
@@ -49,42 +51,40 @@ flowchart LR
   GW --> US
   GW --> FIN
   FIN --> PG
+  US --> KC
   US --> PG
+  KC --> PG
   FIN --> FS
-  FIN --> OL
+  FIN --> LS
+  LS --> OL
 ```
 
-Hard rules carried over from CLAUDE.md: the phone talks **only to Gateway**; `finance`, `freetoken`
-and Postgres get **no published port**; Gateway stays on `127.0.0.1` behind `tailscale serve`.
+Hard rules carried over from CLAUDE.md: the phone talks **only to Gateway**; `finance`, `llm`, `freetoken`,
+Keycloak and Postgres get **no published port**; Gateway stays on `127.0.0.1` behind `tailscale serve`.
 
 ## 2. Services
 
-**Changed 2026-12-31** ([`../go-backend/plan.md`](../go-backend/plan.md)); where the text below differs, this wins:
-- `finance` is written in Go, and its job queue is **River** (also in Postgres), as pg-boss is for Node only.
-- A small Python service, **`llm`**, sits between Finance and FreeToken. It holds the prompts and checks the shape of the
-  model's answer. It has no database and decides nothing: §4's checks and the matching stay in Finance.
-- Login moves to Keycloak, behind a Go `users` service.
-
 | Service | New? | What it owns | Why it exists |
 |---|---|---|---|
-| **gateway** | existing | New `/finance/*` rows in `PROXY_ROUTES`, all `auth: 'user'`; **streaming pass-through** for uploads and image downloads | The only door from outside. Today's proxy (`service-http.client.ts`, axios) forwards JSON bodies only — multipart uploads and binary responses need a streaming path with a size cap |
+| **gateway** | existing | New `/finance/*` endpoints in `krakend.json`, all checking the token | The only door from outside. It's KrakenD, a config file; its free edition has no size cap, so Finance has its own |
 | **users** | existing | Login, tokens | Finance data must belong to someone. Login becomes live **for the Finance tab only**; Home and Calendar stay login-free |
-| **finance** | **new** | Schema `finance`, the receipts folder, statement parsing, matching, the not-reported list, monthly summaries, calls to the LLM | One service for one domain. Same hexagonal layering as Users (`api/ application/ infrastructure/ models/ entities/`) |
-| **freetoken** | **new** (infra container, like Postgres — or on the host, see §8) | The local LLM (an MoE model) | Runs the LLM on the PC so statements never leave it. Reached only by `finance` over the Docker network |
+| **finance** | **new** | Schema `finance`, the receipts folder, statement parsing, matching, the not-reported list, monthly summaries, calls to the LLM | One service for one domain. In Go, same layering as Users (`api/ application/ infrastructure/ models/`) |
+| **freetoken** | **new** (infra container, like Postgres — or on the host, see §8) | The local LLM (an MoE model) | Runs the LLM on the PC so statements never leave it. Reached only by `llm` |
+| **llm** | **new** (Python, B9) | The prompts, the calls to the model, the shape of its answers. No database | Models and prompts are Python's home ground. Decides nothing: §4's checks and the matching stay in `finance` |
+| **keycloak** | **new** (infra container) | Accounts, passwords, sessions, signing tokens | Reached only by `users`, and by Gateway for its public keys |
 | **s3** (Garage) | **new** (infra container, like Postgres) | Receipt photos and uploaded statement files | A local S3 server on the PC (§7). Reached only by `finance`; no published port |
 
-**Not** a separate "assistant" service for the LLM: `finance` calls FreeToken through a port
-(`ILlmClient`, an OpenAI-compatible adapter), so the LLM stays an infrastructure detail that can be
+`finance` reaches the model only through `llm` (decided 2026-12-31, replacing "no separate service for the LLM").
+`llm` speaks the OpenAI-compatible API, so the model stays a detail that can be
 swapped (another model, Ollama, llama.cpp) without touching the rest.
 
 **Background jobs:** parsing + matching + LLM calls can take minutes on a CPU, so a statement
-import is a job, not one long HTTP request. Recommended: **pg-boss** (a job queue stored in
-Postgres, its own `pgboss` schema) — no Redis to add back (BullMQ/Redis were removed in the
+import is a job, not one long HTTP request. It uses **River** (a job queue for Go,
+stored in Postgres) — no Redis to add back (BullMQ/Redis were removed in the
 Android-only refactor).
 
 **Retries:** a failed job (the LLM is down or times out, the PC restarted mid-way, an unexpected
-line) is tried again automatically — **3 attempts**, waiting longer each time (pg-boss's
-`retryLimit` / `retryDelay` / `retryBackoff`). Only when all attempts fail does the statement go to
+line) is tried again automatically — **3 attempts**, waiting longer each time. Only when all attempts fail does the statement go to
 `failed`, and the app shows **the error** ("Couldn't reach the LLM", "The rows add up to ₪7,612 but
 the statement says ₪7,840"). A check that fails on the content itself — totals don't add up,
 unreadable file — fails at once: retrying the same text gives the same answer. When it was the LLM
@@ -132,8 +132,8 @@ sequenceDiagram
   participant App
   participant GW as Gateway
   participant F as Finance
-  participant Q as pg-boss
-  participant L as FreeToken
+  participant Q as River
+  participant L as llm + FreeToken
   participant DB as Postgres
 
   App-->>U: 🔔 "Time for your monthly check" (statement day)
@@ -217,8 +217,8 @@ flowchart TD
 ## 5. Tables (schema `finance`)
 
 Money is **whole agorot** (`integer`), never floats. Dates of spending are `date` in Israel time
-(`ISRAEL_TIME_ZONE`). `user_id` is the Users service's id **without a foreign key** — each service
-writes only its own schema (CLAUDE.md).
+(`ISRAEL_TIME_ZONE`). `user_id` is the user's id, a foreign key to `users.users(id)` with
+`ON DELETE CASCADE`: deleting an account deletes its data. Finance still writes only its own schema.
 
 ```mermaid
 erDiagram
@@ -307,7 +307,7 @@ erDiagram
 - **No table for LLM calls.** Debugging a bad suggestion uses the logs and traces the observability
   stack already collects; the suggestion itself is kept on the line (`statement_lines.suggestion`).
 - Default categories are seeded per user on first use; you can rename, add and archive.
-- pg-boss keeps its jobs in its own `pgboss` schema.
+- River keeps its jobs in tables of its own, made by a migration.
 - **A cards table** (decided 2026-12-07, replacing "no cards table"): your cards, one list for quick add, Finance
   settings and the monthly check, kept on the server (the phone remembers nothing of Finance). An entry paid by card
   must name one of them (`400` otherwise) — a mistyped card can't be saved; quick add picks one, or adds one with
@@ -315,7 +315,7 @@ erDiagram
   entries as they were. Each card's `billing_day` is the monthly reminder's day; "last used" is the newest entry
   added with it.
 
-## 6. API (all through Gateway, all `auth: 'user'`)
+## 6. API (all through Gateway, all checking the token)
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -352,7 +352,7 @@ xychart-beta
   bar [250, 500, 750, 1000, 1250]
 ```
 
-Decided 2026-10-27: **a local S3 server on the PC** (a container in the backend profile, no
+Decided 2026-10-27: **a local S3 server on the PC** (a container in the stack, no
 published port). The options that run locally:
 
 | Server | Good | Bad | Fit |
@@ -364,9 +364,9 @@ published port). The options that run locally:
 | **MinIO** | Best known, most S3 features | Since 2025 its free edition lost its admin console and, reportedly, its free ready-made images (check current status). Heavier | Not now |
 | **LocalStack** | — | A testing tool, not meant to keep real data | ✗ |
 
-**Recommendation: Garage**, reached by `finance` through an interface — `IReceiptStorage`
-(`put`, `get`, `head`, `delete`) in `finance`'s `infrastructure/interfaces/`, with an
-`S3ReceiptStorage` adapter on the standard AWS S3 SDK. Every option above speaks S3, so switching
+**Recommendation: Garage**, reached by `finance` through an interface — `ReceiptStore`
+(`put`, `get`, `head`, `delete`) declared in `finance`'s `application`, with an
+S3 implementation in `infrastructure` on the standard AWS SDK for Go. Every option above speaks S3, so switching
 between them is configuration only.
 
 How it fits the rules:
@@ -389,13 +389,13 @@ serves an **OpenAI-compatible HTTP API** (`ft serve --model <path>`, port 1919 b
 What that means for this plan:
 - **The model is an MoE model, not Llama 3** (Llama 3 is not MoE) — e.g. the one in FreeToken's own
   quick start, Qwen3.6-35B-A3B. Bigger and better at reading messy text than Llama 3 8B.
-- `finance` talks to it through `ILlmClient` with an **OpenAI-compatible adapter** — the same adapter
+- `llm` (Python) talks to it with an **OpenAI-compatible client** — the same client
   would work against Ollama or llama.cpp's server later, so the choice stays swappable.
-- **To verify in stage F13, before relying on it** (FreeToken is new; most write-ups are second-hand):
+- **To verify in stage B9, before relying on it** (FreeToken is new; most write-ups are second-hand):
   1. Does it honour JSON-schema output (`response_format`)? If not, §4's checks still catch bad
      replies, just more often.
   2. Does it run in a Docker container with the GPU on this PC (Docker Desktop + WSL2)? If not, it
-     runs on the host, `finance` reaches it at `host.docker.internal:1919`, and it must listen on
+     runs on the host, `llm` reaches it at `host.docker.internal:1919`, and it must listen on
      `127.0.0.1` only — never on all interfaces.
   3. RAM: an MoE model this size needs a lot of system RAM; check what the PC has.
 
@@ -420,10 +420,10 @@ data.
 
 ## 10. What changes in the project
 
-- The backend is **no longer dormant**: Gateway, Users, Finance, Postgres, Garage, FreeToken and the
+- The backend is **no longer dormant**: Gateway, Keycloak, Users, Finance, `llm`, Postgres, Garage, FreeToken and the
   observability stack run all the time on the PC. CLAUDE.md, `docs/specs/` and the READMEs change
   to match.
-- Gateway: streaming routes for uploads/downloads + a body size cap.
+- Gateway: routes for uploads/downloads; Finance caps the body size.
 - `version/versions.json` gets a `finance` component.
 - New docs: `docs/finance/environment.md` (every variable `finance` reads).
 - Security at rest: turn on **BitLocker** on the PC's disk.

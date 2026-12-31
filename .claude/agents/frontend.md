@@ -65,7 +65,7 @@ A signed-in HTTP call goes through `httpClient`'s `authorizedFetch`: an already-
 renewed before sending, and a `401` renews the session (`authSlice.refreshSession` — single-flight,
 the refresh token rotates) and retries the call once.
 Only a refresh the server refuses signs out with `authSlice.notice` set (`SESSION_ENDED_NOTICE`,
-a dictionary key); the login screen shows it in the chosen language. The hook is
+a dictionary key); the Finance tab logged out (`RequireAuthNotice`) and the login screen show it in the chosen language. The hook is
 `setUnauthorizedHandler`, registered in `src/store/index.js` so the service stays Redux-free. Don't
 hand-roll a bearer `fetch` that skips it. `selectUser(state)` → `{ id, email, role }` from the
 token (memoized: the same object until the token changes), for anything role-dependent; an effect that loads the user's data keys on
@@ -305,7 +305,7 @@ definitions or business logic in it.
 ```
 app/                      routes only: each renders a feature's screen (+ the layouts, TABS)
 src/features/<name>/      components/ screens/ store/ services/ utils/ hooks/ + index.js (public API)
-  shabbat/ calendar/ reminders/ finance/ settings/ app-update/ account/ (auth — live for Finance; profile, admin — hidden tabs)
+  shabbat/ calendar/ reminders/ finance/ settings/ app-update/ account/ (login, Account, the hidden Admin tab)
 src/lib/jewish-calendar/  the calendar maths — pure, no React
 src/shared/               components/ (base/, composite/), theme/, i18n/ (the language), config/,
                           http/, utils/, device/ (location, notifications, background tasks)
@@ -434,8 +434,8 @@ when a component genuinely needs something no thunk/selector combination can giv
   adds `usePlainInHebrew()` after its style; `useLanguage()` gives `'en' | 'he'` where a component
   must differ.
 - Build-time values come from `src/shared/config/`: `urls.js` (`URLS.gateway` from
-  `EXPO_PUBLIC_GATEWAY_ORIGIN`, `null` if unset — every API call: login/register and the
-  Account and the hidden Admin so far; `apkRegistry` from
+  `EXPO_PUBLIC_GATEWAY_ORIGIN`, `null` if unset — every API call: login/register, Account
+  and the hidden Admin so far; `apkRegistry` from
   `EXPO_PUBLIC_APK_REGISTRY_URL`, set only by `apk.js build`, `null` elsewhere) and `version.js`
   (`VERSION { frontend, builtAt }` — set by `apk.js build` from
   `version/versions.json`, `null` under `expo start`, shown as "dev"). Read them from there, not
@@ -446,7 +446,7 @@ when a component genuinely needs something no thunk/selector combination can giv
   `language` (`code`: `'en' | 'he'`, English on a new install), `location` — `coords` only, `calendar` — `shabbat` only, `notifications` — `promptDismissed`
   only, `appUpdate` — `dismissedVersionCode` only,
   `reminders` — `candles` and `candleFirings`, `customReminders` — `items` only; neither reminder slice is reset
-  on `clearAuth`/`deleteAccount`), `finance` — `outbox` only (the rest the API keeps). `profile` and `admin` aren't persisted, and are reset on
+  on `clearAuth`/`deleteAccount`), `finance` — `outbox`, `photoQueue`, `reminderSettings` and `reminderCards` (the rest the API keeps). `profile` and `admin` aren't persisted, and are reset on
   `clearAuth`/`deleteAccount` so one user's data never reaches the next.
 - `AuthGate` (`app/_layout.js`, exported by `account`): scheduled token renewal, and after login or
   register one step back to the screen that asked (login and register replace each other, so it's

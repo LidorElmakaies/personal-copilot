@@ -11,8 +11,7 @@ https://github.com/LidorElmakaies/personal-copilot. Since 2026-10-23 an **Androi
 Shabbat times, the Jewish calendar and every reminder are computed and stored on the phone and fired
 as local notifications, no login needed (the Android-only refactor; its plan and the earlier
 Shabbat & calendar plan were deleted 2026-10-27). Next feature: Finance, `docs/plans/finance/`. Gateway + the Users Service (login,
-profiles) stay in the repo, used only by the app's hidden login/account screens; since Finance B0
-(2026-12) they run with the stack by default (the `backend` compose profile was removed); the Reminders and
+profiles) run with the stack; the app logs in for the Finance tab and Account only (Finance B1, 2026-12). The Reminders and
 Notification services, Kafka, Redis and the web app were deleted. **The root `CLAUDE.md` is the
 source of truth for what exists** — this file only holds context that isn't in the code.
 
@@ -22,7 +21,8 @@ apps check for updates; that address must never change or every installed phone 
 Gateway, Users, Finance and Postgres run alongside it; Gateway is published on `127.0.0.1` only. Since
 2026-12-25 Gateway is KrakenD CE (`devops/krakend/krakend.json`), no longer a NestJS app: Finance plan Stage BK.
 Decided 2026-12-31: the backend moves to Go, with Keycloak behind a Go `users` service, and a Python `llm` service at
-Finance B9; TypeScript leaves the backend, to maintain one language less (`docs/plans/go-backend/`).
+Finance B9; TypeScript leaves the backend, to maintain one language less (`docs/plans/go-backend/`): the TypeScript is deleted first, then `users`, then
+`finance`.
 
 **Bootstrapped from [[askmycrawl-project]]'s conventions** (a sibling repo, not on this machine):
 the Nest-CLI monorepo shape, hexagonal API/Application/Infrastructure layering with Symbol DI
@@ -40,7 +40,7 @@ only, like every observability port (since Finance B0).
 - When stripping a feature back, remove only what implements the feature itself — but once
   plumbing has no consumer left (Kafka, Redis, the `/ws` layer, services, libraries, scripts,
   leftover data), the user wants it gone in a full sweep across backend, devops, scripts and
-  frontend, not kept "in case". Dormant code is kept only when explicitly decided (the auth work).
+  frontend, not kept "in case". Dormant code is kept only when explicitly decided.
 - The space/glow/gradient look is a stepping stone toward a more animated design, not a settled
   brand — expect a full restyle, and keep components easy to swap.
 - Prefers fixing root causes over patches, one clean mechanism over several, and less code over

@@ -19,7 +19,7 @@ behind this.
   build` also reads it (an env var of the same name wins): `APK_REGISTRY_URL` — where the APK
   checks for updates, default `https://<GATEWAY_PUBLIC_URL's host>/apk/`; the build refuses when
   neither is set — and `GATEWAY_PUBLIC_URL`, baked in as `EXPO_PUBLIC_GATEWAY_ORIGIN`: optional
-  (only the hidden login/account screens call Gateway), HTTPS when set — the `:8443` URL
+  (only logging in, Account and the hidden Admin tab call Gateway), HTTPS when set — the `:8443` URL
   `devops/tailscale/serve.js` prints. `scripts/secrets.js` keeps both URLs per PC.
   `node scripts/test-accounts.js` reads `TEST_ACCOUNTS_SECRET` from it (an env var of the same name
   wins): at least 32 characters, each test account's password is worked out from it and the email

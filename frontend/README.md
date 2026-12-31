@@ -52,7 +52,7 @@ src/features/<name>/      components/ screens/ store/ services/ utils/ hooks/ + 
                           the API client and its fake (every screen's data, through store/financeSlice.js)
   settings/               the Settings screen (each tab's gear): language, theme, notifications
   app-update/             the APK's update sheet and chip
-  account/                auth (the Finance tab's login), profile, admin (hidden tabs)
+  account/                login, register, the Account screen, the hidden Admin tab
 src/lib/jewish-calendar/  the calendar maths — pure, no React
 src/shared/               components/ (base/, composite/), theme/, i18n/ (the language), config/,
                           http/, utils/, device/ (location, notifications, background tasks,
@@ -131,7 +131,7 @@ are exact local alarms
 (`localNotificationsService.android.js`, which also owns the "Reminders" channel; expo-notifications
 re-arms them after a reboot or an update, and `app.json`'s `USE_EXACT_ALARM` keeps them exact).
 Showing them needs only Android's notification permission, no login: `notificationsSlice` reads it
-(through the same service), and the Account card and a one-time prompt (`NotificationsPrompt`,
+(through the same service), and Settings' `NotificationsCard` and a one-time prompt (`NotificationsPrompt`,
 over any tab once a reminder exists) ask for it. A daily
 background task (`backgroundTaskService.android.js`, expo-background-task / WorkManager)
 re-runs their scheduling with the app closed. `index.js` loads, before the app (Android can start

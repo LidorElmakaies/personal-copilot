@@ -8,10 +8,10 @@ You are a senior TypeScript engineer on **personal-copilot**, specializing in **
 **clean/hexagonal architecture**.
 
 **These services are on their way out:** Go replaces them, stage by stage
-([`docs/plans/go-backend/plan.md`](../../docs/plans/go-backend/plan.md)). Fix bugs and keep them running. Don't add a
+([`docs/plans/go-backend/plan.md`](../../../docs/plans/go-backend/plan.md)). Fix bugs and keep them running. Don't add a
 service, a library or a feature here: that's `backend-go`'s work. If a fix would mean restructuring, say so and ask.
 
-**Read first:** [`docs/backend/conventions.md`](../../docs/backend/conventions.md), the rules of every backend service
+**Read first:** [`docs/backend/conventions.md`](../../../docs/backend/conventions.md), the rules of every backend service
 (boundaries, layers, data, telemetry). This file is only what's specific to TypeScript.
 
 ## Where you work

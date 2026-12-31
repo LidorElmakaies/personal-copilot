@@ -28,7 +28,7 @@ canvas say "the server", never "your PC" — it will be a server.
 2. **Phase L — the logic, on the phone.** Redux, validation, the outbox, photos, reminders — wired
    to a **fake API** in the app that answers exactly like the real one will (§6). Everything works
    on the phone, nothing reaches the PC yet.
-3. **Phase B — the server.** The `finance` service, Garage, FreeToken. Each stage switches one
+3. **Phase B — the server.** The `finance` service (Go), Garage, then `llm` (Python) and FreeToken. Each stage switches one
    area of the app from the fake API to the real one, so the screens you already know keep
    working, now with real storage.
 
@@ -63,7 +63,7 @@ Docs are updated **in the same stage** as the code they describe, never saved up
 
 ### The test session at the end of every stage
 
-1. **Claude runs the automated tests** (`frontend: npm test`, and `backend: npm test` in Phase B)
+1. **Claude runs the automated tests** (`frontend: npm test`, and the Go module's checks in Phase B)
    and shows the result — nothing goes to the phone with a red test.
 2. **Phase U and L: the dev build.** While a stage is in progress, the code runs live on the phone
    in "Personal Copilot Dev" (U0.0) over Tailscale, so a change shows in seconds without a new APK.
@@ -116,12 +116,13 @@ preview screen inside the app, U0.2, dropped 2026-10-29.)
 - **No backups.**
 - Receipt photos and uploaded statements in a **local S3: Garage**, no published port.
   `attachments` stores only ids — size and type come from S3.
-- The LLM runs on **FreeToken** (an MoE model, not Llama 3), behind an OpenAI-compatible adapter.
-- **5 tables:** `categories`, `entries` (each in exactly one category, 2026-11-25),
+- The LLM runs on **FreeToken** (an MoE model, not Llama 3), behind a small Python service, `llm`
+  (2026-12-31). `finance` is written in Go, login is in Keycloak.
+- **6 tables:** `cards` (2026-12-07), `categories`, `entries` (each in exactly one category, 2026-11-25),
   `attachments`, `statements`, `statement_lines`. Dropped:
   `payment_methods` (→ `paid_with` + `card_last4` fields), `merchant_rules` (no category
   suggestions for now), `llm_calls` (→ logs and traces).
-- **Background jobs: pg-boss** with **3 automatic retries**; when all fail, the statement is
+- **Background jobs: River** (Go, in Postgres; 2026-12-31, was pg-boss) with **3 automatic retries**; when all fail, the statement is
   `failed` and the app shows the error. A content error (totals don't add up) fails at once.
 - Matching is **code, not the LLM**: when unsure, the charge goes on the list (§4).
 - **Order: UI → logic on the phone → server**, each in small stages tested on the phone with the
@@ -215,14 +216,14 @@ only render them.
 | BK | KrakenD replaces the NestJS Gateway (Admin's status list changes shape) | — |
 | B1 | Real login for the Finance tab | 9 |
 | — | The backend in Go, login in Keycloak ([its own plan](../go-backend/plan.md)) | — |
-| B2 | Categories and entries on the server | 1, 2, 3 |
+| B2 | Cards, categories and entries on the server | 1, 2, 3 |
 | B3 | Totals from the server | 1 |
 | B4 | Photo storage (server only) | — |
 | B5 | Photos on the server | 2, 3 |
 | B6 | Real statement upload and reading | 4, 5 |
 | B7 | Real matching and the review list | 6 |
 | B8 | Answering and closing on the server | 7, 8, 1 |
-| B9 | FreeToken on this PC (server only) | — |
+| B9 | FreeToken and the Python `llm` service (server only) | — |
 | B10 | Pasted statements | 4, 5 |
 | B11 | The LLM ranks unclear matches | 6 |
 | B12 | Clean-up: fake API out of the app | — |
@@ -1100,8 +1101,8 @@ No evening reminder (L7.3 dropped): the switch and time are the statement day's 
 
 # Phase B — the server
 
-**The backend moves to Go before B2** (decided 2026-12-31): [`../go-backend/plan.md`](../go-backend/plan.md) rebuilds
-the Finance skeleton in Go and puts login on Keycloak. From B2 on, `finance` is Go. B9–B11 add a Python service, `llm`,
+**The backend moves to Go before B2** (decided 2026-12-31): [`../go-backend/plan.md`](../go-backend/plan.md) removes
+the TypeScript services, then builds `users` over Keycloak and `finance`, both in Go. B9–B11 add a Python service, `llm`,
 between Finance and FreeToken. The done stages below describe the TypeScript services as they were built.
 
 Each stage builds one area on the server and **switches that area of the app from the fake API to
@@ -1382,22 +1383,32 @@ Home and Calendar never ask to log in.
 **Feedback questions:** Stay logged in forever, or ask again after some time?
 **Feedback:** —
 
-## Stage B2: categories and entries on the server
+## Stage B2: cards, categories and entries on the server
 
-- [ ] **B2.1** `categories` (seeded per user on first use) and `entries` tables + migrations; the
-  category and entry routes of §6 (`client_id` idempotent, owner-only, soft delete, month in Israel
-  time). Tests.
-- [ ] **B2.2** Switch the app's categories and entries to the real API; the outbox now sends to the
-  PC.
+Starts after the Go backend plan ([`../go-backend/plan.md`](../go-backend/plan.md)). Code in `backend/go/internal/finance`.
 
-**Try it:** everything from U2–L4 again on the real server; stop the backend → the outbox holds;
+- [ ] **B2.1 Tables and rules** — migrations for `cards`, `categories` and `entries` (§5): foreign keys to `users.users` with
+  `ON DELETE CASCADE`, unique `client_id` per user. In `models`: `Agorot`, the month in Israel time, how something was
+  paid, validation. Unit tests for every rule the app's fake API has.
+- [ ] **B2.2 Repositories** — pgx, every query by user id; integration tests on a real Postgres.
+- [ ] **B2.3 Cards and categories routes** — §6, with a user's default categories made on first use. Endpoints in
+  `krakend.json`. API tests, another user's id included (`404`).
+- [ ] **B2.4 Entries routes** — a month's list, add (the same `client_id` twice gives one entry), edit, soft delete. An entry paid by
+  card must name one of the user's cards.
+- [ ] **B2.5 Test months** — `scripts/finance-dev.js reset|seed <email>`, for test accounts only.
+- [ ] **B2.6 Switch the app** — cards, categories and entries come from the real API; the outbox sends to the server. The
+  outbox question in "Open questions" is settled first.
+
+**Try it:** everything from U2–L4 again on the real server; stop `finance` → the outbox holds;
 start it → entries arrive once (Claude checks Postgres); reinstall the app → your entries are back.
-**Docs:** `docs/specs/services.md` (the routes), `docs/finance/environment.md`.
+**Docs:** `docs/specs/services.md` (the routes), `docs/finance/environment.md`, Finance's README.
 **Feedback:** —
 
 ## Stage B3: totals from the server
 
-- [ ] **B3.1** `GET /finance/summary`. Tests. Switch the app over.
+- [ ] **B3.1 The route** — `GET /finance/summary`, summed in SQL in whole agorot, spent and received by the app's rules. Tests with
+  refunds, an empty month, and entries around midnight and the month's end.
+- [ ] **B3.2 Switch the app over.**
 
 **Try it:** the `SpentCard` matches the entries, also after a reinstall.
 **Docs:** `docs/specs/services.md`.
@@ -1407,12 +1418,15 @@ start it → entries arrive once (Claude checks Postgres); reinstall the app →
 
 - [ ] **B4.1 Garage** — `devops/garage/docker-compose.yml`, no published port, data in
   `devops/data/garage`, a one-time setup script (the key into `backend/.env` and `secrets.js`).
-- [ ] **B4.2 Gateway streaming** — upload/download routes as streams, 10 MB cap → `413`. Tests.
-- [ ] **B4.3 Attachments** — `IReceiptStorage` + `S3ReceiptStorage`, the `attachments` table, the
-  routes, magic-byte type check, entry delete removes its photos. Tests.
+- [ ] **B4.2 Storage** — a `ReceiptStore` interface in `application`, its S3 implementation in `infrastructure`. Photos are
+  streamed, never held whole in memory.
+- [ ] **B4.3 Photo routes** — the `attachments` table; upload, download and delete. 10 MB at most (`413`, limited in Finance:
+  KrakenD CE can't), type checked from the first bytes, own read and write deadlines. Deleting an entry removes its photos.
+- [ ] **B4.4 Through Gateway** — check that KrakenD streams both ways instead of buffering, and that its timeout suits a slow
+  phone upload.
 
 **Try it** (on the PC, with Claude): a photo up and down through Gateway with `curl`, same
-checksum; `reset` leaves Garage empty.
+checksum; Finance's memory stays flat during it; `reset` leaves Garage empty.
 **Docs:** `docs/specs/services.md`, `architecture.md` (Garage), `devops` docs,
 `docs/finance/environment.md`.
 **Feedback:** —
@@ -1429,75 +1443,82 @@ checksum; `reset` leaves Garage empty.
 
 Needs open question 1 and one real MAX statement `.xlsx` (card numbers blurred).
 
-- [ ] **B6.1** `statements` + `statement_lines`, River (3 tries, growing waits, `failed` with
-  the error), the original file in S3. Tests.
-- [ ] **B6.2** The MAX file reader (pure, tested against the blurred sample and broken fixtures;
-  content errors fail at once).
-- [ ] **B6.3** Switch upload and status to the real API.
+- [ ] **B6.1 Jobs** — River in `platform`, its tables by migration: 3 tries with growing waits, the trace carried into the job,
+  running jobs finished on shutdown.
+- [ ] **B6.2 Statements** — `statements` and `statement_lines`; upload keeps the original in S3 and enqueues the job in the same
+  transaction as the row; the status route; `failed` with its error.
+- [ ] **B6.3 The MAX file reader** — a pure function in Go. Tested on the blurred sample and broken files, and fuzzed. A
+  content error fails at once, without another try.
+- [ ] **B6.4** Switch upload and status to the real API.
 
 **Try it:** the real MAX file → "42 lines read · total ✓" (Claude compares with the file); each
 broken fixture → its own error; Claude stops `finance` mid-read → it resumes, not stuck.
-**Docs:** `docs/specs/services.md`, `backend/apps/finance/README.md` (the reader's quirks).
+**Docs:** `docs/specs/services.md`, Finance's README (the reader's quirks).
 **Feedback:** —
 
 ## Stage B7: real matching and the review list
 
 Needs open question 4.
 
-- [ ] **B7.1** The §4 matching rules (pure, table-driven tests incl. two equal Bit transfers);
-  to-review, confirm and reject routes; `PATCH /finance/entries/:id` removes a match as in §4. Switch the app over.
+- [ ] **B7.1 The rules** — §4 as pure functions, table-driven tests incl. two equal Bit transfers.
+- [ ] **B7.2 The routes** — to-review, confirm and reject; editing a matched entry removes its match as in §4.
+- [ ] **B7.3** Switch the app over.
 
 **Try it:** `seed` a month that partly matches the sample → only the unmatched lines are listed;
 the two equal Bit transfers → a question, never a silent match.
-**Docs:** `docs/specs/services.md`, `backend/apps/finance/README.md` (the rules).
+**Docs:** `docs/specs/services.md`, Finance's README (the rules).
 **Feedback questions:** Does the list ever ask about something you did report? (A matching bug —
 the most important feedback of the plan.)
 **Feedback:** —
 
 ## Stage B8: answering and closing on the server
 
-- [ ] **B8.1** The answer route (creates the entry, links it), the statement closes when nothing is
-  left; the banner from the server. Switch the app over.
+- [ ] **B8.1 The answer route** — makes the entry and links it in one transaction; the statement closes when nothing is
+  left. Two answers to one line at once make one entry.
+- [ ] **B8.2** The banner from the server; switch the app over.
 
 **Try it:** a full real month, upload to "closed"; the month's total equals the statement's.
 **Docs:** `docs/specs/services.md`; `docs` agent sweep (the feature works end to end without the LLM).
 **Feedback questions:** How long did the whole check take? What would make it faster?
 **Feedback:** —
 
-## Stage B9: FreeToken on this PC (server only)
+## Stage B9: the LLM and its Python service (server only)
 
 Needs open question 3.
 
 - [ ] **B9.1 The three checks** (§8), recorded here: JSON-schema output? Docker with the GPU or the
-  host only? Which MoE model fits, and how long a month takes.
-- [ ] **B9.2** The `freetoken` service (or the host setup, `127.0.0.1` only).
-- [ ] **B9.3** The `backend-python` agent, then the `llm` service in `backend/python/llm`: internal only, no database;
-  its API in `backend/contracts`, and Finance's client for it.
+  host only? Which MoE model fits beside Keycloak, and how long a month takes.
+- [ ] **B9.2 FreeToken** — its service (or the host setup, `127.0.0.1` only).
+- [ ] **B9.3 The Python agent** — `.claude/agents/backend/backend-python.md`: writing rules, debugging, tracing.
+- [ ] **B9.4 The `llm` service** — `backend/python/llm`: `/health`, telemetry, prompts, the shape of the model's answer checked.
+  No published port, no database. Its API in `backend/contracts`; Finance's Go client for it, with a timeout.
 
-**Try it** (on the PC, with Claude): a fixed prompt → valid JSON, timed; nothing listens beyond
-loopback / the Docker network.
-**Docs:** `docs/specs/services.md`, `architecture.md`, `docs/finance/environment.md`.
+**Try it** (on the PC, with Claude): a fixed prompt → valid JSON, timed; one trace from Finance through `llm`; nothing
+listens beyond loopback / the Docker network.
+**Docs:** `docs/specs/services.md`, `architecture.md`, the env pages of `llm` and Finance.
 **Feedback:** —
 
 ## Stage B10: pasted statements
 
-- [ ] **B10.1** Paste + total on the server; the LLM extracts rows; the §4 checks (amounts appear
-  in the text, rows add up). Tests with a fake `llm` service. `POST …/retry` (the kept
-  text queued again). Switch paste to the real API.
+- [ ] **B10.1 Extracting rows** (Python) — the prompt, and tests on saved texts and answers.
+- [ ] **B10.2 Paste** (Go) — paste + total; §4's checks stay in Finance (amounts appear in the text, rows add up);
+  `POST …/retry` queues the kept text again. Tests with a fake `llm`.
+- [ ] **B10.3** Switch paste to the real API.
 
 **Try it:** paste a real month → same result as its file; cut a few lines → the totals error;
-stop FreeToken or `llm` → after 3 tries, "Couldn't reach the LLM".
+stop `llm` or FreeToken → after 3 tries, "Couldn't reach the LLM".
 **Docs:** `docs/specs/services.md`.
 **Feedback questions:** Paste or file — which will you actually use?
 **Feedback:** —
 
 ## Stage B11: the LLM ranks unclear matches
 
-- [ ] **B11.1** The LLM ranks unclear matches; never turns a line `auto_matched`; a down LLM means
-  unranked candidates, never a failed statement.
+- [ ] **B11.1 Ranking** (Python) — candidates in, an order and a reason out. Finance drops any id it didn't send.
+- [ ] **B11.2 Using it** (Go) — never turns a line `auto_matched`; a down `llm` means unranked candidates, never a failed
+  statement.
 
 **Try it:** a month with two equal Bit transfers → is the likely one first?
-**Docs:** `docs/specs/services.md`, `backend/apps/finance/README.md`.
+**Docs:** `docs/specs/services.md`, the READMEs of Finance and `llm`.
 **Feedback questions:** Keep the LLM's guesses, or are they noise?
 **Feedback:** —
 
@@ -1522,7 +1543,7 @@ stop FreeToken or `llm` → after 3 tries, "Couldn't reach the LLM".
 1. **Paste or file?** Copying from MAX's website or downloading its Excel? Needed before B6: one
    real MAX statement file, card numbers blurred.
 2. **The billing day** of your MAX card — the default for L7's reminder.
-3. **The PC's GPU and RAM** — decides which model FreeToken can run (B9).
+3. **The PC's GPU and RAM** (Keycloak takes about 1.25 GB) — decides which model FreeToken can run (B9).
 4. **Installments:** report a 12-payment purchase once (full price) or as the monthly payment?
    Needed before B7.
 5. ~~**Evening reminder:** on or off by default (L7).~~ — dropped with L7.3 (2026-12-24).

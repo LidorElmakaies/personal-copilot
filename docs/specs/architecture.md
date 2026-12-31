@@ -49,7 +49,7 @@ with no code of ours. Dashed is the path only logging in (the Finance tab), Acco
 `GATEWAY_PUBLIC_URL` is set. Gateway's `:8000` is
 bound to `127.0.0.1`, so nothing reaches it without going through `tailscale serve`. `users` is
 internal-only: accounts, tokens and profiles, behind Gateway's `/auth/*` and `/users/me*`. `finance` is
-internal-only too, schema `finance`, behind Gateway's `/finance/*` — so far only `GET /finance/ping` (Finance plan Phase B).
+internal-only too, schema `finance`, behind Gateway's `/finance/*` — so far only `GET /finance/ping`.
 
 Gateway rate-limits per client IP: 5 a minute on `/auth/register`, `/auth/login`, `/auth/refresh` and
 `/auth/account` (both methods), and 100 a minute on each other route; see `docs/specs/services.md#gateway`.
@@ -100,7 +100,7 @@ sequenceDiagram
             Frontend->>Gateway: GET /users/me again (new token) — once only
         else refused (400/401: revoked, 30 days unused)
             Frontend->>Frontend: clearAuth({ notice }) — signed out
-            Note over Frontend: login screen shows "Your session ended — please log in again."
+            Note over Frontend: the Finance tab and the login screen show "Your session ended — please log in again."
         else no answer (offline, 5xx)
             Frontend->>Frontend: keep the session, the call fails
         end
@@ -318,7 +318,7 @@ table-owning service. Every service connects with the same `DATABASE_URL` and se
 `schema`; it writes only that schema. `users` is the only backend app with tables.
 `devops/postgres`'s `postgres-init` is a one-shot container that creates any missing schema on
 every `up` (idempotent; Postgres's own first-boot init scripts can't, once `devops/data/postgres`
-exists) — today `users`. Adding a service with tables = add its schema there.
+exists) — today `users` and `finance`. Adding a service with tables = add its schema there.
 
 `devops/docker-compose.yml`'s `observability` network is declared `external: true` — the telemetry
 stack (`devops/observability/`) owns it and must already be running before the app stack's

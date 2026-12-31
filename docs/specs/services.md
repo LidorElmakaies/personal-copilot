@@ -2,8 +2,8 @@
 
 Gateway (KrakenD, `devops/krakend/`), two NestJS apps in `backend/apps/` (`users`, `finance`), shared libs in
 `backend/libs/`, the Android app (`frontend/`, with its calendar maths in `frontend/src/lib/jewish-calendar/`) and
-`apk`, the static APK registry. The backend runs with the rest of the compose stack, and only the app's hidden
-login and account screens call it (see [frontend](#frontend)). See
+`apk`, the static APK registry. The backend runs with the rest of the compose stack, and the app
+calls it only to log in, from Account and from the hidden Admin tab (see [frontend](#frontend)). See
 `architecture.md` for the topology diagram.
 
 ## gateway
@@ -21,7 +21,7 @@ on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topol
     `DELETE /auth/account` → Users. No token check: each carries its own proof (a password or a refresh token);
     see [users](#users).
   - `GET /users/me`, `PATCH /users/me` and `PUT /users/me/location` (token checked) → Users.
-  - `GET /finance/ping` (token checked) → Finance: `{ ok: true, userId }`. Finance's real routes join it from B2.
+  - `GET /finance/ping` (token checked) → Finance: `{ ok: true, userId }`.
 - **The token check:** KrakenD's JWT validator checks Users' HS256 access token against `JWT_SECRET`: the signature,
   `exp` and `iat`, so a token "issued in the future" is refused too. No token, or a bad or expired one, is a `401`
   with an empty body.
@@ -160,7 +160,7 @@ a skeleton so far, no tables: `GET /health` (compose healthcheck and Admin's sta
 like Users') and `GET /finance/ping` (behind Gateway's token check: `{ ok: true, userId }` from `@ForwardedUserId()`,
 401 without it). Its tables change only through migrations, run on boot (`FINANCE_MIGRATIONS`, recorded in
 `finance.migrations`), never TypeORM's `synchronize` — `backend/apps/finance/README.md`. The app's Finance
-screens still talk to the fake API in the app (`#frontend`) until Phase B switches each area over.
+screens still talk to the fake API in the app (`#frontend`).
 
 ## frontend
 
@@ -312,7 +312,7 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   shown. `customRemindersSlice` persists only `items` and isn't reset on sign-out
   or account deletion. Each change reschedules the
   notifications (see Reminder notifications below).
-- `(tabs)/finance` (`src/features/finance/`) — no session required. Every Finance screen's data —
+- `(tabs)/finance` (`src/features/finance/`) — needs login: logged out, `FinanceTab` shows `RequireAuthNotice`. Every Finance screen's data —
   the tab's month (entries, totals), the categories, your cards, the statements — comes from `financeSlice` over the fake API
   (`finance/services/`: the routes of the plan's design README §6 answered in the app over data kept in memory until it
   reloads, seeded from `finance/mocks/` — October 2026 as on the design canvas linked from
@@ -350,7 +350,7 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   restore). Components, props and rules: `.claude/agents/frontend.md`.
 - `account` (`app/account.js`) — a screen over the tabs (`BackButton`), opened by `AccountButton`:
   who you are (your initial, name from the profile when loaded, email from the token), then four cards (`src/features/account/components/`): `AccountCard` (email; edit email/password via `POST /auth/account` — the
-  `updateAccount` thunk, see `apps/users` above), `ProfileCard` (name and phone; fetches
+  `updateAccount` thunk, see [users](#users)), `ProfileCard` (name and phone; fetches
   `GET /users/me` on mount, saves via `PATCH /users/me`, an emptied field sent as `null`),
   `LogoutCard` (confirmed in place; `authSlice`'s `logOut`, which also revokes the refresh token
   with a best-effort `POST /auth/logout` — offline, the device still signs out), `DeleteAccountCard` (asks for the password, then
@@ -361,7 +361,7 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   where the button is the guest's again. No tab is `requiresAuth: true` today (`(tabs)/_layout.js`'s
   `TABS`), but the guard stays for one. A press on a `requiresAuth` tab in
   `CustomTabBar`, or a swipe onto it (it springs back), while signed out shows `ConfirmModal`
-  ("Log in to view Account?") instead of navigating; a direct hit on a route that needs login (deep link)
+  ("Log in to view <tab>?") instead of navigating; a direct hit on a route that needs login (deep link)
   bypasses that entirely, so `AccountScreen` calls `useRequireAuth()` on mount and renders
   `RequireAuthNotice` in that case — both are generic (`src/features/account/hooks/`, `src/features/account/components/`),
   reusable by any future `requiresAuth` tab, not Account-specific. Settings' `VersionInfo`
@@ -516,7 +516,7 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
     `versionCode`. Update files never go to Downloads.
 
 Only login/register, Account and the hidden Admin screen make API calls so far (Finance's are the
-fake API until B2), and only to Gateway
+fake API), and only to Gateway
 (`URLS.gateway`, `EXPO_PUBLIC_GATEWAY_ORIGIN`, baked in at build time) — never the Users Service or
 any other backend service directly. The variable is optional: without it `URLS.gateway` is `null`
 and those calls fail; nothing else in the app needs it. The one other origin it reads is the APK registry

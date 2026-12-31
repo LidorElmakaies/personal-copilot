@@ -73,8 +73,8 @@ found") if the telemetry stack has never been started. `apk` itself doesn't join
   to `users`, or any future internal service, without asking first — see
   `.claude/memory/feedback_gateway_only_service_access.md`. `apk`'s published port (8081, on
   `127.0.0.1`) is the one intentional exception — a static file server, not a backend service.
-- Every observability port is published on `127.0.0.1` only (since Finance B0, 2026-12-24 — never
-  `0.0.0.0`, which put them on the LAN): Grafana `127.0.0.1:3001` (plain admin/admin, opened on this PC),
+- Every observability port is published on `127.0.0.1` only, never `0.0.0.0`, which
+  puts them on the LAN: Grafana `127.0.0.1:3001` (plain admin/admin, opened on this PC),
   the Collector's 4317/4318 for a local non-Docker run. The backend reaches them over the `observability`
   network. No JWT gate like `ask-my-crawl`'s admin-only proxy — revisit (add real auth) before Grafana is
   ever reachable from beyond this PC.
