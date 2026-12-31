@@ -18,7 +18,7 @@ export function newEmailProblem(email) {
 
 export const EMAIL_PROBLEM_TEXT = { invalid: 'auth.invalidEmail', test: 'auth.testEmail' };
 
-// Same rules as the Users Service (NAME_MAX_LENGTH, NAME_PATTERN in backend/apps/users/src/models/profile.ts).
+// The same name rules the server must have (docs/plans/go-backend/contract.md).
 export const NAME_MAX_LENGTH = 100;
 
 // English (A-Z, a-z) and Hebrew (U+05D0–U+05EA, incl. final forms) letters only — no niqqud,

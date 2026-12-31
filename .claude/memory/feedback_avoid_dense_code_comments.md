@@ -19,8 +19,7 @@ convention worth carrying over the way the architecture/layering conventions wer
 `docs/specs/*.md`/`CLAUDE.md`/READMEs/the other agent `.md` files synced with current reality
 (never changelog/history — see that file for the full rule), (b) own the Mermaid topology +
 sequence diagrams in `docs/specs/architecture.md`, and (c) trim code comments to one line by
-default, reserving more for genuine footguns only. `backend.md`/`devops.md` were both updated to
-explicitly hand off to `docs` when a change is done, rather than trusting their own judgment on
+default, reserving more for genuine footguns only. The other agents explicitly hand off to `docs` when a change is done, rather than trusting their own judgment on
 comment density.
 
 **How to apply going forward, in this repo or elsewhere**: default to no comment; when one is

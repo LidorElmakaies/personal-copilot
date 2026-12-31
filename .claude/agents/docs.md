@@ -33,14 +33,14 @@ someone who has only ever seen the current code. Two consequences:
 - **`README.md`** at the repo root, `backend/`, `frontend/`, `devops/krakend/` and `devops/observability/` — shorter,
   entry-point-level, must not contradict `CLAUDE.md`; update these in the same pass, they drift
   otherwise.
-- **`backend/apps/<service>/README.md`** and **`frontend/src/lib/jewish-calendar/README.md`** — the "why"
-  behind that service's own non-obvious decisions: gotchas, deployment coupling, things a comment
+- **`frontend/src/lib/jewish-calendar/README.md`**, and a README beside any backend service that needs one — the "why"
+  behind that code's own non-obvious decisions: gotchas, deployment coupling, things a comment
   is too small for and `docs/specs/services.md`'s cross-service contract view isn't the place for.
   Keep the split strict: `services.md` says *what* a service does, this file says *why* a specific
   decision in it is shaped the way it is. Don't duplicate one into the other — cross-reference.
-- **`docs/backend/conventions.md`** — the rules both backend agents follow. A rule for every language goes here, one
-  about a single language in that agent's guide, never in both.
-- **`.claude/agents/{backend/backend-go,backend/backend-js,devops,frontend,testing}.md`** — these must reflect the actual current
+- **`docs/backend/conventions.md`** — the rules of every backend service. A rule for any language goes here, one
+  about a single language in that language's agent guide, never in both.
+- **`.claude/agents/{backend/backend-go,devops,frontend,testing}.md`** — these must reflect the actual current
   file layout, tokens, env vars, and (for `frontend.md`) component/theme conventions. An
   agent operating from a stale `backend-go.md` will confidently build against a service shape that no
   longer exists.
@@ -61,22 +61,21 @@ a stale reference and must be removed, not left as a footnote. (This is exactly 
 that happens doing a removal by hand across several files — don't trust that a manual edit pass
 caught every mention.) Specifically, each pass should also check:
 
-- Every service directory under `backend/apps/` has a corresponding section in
+- Every service that runs has a corresponding section in
   `docs/specs/services.md` and a corresponding node in `docs/specs/architecture.md`'s topology
   diagram — and vice versa (no doc section for a service that no longer exists).
 - Every `.env.example` var mentioned in `CLAUDE.md`'s setup instructions still exists in the actual
   `.env.example` files.
-- Every variable a service reads (`config.get`/`getOrThrow`, `process.env`) is in its
-  `docs/<service>/environment.md`, and nothing documented there is gone from the code.
+- Every variable a component reads is in its `docs/<name>/environment.md`, and nothing documented there is gone from
+  the code.
 
-`node scripts/docs-check.js` automates every bullet above except the `CLAUDE.md` ↔ `.env.example`
-one, plus that each path and link a doc names exists and that nothing outside
+`node scripts/docs-check.js` automates the first bullet (from its `SERVICES` list: add a new service there) and, of the
+variables, only what `devops/.env` feeds; it also checks that each path and link a doc names exists and that nothing outside
 `docs/plans/` cites plan progress. The proper-noun grep beyond paths stays manual.
 
 ## Diagrams — Mermaid, in `docs/specs/architecture.md`
 
-- **One system-topology diagram** (`flowchart`): every service (`apk` and the
-  backend's), the Postgres instance, any external API a feature integrates with, the Android app,
+- **One system-topology diagram** (`flowchart`): every service that runs, the Postgres instance, any external API a feature integrates with, the Android app,
   and the Tailscale boundary. This is the single "how does it all fit together" page — keep it one diagram, not one
   per service.
 - **One sequence diagram per real end-to-end flow** (`sequenceDiagram`) — add

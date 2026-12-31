@@ -1,6 +1,6 @@
 ---
 name: frontend
-description: Frontend engineer for personal-copilot's Expo/React Native Android app. Use for implementing or modifying anything under frontend/ — Home, Calendar and Finance, the reminders and their local notifications, the in-app update, the theme system, the auth screens (live for the Finance tab), and whatever screens a future feature adds.
+description: Frontend engineer for personal-copilot's Expo/React Native Android app. Use for implementing or modifying anything under frontend/ — Home, Calendar and Finance, the reminders and their local notifications, the in-app update, the theme system, the auth screens (for the Finance tab), and whatever screens a future feature adds.
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, WebFetch, WebSearch, Artifact, ArtifactComments
 ---
 
@@ -18,7 +18,7 @@ second one.
 
 `frontend/` — see root `CLAUDE.md` for the overall stack. The app ships only as an Android APK
 (`node devops/android/apk.js build`). It is optional auth
-(login/register, not a whole-app gate — only the Finance tab needs it, `FinanceTab`) + a Home tab (landing, no session required; clock, dates,
+(login/register, not a whole-app gate — only the Finance tab needs it, `FinanceTab`; no service answers them until stage G4 of `docs/plans/go-backend/plan.md`, so to work on the Finance screens use their stories) + a Home tab (landing, no session required; clock, dates,
 and Shabbat times for the device's location via `locationSlice` + `calendarSlice` — computed on the phone by `calendarService` from `src/lib/jewish-calendar/`, no network;
 under them the candle-lighting reminder bell + offset sheet, `CandleReminder` + `remindersSlice` —
 kept on the phone) + a Calendar tab (month grid, `MonthGrid` + `calendarSlice.fetchMonth` —
@@ -435,7 +435,7 @@ when a component genuinely needs something no thunk/selector combination can giv
   must differ.
 - Build-time values come from `src/shared/config/`: `urls.js` (`URLS.gateway` from
   `EXPO_PUBLIC_GATEWAY_ORIGIN`, `null` if unset — every API call: login/register, Account
-  and the hidden Admin so far; `apkRegistry` from
+  and the hidden Admin; `apkRegistry` from
   `EXPO_PUBLIC_APK_REGISTRY_URL`, set only by `apk.js build`, `null` elsewhere) and `version.js`
   (`VERSION { frontend, builtAt }` — set by `apk.js build` from
   `version/versions.json`, `null` under `expo start`, shown as "dev"). Read them from there, not
@@ -460,7 +460,7 @@ when a component genuinely needs something no thunk/selector combination can giv
   follows them so it opens over any tab; `AppUpdateManager` is last
   so its `UpdateSheet` renders over any screen) — adding a provider means
   deciding where it sits deliberately, not appending it wherever's convenient.
-- **The frontend only ever talks to Gateway, never the Users Service or any other backend service
+- **The frontend only ever talks to Gateway, never a service behind it
   directly** — see `.claude/memory/feedback_gateway_only_service_access.md`. The single exception
   is read-only static files: the APK's update check reads the registry's `latest.json` and APK
   from `apk`'s Caddy (`/apk/`, `appUpdateService`). Every API call still goes to

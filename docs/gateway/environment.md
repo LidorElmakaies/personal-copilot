@@ -4,8 +4,8 @@ Gateway is KrakenD (`devops/krakend/`). It reads only what `devops/krakend/docke
 gives it: no `backend/.env` (`env_file: !reset []`) and no `docker.env`. Its routes, rate limits, timeouts and
 trusted proxies are settings in `krakend.json`, not variables.
 
-- **`JWT_SECRET`** — the key Gateway checks access tokens with. It must be byte-identical to the Users Service's
-  copy: Users signs, Gateway checks.
+- **`JWT_SECRET`** — the key Gateway checks access tokens with. It must be byte-identical to the
+  key the tokens are signed with; no service signs any today, but KrakenD won't start without it.
   - It comes from `devops/.env`, via an explicit `${JWT_SECRET}`.
   - It must be **at least 32 bytes**, because KrakenD's JWT library refuses a shorter HS256 key. `entrypoint.sh`
     exits with a message rather than start with a short one.
@@ -17,6 +17,5 @@ trusted proxies are settings in `krakend.json`, not variables.
 - **`USAGE_DISABLE=1`** — turns off the anonymous usage stats KrakenD sends to its makers by default.
 
 The port is not a variable: KrakenD listens on `8080` (`krakend.json`'s `port`), which compose publishes on
-`127.0.0.1:8000`. See [docs/users/environment.md](../users/environment.md) for the Users side of `JWT_SECRET`, and
-`docs/specs/architecture.md` for how the `127.0.0.1`-only port, `tailscale serve` and `trusted_proxies` make the
+`127.0.0.1:8000`. See `docs/specs/architecture.md` for how the `127.0.0.1`-only port, `tailscale serve` and `trusted_proxies` make the
 per-IP rate limit safe.

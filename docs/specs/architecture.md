@@ -16,9 +16,7 @@ flowchart LR
         subgraph Backend["backend"]
             Gateway["gateway (KrakenD)\n127.0.0.1:8000"]
             subgraph Docker["Docker network: personal-copilot"]
-                Users["users"]
-                Finance["finance"]
-                Postgres[("postgres\nDB personal_copilot, schemas users, finance")]
+                Postgres[("postgres\nDB personal_copilot, no schema yet")]
             end
         end
     end
@@ -28,11 +26,11 @@ flowchart LR
     TsServe -->|":443 → :8081"| Apk
     TsServe -.->|":8443 → :8000"| Gateway
     Apk -->|"serves /apk/ (read-only)"| ApkRegistry
-    Gateway -->|"HTTP (+ X-User-Id on /users/me*)"| Users
-    Users --> Postgres
-    Gateway -->|"HTTP (+ X-User-Id on /finance/*)"| Finance
-    Finance --> Postgres
 ```
+
+**Nothing is behind Gateway:** its routes name two services, `users` and `finance`, that the stack doesn't have, so
+nobody can log in and the Finance tab can't be used. That lasts until stage G4 of
+[`docs/plans/go-backend/plan.md`](../plans/go-backend/plan.md). Nothing connects to Postgres either.
 
 The app needs no backend: it computes the calendar on the phone
 (`frontend/src/lib/jewish-calendar/`), keeps its reminders there and fires them as local
@@ -42,14 +40,12 @@ notifications. What the PC serves it is `apk`, a Caddy container published on
 (`devops/tailscale/serve.js`) puts it behind HTTPS with the machine's `*.ts.net` certificate,
 `https://<pc>.ts.net/apk/` — Android blocks plain HTTP.
 
-Gateway (compose service `krakend`), `users`, `finance`, `postgres` and the one-shot `postgres-init` start with
-`apk` in the same `docker compose up -d --build`. Gateway is KrakenD CE, configured by `devops/krakend/krakend.json`,
+Gateway (compose service `krakend`), `postgres` and the one-shot `postgres-init` start with
+`apk` in the same `docker compose up -d`. Gateway is KrakenD CE, configured by `devops/krakend/krakend.json`,
 with no code of ours. Dashed is the path only logging in (the Finance tab), Account and the hidden Admin tab use:
 `tailscale serve` forwards `:8443` to Gateway, the address the APK bakes in when
 `GATEWAY_PUBLIC_URL` is set. Gateway's `:8000` is
-bound to `127.0.0.1`, so nothing reaches it without going through `tailscale serve`. `users` is
-internal-only: accounts, tokens and profiles, behind Gateway's `/auth/*` and `/users/me*`. `finance` is
-internal-only too, schema `finance`, behind Gateway's `/finance/*` — so far only `GET /finance/ping`.
+bound to `127.0.0.1`, so nothing reaches it without going through `tailscale serve`.
 
 Gateway rate-limits per client IP: 5 a minute on `/auth/register`, `/auth/login`, `/auth/refresh` and
 `/auth/account` (both methods), and 100 a minute on each other route; see `docs/specs/services.md#gateway`.
@@ -62,28 +58,25 @@ bound to `127.0.0.1`.
 
 ## Flow: register / login
 
+It ends at Gateway, which has no `users` service to pass the request to.
+
 ```mermaid
 sequenceDiagram
     actor User
     participant Frontend
     participant Gateway
-    participant Users as users
-    participant DB as Postgres
 
     User->>Frontend: submit email + password
     Frontend->>Gateway: POST /auth/login
-    Gateway->>Users: forward (HTTP)
-    Users->>DB: look up user, verify password hash
-    Users-->>Gateway: { access_token, refresh_token }
-    Gateway-->>Frontend: relay verbatim
-    Frontend->>Frontend: decode access_token → user
+    Gateway-->>Frontend: 500, empty body (no users service)
+    Frontend-->>User: "Something went wrong — try again in a moment."
 ```
 
 ## Flow: access token rejected (signed in)
 
-Any signed-in call (so far only Account and the hidden Admin tab make them); see `services.md#frontend`'s
+What the app does on any signed-in call (only Account and the hidden Admin tab make them); see `services.md#frontend`'s
 "Staying signed in" and "Session ended". A call whose token has already expired renews before
-sending, the same way.
+sending, the same way. With no `users` service, a renewal always ends in "no answer" (Gateway's `500`).
 
 ```mermaid
 sequenceDiagram
@@ -292,13 +285,13 @@ sequenceDiagram
 ## Compose & build layout
 
 `devops/docker-compose.yml` only lists what to `include:` (one `devops/<unit>/docker-compose.yml`
-per service: `apk`, `krakend` (Gateway), `users`, `finance` and `postgres` today), plus the shared `networks:`.
+per unit: `apk`, `krakend` (Gateway) and `postgres` today), plus the shared `networks:`.
 `docker compose up -d` starts all of them. One more include, `test-accounts`, is a tool, not a service:
 its `tools` profile keeps `up` from starting it, and `node scripts/test-accounts.js` runs it
-(`docker compose run --rm -T test-accounts`) to call Users on the stack's own network, so a change to
-the network reaches the script with no edit there. Adding a backend service means a new Dockerfile under
-`backend/apps/<service>/`, a new `devops/<service>/docker-compose.yml`, and one more `include:`
-line — see `.claude/agents/devops.md` for the full shape.
+(`docker compose run --rm -T test-accounts`) to call `http://users:8001` on the stack's own network, so a change to
+the network reaches the script with no edit there; those calls fail while the stack has no `users`. Adding a backend
+service means a new `devops/<service>/docker-compose.yml` and one more `include:` line — see
+`.claude/agents/devops.md`; where its code and Dockerfile go is in `docs/plans/go-backend/plan.md`'s "The folders".
 
 Restart policy, logging, and `env_file` live once in `devops/common.yml`'s `_defaults` service,
 applied per-service via `extends:` (YAML anchors don't resolve across the split files, so that's not
@@ -306,19 +299,19 @@ an option here). Every service of the app stack extends it, so each one's logs r
 (json-file, 10 MB × 3). `apk`, `krakend`, `postgres-init` and `test-accounts` reset `env_file`
 (`!reset []`): the registry, Postgres' one-shot schema setup and the test-accounts tool need no
 `backend/.env`, and KrakenD gets only `JWT_SECRET`; the two one-shots also set `restart: "no"`.
+Only `postgres` keeps it, and uses nothing in it, but Compose won't start without the file.
 A new service extends `_defaults` too.
-`networks:` stays out of `common.yml` and per-service instead, since the Nest services and KrakenD need
-`[personal-copilot, observability]` (they export telemetry) while `postgres` needs just
+`networks:` stays out of `common.yml` and per-service instead, since KrakenD, like anything that exports telemetry,
+needs `[personal-copilot, observability]` while `postgres` needs just
 `[personal-copilot]` and `apk` none (Compose's default network).
-Two `env_file` layers apply to the backend services in order: `backend/.env` (local-dev defaults,
-the shared base) then `devops/docker.env` (container-network overrides) — later entries win.
+A backend service gets two `env_file` layers in order: `backend/.env` (the shared base), then `devops/docker.env`
+(container-network addresses) — later entries win.
 
 **Postgres**: one instance, one database (`personal_copilot`, `POSTGRES_DB`), one schema per
-table-owning service. Every service connects with the same `DATABASE_URL` and sets its own
-`schema`; it writes only that schema. `users` is the only backend app with tables.
-`devops/postgres`'s `postgres-init` is a one-shot container that creates any missing schema on
+table-owning service, which connects with the shared `DATABASE_URL` and writes only its own schema.
+`devops/postgres`'s `postgres-init` is a one-shot container where each schema is created if missing, on
 every `up` (idempotent; Postgres's own first-boot init scripts can't, once `devops/data/postgres`
-exists) — today `users` and `finance`. Adding a service with tables = add its schema there.
+exists). It creates none today, as no service has tables. Adding a service with tables = add its schema there.
 
 `devops/docker-compose.yml`'s `observability` network is declared `external: true` — the telemetry
 stack (`devops/observability/`) owns it and must already be running before the app stack's
@@ -346,10 +339,3 @@ whole run — its adb server holds the phone, over USB (`/dev/bus/usb`, privileg
 `--device <ip:port>` (wireless debugging). It mounts adb's key from the home folder (the one the phone
 already trusts), `frontend/maestro/` read-only as the flows and `devops/data/maestro/` for the
 screenshots, and drives the already-installed APK; it installs nothing but Maestro's helper apps.
-
-**Version build context**: every backend image's `build:` adds
-`additional_contexts: version: ../../version` — just the repo's `version/` folder, not the whole
-repo as context. Each backend Dockerfile extracts only its own entry in a separate `own-version`
-stage, so bumping one service's version leaves every other image's layers — and its baked-in build
-time — cached. A standalone `docker build` must pass `--build-context version=../version`. What the
-versions are and where they're shown: `services.md#versions`.

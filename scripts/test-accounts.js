@@ -1,3 +1,6 @@
+// Needs a `users` service in the stack, and there is none: only `password` works. See
+// docs/plans/go-backend/plan.md (G4).
+//
 // Test accounts, for checking the backend by hand and for load tests. Their emails end in .test
 // (tester-<n>@personal-copilot.test) and Users marks them in the database (users.is_test). Gateway and
 // the app refuse a .test email, so this script makes them straight on Users (http://users:8001), from

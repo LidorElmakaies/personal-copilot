@@ -2,8 +2,8 @@
 // status, which authorizedFetch throws as an Error with `status`.
 export const isUnreachable = (error) => error instanceof TypeError;
 
-// Handles both this project's { error: { message } } shape and Nest's default HttpException shape
-// ({ message }, a string or an array of validation failures) — the Users Service returns the latter.
+// The backend's error body: { message }, a string or a list of problems (docs/plans/go-backend/contract.md);
+// { error: { message } } is read too.
 export async function parseErrorMessage(response) {
   try {
     const body = await response.json();

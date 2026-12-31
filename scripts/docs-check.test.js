@@ -12,22 +12,16 @@ const BASE = {
   'CLAUDE.md': '## Versions\n\nOne per component (`gateway`, `frontend`).\n\nRun `scripts/tool.js`, see [services](docs/specs/services.md) and `src/proxy/`.\n',
   'version/versions.json': '{ "gateway": "1.0.0", "frontend": "1.0.0" }\n',
   'scripts/tool.js': '',
-  'backend/.env.example': '# No PORT here\nLIB_VAR=1\nSVC_URL=http://x\n',
-  'backend/apps/gateway/src/main.ts': "import { startThing } from '@app/lib1';\nconst port = process.env.PORT;\n",
-  'backend/apps/gateway/src/proxy/proxy.module.ts': "import { ConfigService } from '@nestjs/config';\nconst NAMES = ['SVC_URL'];\n",
-  'backend/libs/lib1/src/index.ts': "export * from './thing';\nexport * from './other';\n",
-  'backend/libs/lib1/src/thing.ts': 'export function startThing() {\n  return process.env.LIB_VAR;\n}\n',
-  'backend/libs/lib1/src/other.ts': 'export function unused() {\n  return process.env.UNUSED_VAR;\n}\n',
-  'docs/gateway/environment.md': '# Gateway\n\n- **`PORT`** — its port.\n- **`LIB_VAR`** / **`SVC_URL`** — two more.\n',
+  'src/proxy/route.js': '',
   'devops/docker-compose.yml': 'include:\n  - path: gateway/docker-compose.yml\n',
   'devops/gateway/docker-compose.yml': 'services:\n  gateway:\n    extends:\n      file: ../common.yml\n    environment:\n      - JWT_SECRET=${JWT_SECRET}\n',
   'devops/common.yml': 'x:\n  image: ${IMAGE_TAG:-1}\n',
   'devops/android/apk.js': "const url = setting('APK_URL');\n",
   'devops/.env.example': 'JWT_SECRET=x\nIMAGE_TAG=1\n# APK_URL=\n',
   'docs/devops/environment.md': '`JWT_SECRET`, `IMAGE_TAG` and `APK_URL`.\n',
-  'docs/specs/services.md': '# Services\n\n## gateway\n\n## frontend\n\n## Versions\n\n## libs/lib1\n',
+  'docs/specs/services.md': '# Services\n\n## gateway\n\n## apk\n\n## frontend\n\n## Versions\n',
   'docs/specs/architecture.md':
-    '# Architecture\n\n## System topology\n\n```mermaid\nflowchart LR\n    subgraph Home["Home PC"]\n        Gateway["gateway\\n:8000"]\n        Frontend["frontend"]\n        Postgres[("postgres")]\n    end\n```\n',
+    '# Architecture\n\n## System topology\n\n```mermaid\nflowchart LR\n    subgraph Home["Home PC"]\n        Gateway["gateway\\n:8000"]\n        Apk["apk"]\n        Frontend["frontend"]\n        Postgres[("postgres")]\n    end\n```\n',
 };
 
 function repo(changes = {}) {
@@ -58,29 +52,6 @@ test('doc paths: a missing path or link target fails; braces, suffixes and the a
   assert.deepStrictEqual(run('doc paths exist', { 'docs/plans/x/README.md': '`gone/file.js`\n' }), []);
 });
 
-test('env: unread, undocumented and missing-from-.env.example vars fail; unused lib files are ignored', () => {
-  const undocumented = run('env vars documented', { 'docs/gateway/environment.md': '- **`PORT`** — x\n- **`SVC_URL`** — y\n' });
-  assert.match(undocumented.join('\n'), /docs\/gateway\/environment\.md:1 LIB_VAR \(read at backend\/libs\/lib1\/src\/thing\.ts:2\) isn't documented/);
-  const stale = run('env vars documented', { 'docs/gateway/environment.md': `${BASE['docs/gateway/environment.md']}- **\`OLD_VAR\`** — gone.\n` });
-  assert.deepStrictEqual(stale, ['docs/gateway/environment.md:5 OLD_VAR is documented but gateway never reads it']);
-  const example = run('env vars documented', { 'backend/.env.example': 'LIB_VAR=1\nSVC_URL=x\n' });
-  assert.deepStrictEqual(example, ['backend/.env.example:1 PORT (read at backend/apps/gateway/src/main.ts:2) isn\'t in it']);
-  const noDoc = run('env vars documented', { 'docs/gateway/environment.md': null });
-  assert.match(noDoc[0], /docs\/gateway\/environment\.md:1 missing/);
-});
-
-test('env: a var a shared lib reads may be documented once on the shared page instead', () => {
-  const appDoc = '- **`PORT`** — x\n- **`SVC_URL`** — y\n';
-  assert.deepStrictEqual(run('env vars documented', { 'docs/gateway/environment.md': appDoc, 'docs/backend/environment.md': '- **`LIB_VAR`** — z\n' }), []);
-  // an app's own read still belongs on its page, and the shared page lists only what a lib reads
-  const misplaced = run('env vars documented', { 'docs/gateway/environment.md': '- **`LIB_VAR`** / **`SVC_URL`** — y\n', 'docs/backend/environment.md': '- **`PORT`** — x\n- **`GONE`** — z\n' });
-  assert.deepStrictEqual(misplaced, [
-    "docs/gateway/environment.md:1 PORT (read at backend/apps/gateway/src/main.ts:2) isn't documented",
-    'docs/backend/environment.md:1 PORT is documented but no shared lib an app uses reads it',
-    'docs/backend/environment.md:2 GONE is documented but no shared lib an app uses reads it',
-  ]);
-});
-
 test('devops/.env: what compose, devops and scripts/ scripts read must be in .env.example and documented, and nothing more', () => {
   const missing = run('devops/.env agrees', { 'devops/.env.example': 'JWT_SECRET=x\nIMAGE_TAG=1\n' });
   assert.deepStrictEqual(missing, ["devops/.env.example:1 APK_URL (read at devops/android/apk.js:1) isn't in it"]);
@@ -98,14 +69,17 @@ test('devops/.env: what compose, devops and scripts/ scripts read must be in .en
   ]);
 });
 
-test('services: each backend app needs a services.md section and a topology node, and the reverse', () => {
-  const newApp = run('services documented', { 'backend/apps/billing/src/main.ts': '' });
-  assert.deepStrictEqual(newApp, ['docs/specs/services.md:1 no `## billing` section for backend/apps/billing', 'docs/specs/architecture.md:3 topology diagram has no `billing` node']);
+test('services: each service needs a services.md section and a topology node, and nothing else may have one', () => {
+  const missing = run('services documented', {
+    'docs/specs/services.md': BASE['docs/specs/services.md'].replace('## apk\n', ''),
+    'docs/specs/architecture.md': BASE['docs/specs/architecture.md'].replace('        Apk["apk"]\n', ''),
+  });
+  assert.deepStrictEqual(missing, ['docs/specs/services.md:1 no `## apk` section', 'docs/specs/architecture.md:3 topology diagram has no `apk` node']);
   const stale = run('services documented', {
     'docs/specs/services.md': `${BASE['docs/specs/services.md']}\n## calendar\n`,
     'docs/specs/architecture.md': BASE['docs/specs/architecture.md'].replace('    end', '        Cal["calendar"]\n    end'),
   });
-  assert.deepStrictEqual(stale, ['docs/specs/services.md:11 `## calendar` names no backend/apps/ service', 'docs/specs/architecture.md:11 topology node `calendar` names no backend/apps/ service']);
+  assert.deepStrictEqual(stale, ['docs/specs/services.md:11 `## calendar` names no service', 'docs/specs/architecture.md:12 topology node `calendar` names no service']);
 });
 
 test("versions: versions.json and CLAUDE.md's Versions list must agree", () => {
@@ -115,17 +89,16 @@ test("versions: versions.json and CLAUDE.md's Versions list must agree", () => {
 
 test('plan references fail outside docs/plans/ only', () => {
   const ref = 'tas' + 'k 2.14'; // split, so this file holds no reference itself
-  assert.deepStrictEqual(run('no plan references', { 'backend/apps/gateway/src/x.ts': `// see ${ref}\n`, 'docs/plans/p/plan.md': `- ${ref}\n` }), [
-    `backend/apps/gateway/src/x.ts:1 plan reference "${ref}" — plan progress belongs in docs/plans/ only`,
+  assert.deepStrictEqual(run('no plan references', { 'src/x.js': `// see ${ref}\n`, 'docs/plans/p/plan.md': `- ${ref}\n` }), [
+    `src/x.js:1 plan reference "${ref}" — plan progress belongs in docs/plans/ only`,
   ]);
 });
 
-test('--changed maps each changed path to its docs, listing optional READMEs only if present', () => {
-  const dir = repo({ 'backend/apps/users/README.md': '' });
+test('--changed maps each changed path to its docs, listing optional ones only if present', () => {
+  const dir = repo({ 'docs/krakend/environment.md': '' });
   const { docs, unmapped } = docsFor(dir, [
-    'backend/apps/users/src/a.service.spec.ts',
-    'backend/apps/gateway/src/main.ts',
-    'backend/libs/otel/src/start-otel.ts',
+    'backend/.env.example',
+    'devops/krakend/krakend.json',
     'devops/ntfy/server.yml',
     'devops/apk/Caddyfile',
     'frontend/src/x.js',
@@ -137,13 +110,11 @@ test('--changed maps each changed path to its docs, listing optional READMEs onl
     'package.json',
   ]);
   const get = (d) => docs.get(d) ?? [];
-  assert.deepStrictEqual(get('docs/specs/services.md — ## users'), ['backend/apps/users/src/a.service.spec.ts']);
-  assert.deepStrictEqual(get('backend/apps/users/README.md'), ['backend/apps/users/src/a.service.spec.ts']);
-  assert.ok(!docs.has('backend/apps/gateway/README.md'));
-  assert.deepStrictEqual(get('.claude/agents/testing.md'), ['backend/apps/users/src/a.service.spec.ts', 'frontend/src/x.spec.js']);
-  assert.deepStrictEqual(get('.claude/agents/backend/backend-js.md'), ['backend/apps/users/src/a.service.spec.ts', 'backend/apps/gateway/src/main.ts', 'backend/libs/otel/src/start-otel.ts']);
-  assert.deepStrictEqual(get('docs/specs/services.md — ## libs/otel'), ['backend/libs/otel/src/start-otel.ts']);
-  assert.deepStrictEqual(get('.claude/agents/devops.md'), ['devops/ntfy/server.yml', 'devops/apk/Caddyfile']);
+  assert.deepStrictEqual(get('CLAUDE.md — First run'), ['backend/.env.example']);
+  assert.deepStrictEqual(get('docs/specs/services.md — ## gateway'), ['devops/krakend/krakend.json']);
+  assert.deepStrictEqual(get('docs/krakend/environment.md'), ['devops/krakend/krakend.json']);
+  assert.deepStrictEqual(get('.claude/agents/testing.md'), ['frontend/src/x.spec.js']);
+  assert.deepStrictEqual(get('.claude/agents/devops.md'), ['devops/krakend/krakend.json', 'devops/ntfy/server.yml', 'devops/apk/Caddyfile']);
   assert.deepStrictEqual(get('docs/specs/services.md — ## apk'), ['devops/apk/Caddyfile']);
   assert.deepStrictEqual(get('frontend/README.md — APK registry'), ['devops/apk/Caddyfile']);
   assert.deepStrictEqual(get('docs/specs/services.md — ## Calendar maths'), ['frontend/src/lib/jewish-calendar/a.ts']);
@@ -162,10 +133,6 @@ test("versions: an extra component in CLAUDE.md, or no list at all, fails", () =
   assert.deepStrictEqual(extra, ["CLAUDE.md:3 Versions list has `ntfy`, which isn't in version/versions.json"]);
   const noList = run('version components agree', { 'CLAUDE.md': '## Versions\n\nOne per component.\n' });
   assert.deepStrictEqual(noList, ['CLAUDE.md:1 Versions section has no (`component`, …) list']);
-});
-
-test('env: a missing backend/.env.example fails', () => {
-  assert.ok(run('env vars documented', { 'backend/.env.example': null }).includes('backend/.env.example:1 missing'));
 });
 
 test('services: a topology section without a mermaid diagram fails', () => {
@@ -192,10 +159,6 @@ test('doc paths: the android/ and index.html allowlist entries hide a real missi
 
 test('services: a CRLF checkout (Git for Windows autocrlf) still finds the topology diagram', () => {
   assert.deepStrictEqual(run('services documented', { 'docs/specs/architecture.md': BASE['docs/specs/architecture.md'].replace(/\n/g, '\r\n') }), []);
-});
-
-test('env: a bullet whose bold runs past " — " is reported, not a crash', () => {
-  assert.doesNotThrow(() => run('env vars documented', { 'docs/gateway/environment.md': `${BASE['docs/gateway/environment.md']}- **\`EXTRA\` — oops**\n` }));
 });
 
 test('doc paths: a link with a stray % is reported, not a crash', () => {

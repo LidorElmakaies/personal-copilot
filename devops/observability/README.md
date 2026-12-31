@@ -1,8 +1,8 @@
 # Observability stack
 
 OTel Collector -> fans out to Loki (logs), Prometheus (metrics), Tempo (traces) -> all viewable in
-Grafana. Every backend app (`users`, `finance`) sends
-telemetry here via `backend/libs/otel`; Gateway (KrakenD) sends traces and metrics as `gateway`.
+Grafana. Only Gateway (KrakenD) sends telemetry here: traces and metrics, as `gateway`. Its logs go to stdout only, so
+Loki gets none.
 
 ```bash
 docker compose up -d      # or: make up (same thing, nicer aliases — see Makefile)
@@ -15,6 +15,6 @@ provisioned yet — `grafana/provisioning/dashboards/json/` is where they go; se
 per service, verified against real running-stack data before it's considered done — not screenshots
 of a plausible-looking panel).
 
-Must be started before `devops/`'s app stack (`docker compose up`), whose backend services join this
+Must be started before `devops/`'s app stack (`docker compose up`), whose Gateway joins this
 stack's `observability` Docker network (declared `external: true`) — see root CLAUDE.md's "First
 run".

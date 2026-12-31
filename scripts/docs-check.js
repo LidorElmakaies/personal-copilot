@@ -16,10 +16,7 @@ const ROOT = path.join(__dirname, '..');
 // Changed path → docs to review. `docs` gets the regex match; a doc ending in `?` is listed only
 // if that file exists. A label after ` — ` names the section to look at.
 const DOCS_MAP = [
-  { match: /^backend\/apps\/([^/]+)\//, docs: ([, app]) => [`docs/specs/services.md — ## ${app}`, `docs/${app}/environment.md`, `backend/apps/${app}/README.md?`, `CLAUDE.md — What's implemented: ${app}`, '.claude/agents/backend/backend-js.md'] },
-  { match: /^backend\/libs\/([^/]+)\//, docs: ([, lib]) => [`docs/specs/services.md — ## libs/${lib}`, `backend/libs/${lib}/README.md?`, 'docs/backend/environment.md', 'CLAUDE.md — Architecture', '.claude/agents/backend/backend-js.md'] },
-  { match: /^backend\/(package(-lock)?\.json|nest-cli\.json|tsconfig\.json|jest\.config\.js)$/, docs: () => ['.claude/agents/backend/backend-js.md', 'CLAUDE.md — Repo layout, Architecture, Commands', 'backend/README.md'] },
-  { match: /^backend\/\.env\.example$/, docs: () => ['docs/<app>/environment.md — each app reading a changed variable', 'CLAUDE.md — First run'] },
+  { match: /^backend\/\.env\.example$/, docs: () => ['docs/devops/environment.md', 'CLAUDE.md — First run'] },
   { match: /^devops\/apk\//, docs: () => ['docs/specs/services.md — ## apk', 'frontend/README.md — APK registry'] },
   { match: /^(?:devops\/krakend\/|scripts\/krakend\.test\.js$)/, docs: () => ['docs/specs/services.md — ## gateway', 'docs/gateway/environment.md', 'devops/krakend/README.md', 'CLAUDE.md — What\'s implemented: gateway'] },
   { match: /^devops\/(?:([^/]+)\/)?/, docs: ([, dir]) => ['docs/specs/architecture.md — System topology, Compose & build layout', 'docs/devops/environment.md', ...(dir ? [`docs/${dir}/environment.md?`] : []), '.claude/agents/devops.md'] },
@@ -45,16 +42,17 @@ const PATH_ALLOWLIST = [
   'frontend/.env',
   'secrets/', // scripts/secrets.js's secrets.enc + key (gitignored, kept in Google Drive)
   'secrets-key.json',
-  'backend/node_modules/',
   'android/', // Expo prebuild's generated native project, named from frontend/
   'process.env', // Node's, named in prose
   ...['net/http', 'net/http/httptest', 'log/slog', 'testing/synctest', 'time/tzdata', 'pgx/v5'], // Go import paths
-  '../version', // build-info's lookup, relative to the working directory
 ];
 
-// `## <name>` sections in services.md / topology nodes that aren't backend/apps. gateway is KrakenD (devops/krakend).
-const NON_APP_SECTIONS = ['frontend', 'apk', 'gateway'];
-const NON_APP_NODES = ['frontend', 'apk', 'tailscale', 'gateway'];
+// What runs on the PC with a contract of its own: each needs a `## <name>` section in services.md and a node in the
+// topology diagram. gateway is KrakenD (devops/krakend).
+const SERVICES = ['apk', 'gateway'];
+// Also allowed there: the app, and Tailscale in the diagram.
+const OTHER_SECTIONS = ['frontend'];
+const OTHER_NODES = ['frontend', 'tailscale'];
 
 const PLAN_REF = [/\b(?:plan\s+)?tasks?\s+\d+\.\d+[a-z]?\b/i, /\bplan\s+tasks?\b/i];
 
@@ -133,8 +131,6 @@ function sections(text, level = 2) {
   }));
 }
 
-const backendApps = (ctx) => [...new Set(ctx.files.map((f) => /^backend\/apps\/([^/]+)\//.exec(f)?.[1]).filter(Boolean))].sort();
-
 // ── a. file paths in docs exist ─────────────────────────────────────────────
 
 const PATH_EXT = /\.(md|js|cjs|mjs|ts|tsx|jsx|json|ya?ml|html|css|sh|env|example|conf|toml|txt|png|svg|ico|apk)$/;
@@ -198,98 +194,7 @@ function checkPaths(ctx) {
   return out;
 }
 
-// ── b. env vars: code ↔ docs/<app>/environment.md ↔ backend/.env.example ────
-
-/** Env vars a set of source files reads: name → first "file:line" that reads it. */
-function envReads(ctx, files) {
-  const reads = new Map();
-  const add = (name, file, text, index) => reads.has(name) || reads.set(name, `${file}:${lineAt(text, index)}`);
-  for (const f of files) {
-    const text = ctx.read(f);
-    for (const m of text.matchAll(/\.(?:get|getOrThrow)(?:<[^>]*>)?\(\s*'([A-Z][A-Z0-9_]*)'/g)) add(m[1], f, text, m.index);
-    for (const m of text.matchAll(/process\.env(?:\.([A-Z][A-Z0-9_]*)|\[\s*'([A-Z][A-Z0-9_]*)'\s*\])/g)) add(m[1] || m[2], f, text, m.index);
-    // A name handed to ConfigService through a variable: any ALL_CAPS literal in a file using it.
-    if (/\bConfigService\b/.test(text)) {
-      for (const m of text.matchAll(/'([A-Z][A-Z0-9]*_[A-Z0-9_]+)'/g)) add(m[1], f, text, m.index);
-    }
-  }
-  return reads;
-}
-
-/** An app's source files plus the lib files it uses: each name imported from @app/<lib> leads to
- *  the file that exports it, then on through relative imports. */
-function appSources(ctx, app) {
-  const isSrc = (f) => /\.ts$/.test(f) && !/\.spec\.ts$/.test(f);
-  const files = ctx.files.filter((f) => f.startsWith(`backend/apps/${app}/src/`) && isSrc(f));
-  const seen = new Set(files);
-  const add = (f) => seen.has(f) || (seen.add(f), files.push(f));
-  for (let i = 0; i < files.length; i++) {
-    const text = ctx.read(files[i]);
-    for (const [, rel] of text.matchAll(/from '(\.{1,2}\/[^']+)'/g)) {
-      const base = path.posix.join(path.posix.dirname(files[i]), rel);
-      const hit = [`${base}.ts`, `${base}/index.ts`].find((f) => ctx.fileSet.has(f));
-      if (hit) add(hit);
-    }
-    for (const [, names, lib] of text.matchAll(/import\s+\{([^}]+)\}\s+from '@app\/([\w-]+)'/g)) {
-      const libFiles = ctx.files.filter((f) => f.startsWith(`backend/libs/${lib}/src/`) && isSrc(f));
-      for (const raw of names.split(',')) {
-        const name = raw.trim().split(/\s+as\s+/)[0];
-        if (!name || name.startsWith('type ')) continue;
-        const def = new RegExp(`export\\s+(?:declare\\s+|abstract\\s+|async\\s+)*(?:class|function|const|let|enum)\\s+${name}\\b`);
-        libFiles.filter((f) => def.test(ctx.read(f))).forEach(add);
-      }
-    }
-  }
-  return files;
-}
-
-/** Vars an environment page documents: backticked names in a bullet's leading bold, or a heading. */
-function documentedVars(text) {
-  const vars = new Map();
-  text.split('\n').forEach((line, i) => {
-    const head = /^\s*-\s+\*\*/.test(line) ? (line.split(' — ')[0].match(/\*\*.+?\*\*/g) ?? [line]).join(' ') : /^#{2,}\s/.test(line) && line;
-    if (!head) return;
-    for (const [, v] of head.matchAll(/`([A-Z][A-Z0-9_]*)`/g)) vars.has(v) || vars.set(v, i + 1);
-  });
-  return vars;
-}
-
-// Vars a shared lib reads may be documented once here instead of on each app's page.
-const SHARED_ENV_DOC = 'docs/backend/environment.md';
-
-function checkEnv(ctx) {
-  const out = [];
-  const example = ctx.read('backend/.env.example');
-  if (example === null) out.push(problem('backend/.env.example', 1, 'missing'));
-  const shared = documentedVars(ctx.read(SHARED_ENV_DOC) ?? '');
-  const libReads = new Set();
-  for (const app of backendApps(ctx)) {
-    const reads = envReads(ctx, appSources(ctx, app));
-    const docPath = `docs/${app}/environment.md`;
-    const doc = ctx.read(docPath);
-    if (doc === null) {
-      out.push(problem(docPath, 1, `missing — ${app} reads ${[...reads.keys()].join(', ') || 'no env vars'}`));
-      continue;
-    }
-    const documented = documentedVars(doc);
-    for (const [v, where] of reads) {
-      const fromLib = where.startsWith('backend/libs/');
-      if (fromLib) libReads.add(v);
-      if (!documented.has(v) && !(fromLib && shared.has(v))) out.push(problem(docPath, 1, `${v} (read at ${where}) isn't documented`));
-      if (example !== null && !new RegExp(`\\b${v}\\b`).test(example)) {
-        out.push(problem('backend/.env.example', 1, `${v} (read at ${where}) isn't in it`));
-      }
-    }
-    for (const [v, line] of documented) {
-      if (!reads.has(v)) out.push(problem(docPath, line, `${v} is documented but ${app} never reads it`));
-    }
-  }
-  for (const [v, line] of shared) {
-    if (!libReads.has(v)) out.push(problem(SHARED_ENV_DOC, line, `${v} is documented but no shared lib an app uses reads it`));
-  }
-  const seen = new Set();
-  return out.filter((p) => !seen.has(p.file + p.message) && seen.add(p.file + p.message));
-}
+// ── b. devops/.env: what reads it ↔ its .env.example ↔ docs/devops/environment.md ──
 
 /** Vars `devops/.env` feeds: `${VAR}` in the app stack's compose files, and each setting("…") call (single quotes) in devops/ and scripts/ scripts. */
 function devopsEnvReads(ctx) {
@@ -327,18 +232,17 @@ function checkDevopsEnv(ctx) {
   return out;
 }
 
-// ── c. every backend app has a services.md section and a topology node ──────
+// ── c. every service has a services.md section and a topology node ──────────
 
 function checkServices(ctx) {
   const out = [];
-  const apps = backendApps(ctx);
   const servicesFile = 'docs/specs/services.md';
   const heads = sections(ctx.read(servicesFile) ?? '').filter((s) => /^[a-z][\w-]*$/.test(s.title));
-  for (const app of apps) {
-    if (!heads.some((s) => s.title === app)) out.push(problem(servicesFile, 1, `no \`## ${app}\` section for backend/apps/${app}`));
+  for (const name of SERVICES) {
+    if (!heads.some((s) => s.title === name)) out.push(problem(servicesFile, 1, `no \`## ${name}\` section`));
   }
   for (const s of heads) {
-    if (!apps.includes(s.title) && !NON_APP_SECTIONS.includes(s.title)) out.push(problem(servicesFile, s.line, `\`## ${s.title}\` names no backend/apps/ service`));
+    if (![...SERVICES, ...OTHER_SECTIONS].includes(s.title)) out.push(problem(servicesFile, s.line, `\`## ${s.title}\` names no service`));
   }
   const archFile = 'docs/specs/architecture.md';
   const arch = ctx.read(archFile) ?? '';
@@ -351,13 +255,13 @@ function checkServices(ctx) {
     name: n[2].split(/\\n|\s/)[0],
     line: blockStart + lineAt(block[1], n.index),
   }));
-  for (const app of apps) {
-    if (!nodes.some((n) => n.name === app)) out.push(problem(archFile, topo.line, `topology diagram has no \`${app}\` node`));
+  for (const name of SERVICES) {
+    if (!nodes.some((n) => n.name === name)) out.push(problem(archFile, topo.line, `topology diagram has no \`${name}\` node`));
   }
   for (const n of nodes) {
     // Plain boxes are services; stores, people and external services have other shapes.
-    if (n.shape === '[' && !apps.includes(n.name) && !NON_APP_NODES.includes(n.name)) {
-      out.push(problem(archFile, n.line, `topology node \`${n.name}\` names no backend/apps/ service`));
+    if (n.shape === '[' && ![...SERVICES, ...OTHER_NODES].includes(n.name)) {
+      out.push(problem(archFile, n.line, `topology node \`${n.name}\` names no service`));
     }
   }
   return out;
@@ -397,7 +301,6 @@ function checkPlanRefs(ctx) {
 
 const CHECKS = {
   'doc paths exist': checkPaths,
-  'env vars documented': checkEnv,
   'devops/.env agrees': checkDevopsEnv,
   'services documented': checkServices,
   'version components agree': checkVersions,

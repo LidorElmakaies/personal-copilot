@@ -8,7 +8,7 @@ function decodeJwtPayload(token) {
   }
 }
 
-// The server never hands back a `user` object — see docs/specs/services.md#users.
+// The server never hands back a `user` object — see docs/plans/go-backend/contract.md.
 export function getUserFromToken(token) {
   const payload = decodeJwtPayload(token);
   if (!payload?.sub) return null;

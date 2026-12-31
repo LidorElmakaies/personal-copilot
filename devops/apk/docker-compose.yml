@@ -4,7 +4,7 @@ services:
       file: ../common.yml
       service: _defaults
     image: caddy:2-alpine
-    # _defaults' backend/.env is the backend's; the registry reads nothing from it.
+    # _defaults' backend/.env is for backend services; the registry reads nothing from it.
     env_file: !reset []
     # tailscale serve forwards https://<pc>.ts.net here (devops/tailscale/serve.js).
     ports:

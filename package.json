@@ -11,9 +11,6 @@
   },
   "author": "",
   "license": "UNLICENSED",
-  "lint-staged": {
-    "backend/{apps,libs}/**/*.ts": "npx --prefix backend prettier --write"
-  },
   "devDependencies": {
     "husky": "^9.1.7",
     "lint-staged": "^17.4.1"

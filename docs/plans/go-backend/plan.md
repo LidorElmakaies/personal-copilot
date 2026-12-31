@@ -87,14 +87,20 @@ flowchart LR
 
 ## Stage G1: TypeScript leaves
 
-- [ ] **G1.1 The code** — delete `backend/apps`, `backend/libs`, and every npm, Nest, Jest, ESLint and Prettier file in
+- [x] **G1.1 The code** — delete `backend/apps`, `backend/libs`, and every npm, Nest, Jest, ESLint and Prettier file in
   `backend/`, with `node_modules` and `dist`. `backend/.env` and `.env.example` stay. The root `package.json` loses its
   backend formatting rule.
-- [ ] **G1.2 The stack** — `users` and `finance` leave `devops/` with their containers and images. Gateway stays, with
+  *Done 2026-12-31:* `contract.md` was checked against the code first, and gained what it lacked (input limits, exact
+  messages, the refresh and admin rules). The commit hook has nothing to run until G2.1's `gofmt`.
+- [x] **G1.2 The stack** — `users` and `finance` leave `devops/` with their containers and images. Gateway stays, with
   `krakend.json` unchanged: its routes answer an error until their Go service exists. Nothing in compose may depend on
   a service that's gone. The old `users` and `finance` schemas are dropped.
-- [ ] **G1.3 Scripts** — `docs-check.js` and its tests work with no service in the repo; `backend-js.md` goes.
-- [ ] **G1.4 Every doc, read from start to end** — not only searched. Each says what exists after the removal, never what
+  *Done 2026-12-31:* they held 3 accounts with their profiles and sessions, and migrations. A request that passes
+  Gateway's checks gets a `500` with an empty body. Two older tables in `public`, `users` and `refresh_tokens`, were
+  dropped too, so the database is empty. Gateway is `1.0.0-test.3`.
+- [x] **G1.3 Scripts** — `docs-check.js` and its tests work with no service in the repo; `backend-js.md` goes.
+  *Done 2026-12-31:* its check that every variable is documented went too, as no code reads any; G2.3 brings it back for Go.
+- [x] **G1.4 Every doc, read from start to end** — not only searched. Each says what exists after the removal, never what
   was removed (`.claude/agents/docs.md`):
   - `docs/specs/services.md`: `users`, `finance` and the three `libs/` sections go; the intro, Gateway, Versions and the
     app's login text follow.
@@ -108,6 +114,7 @@ flowchart LR
   - The agents `backend-go.md`, `testing.md`, `devops.md`, `docs.md`, `frontend.md`, and `.claude/memory/`.
   - Comments in compose files, `.env.example` files and scripts, and `scripts/project-map/notes.json`.
   - Plans: finished stages stay as history. Fix only open tasks and links that point at deleted files.
+  - *Done 2026-12-31:* `docs/backend/environment.md` was deleted as well: nothing reads its variables.
 
 **Try it:** `docker compose up -d` starts the APK registry, Gateway and Postgres, all healthy. Home, Calendar and
 reminders work on the phone. No TypeScript is left in `backend/`.

@@ -1,10 +1,13 @@
 # Services
 
-Gateway (KrakenD, `devops/krakend/`), two NestJS apps in `backend/apps/` (`users`, `finance`), shared libs in
-`backend/libs/`, the Android app (`frontend/`, with its calendar maths in `frontend/src/lib/jewish-calendar/`) and
-`apk`, the static APK registry. The backend runs with the rest of the compose stack, and the app
-calls it only to log in, from Account and from the hidden Admin tab (see [frontend](#frontend)). See
+Gateway (KrakenD, `devops/krakend/`), the Android app (`frontend/`, with its calendar maths in
+`frontend/src/lib/jewish-calendar/`) and `apk`, the static APK registry. Gateway runs with the rest of the compose
+stack, and the app calls it only to log in, from Account and from the hidden Admin tab (see [frontend](#frontend)). See
 `architecture.md` for the topology diagram.
+
+**There is no service behind Gateway, so nobody can log in, and the Finance tab, which needs login, can't be used.**
+That lasts until stage G4 of [`docs/plans/go-backend/plan.md`](../plans/go-backend/plan.md), which builds the services;
+what they must answer is in [`contract.md`](../plans/go-backend/contract.md). Everything else in the app works.
 
 ## gateway
 
@@ -14,36 +17,34 @@ and name everywhere else is `gateway`. It is the only backend service reachable 
 on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topology"). HTTP only.
 
 - **Routes:** each route is one endpoint in `krakend.json`, with the same method and path on Gateway and on the
-  service. Anything unlisted is a `404`, and a known path with the wrong method a `405`. `no-op` encoding passes the
+  service it names (`http://users:8001`, `http://finance:8002`). The stack has neither service, so a request that
+  passes Gateway's own checks gets a `500` with an empty body. Anything unlisted is a `404`, and a known path with the wrong method a `405`. `no-op` encoding passes the
   service's status and body through unchanged, and each endpoint lists the headers it forwards (`input_headers`):
   `Content-Type`, plus `X-User-Id` on routes behind login. A `GET` passes its query string on as sent.
   - `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/account` and
-    `DELETE /auth/account` → Users. No token check: each carries its own proof (a password or a refresh token);
-    see [users](#users).
-  - `GET /users/me`, `PATCH /users/me` and `PUT /users/me/location` (token checked) → Users.
-  - `GET /finance/ping` (token checked) → Finance: `{ ok: true, userId }`.
-- **The token check:** KrakenD's JWT validator checks Users' HS256 access token against `JWT_SECRET`: the signature,
+    `DELETE /auth/account`, to `users`. No token check: each carries its own proof (a password or a refresh token).
+  - `GET /users/me`, `PATCH /users/me` and `PUT /users/me/location` (token checked), to `users`.
+  - `GET /finance/ping` (token checked), to `finance`.
+- **The token check:** KrakenD's JWT validator checks an HS256 access token against `JWT_SECRET`: the signature,
   `exp` and `iat`, so a token "issued in the future" is refused too. No token, or a bad or expired one, is a `401`
   with an empty body.
   - `JWT_SECRET` must be at least 32 bytes; see [its environment](../gateway/environment.md).
   - `devops/krakend/entrypoint.sh` writes the key as a JWK file when the container starts.
 - **User identity for internal services:** a route behind login sets `X-User-Id` from the token's `sub`
   (`propagate_claims`), replacing any `X-User-Id` the client sent. Open routes never pass the header on, and no
-  route passes on `Authorization`. The internal service reads it with `@ForwardedUserId()` from
-  [`@app/auth-kernel`](#libsauth-kernel), which answers `401` if it's absent. The service trusts the header because
-  only Gateway can reach it.
+  route passes on `Authorization`. An internal service can trust the header because only Gateway can reach it.
 - **`GET /admin/status`:** admins only. The token must carry `role: admin` (`roles_key`/`roles`), so a user gets a
   `403`.
-  - KrakenD asks Users' and Finance's `/health` with a 3 s timeout and merges the answers under each service's
+  - KrakenD asks `users` and `finance` for `/health` with a 3 s timeout and merges the answers under each service's
     name. A static block adds Gateway's own entry, with its version from `version/versions.json` (flexible config,
     `FC_ENABLE`), and the list of services expected.
   - A service that doesn't answer is left out of the result (`X-KrakenD-Completed: false`), and the app shows it as
-    down (`frontend/src/features/account/utils/systemStatus.js`).
+    down (`frontend/src/features/account/utils/systemStatus.js`). With neither service in the stack, Gateway's entry is
+    the only one:
 
   ```json
   { "expected": ["users", "finance"],
-    "gateway": { "status": "ok", "service": "gateway", "version": "0.5.0" },
-    "users": { "status": "ok", "service": "users", "version": "0.3.2", "builtAt": "…", "startedAt": "…" } }
+    "gateway": { "status": "ok", "service": "gateway", "version": "1.0.0" } }
   ```
 - **Rate limits** (per client IP, in memory): 5 a minute on `register`, `login`, `refresh` and `account` (both
   methods), and 100 a minute on each other route.
@@ -53,120 +54,24 @@ on `127.0.0.1:8000` through `tailscale serve` (`architecture.md`'s "System topol
     (`trusted_proxies`). That's safe because the port is published on `127.0.0.1` alone, so every connection is
     `tailscale serve` or a container; see `architecture.md`.
 - **No test accounts:** `POST /auth/register`'s `email` and `POST /auth/account`'s `newEmail` may not end in
-  `.test` (KrakenD's JSON Schema validator): such a request is a `400` with an empty body and never reaches
-  Users. Test accounts are made only by `scripts/test-accounts.js` (see [users](#users)); logging in with one works.
-- **No request-size limit:** that's Enterprise-only in KrakenD. Each Nest service keeps Express's 100 kB JSON limit.
+  `.test` (KrakenD's JSON Schema validator): such a request is a `400` with an empty body and goes no further. Such an
+  email is a test account's, which only `scripts/test-accounts.js` may make, by calling `users` from inside the Docker
+  network (`devops/test-accounts/`); with no `users` in the stack, it can't make any.
+- **No request-size limit:** that's Enterprise-only in KrakenD, so each service has to set its own.
 - **No CORS headers:** the app is native, so CORS doesn't apply to it.
-- **Errors:** a service that's down gives a `500`.
+- **Errors:** a service that's down or missing gives a `500` with an empty body.
 - **Health:** `/__health`, used by the compose healthcheck.
 - **Telemetry:** traces and metrics go to the Collector as `gateway`; its logs go to stdout only.
 - **Usage stats** to KrakenD's makers are off (`USAGE_DISABLE=1`).
 - **Test:** `scripts/krakend.test.js` (host, no Docker) applies the safety rules above to every endpoint in
   `krakend.json`.
 
-## users
-
-HTTP, internal-only (only Gateway calls it), schema `users` in the shared database. Owns both how
-you log in (`users`, `refresh_tokens`) and who you are (`profiles`).
-
-- `POST /auth/register` — `{ email, password, firstName?, lastName?, phone? }` →
-  `{ access_token, refresh_token }`. The optional details go into the profile, created in the same
-  transaction as the account.
-- `POST /auth/login` — same shape.
-- `POST /auth/refresh` — `{ refresh_token }` → new `{ access_token, refresh_token }` (rotates; the
-  old refresh token is revoked regardless of outcome, and of two refreshes with it at once only the
-  one that revoked it gets a pair — the other `401`).
-- `POST /auth/logout` — `{ refresh_token }` → revokes it.
-- `POST /auth/account` — `{ email, currentPassword, newEmail?, newPassword? }` → fresh
-  `{ access_token, refresh_token }`. Verifies `currentPassword` the same way `login` verifies a
-  password, then applies whichever of `newEmail`/`newPassword` is present in one transaction
-  (`newEmail` taken by another account → `409 Conflict`, same as `register`; `newPassword` hashed
-  the same way as at registration, and it revokes every refresh token the user has, so every other
-  session ends at its next refresh — within 15 min, as its access token expires — while the caller
-  carries on with the returned pair). Throws `400 Bad Request` if neither field is set. One endpoint covering
-  both fields rather than two — the frontend's `AccountCard` form submits whichever field(s)
-  changed in a single call, and an atomic request structurally rules out a caller ever
-  authenticating a second sequential call with an already-stale password, something two separate
-  endpoints couldn't guarantee.
-- `DELETE /auth/account` — `{ email, currentPassword }` → `204`. Verified like `login`, then
-  deletes the user, profile and refresh tokens in one transaction. Immediate, no undo. An
-  access token issued before keeps passing Gateway's token check until it expires (≤ 15 min), but every
-  `/users/me` call with it answers `404`.
-- `GET /users/me` → `{ firstName, lastName, phone, location: { lat, lon, updatedAt } | null }`
-  (user from `X-User-Id`); `404` for a user that no longer exists.
-- `PATCH /users/me` — any of `{ firstName, lastName, phone }`; only the fields sent change, `null`
-  clears one, none at all → `400`. Names are trimmed, 1–100 chars, English or Hebrew letters only with single spaces between words
-  (`NAME_PATTERN` in `models/profile.ts`, also applied by register); `phone` in international format
-  (`+972501234567`). Returns the profile.
-- `PUT /users/me/location` — `{ lat, lon }` → the profile; `updatedAt` is set here. No client
-  calls it.
-- `GET /health` — see [Versions](#versions).
-
-**Profiles.** `profiles` table, keyed by `user_id` (the user's id and a foreign key, deleted with
-the user): `first_name`, `last_name`, `phone`, `lat`, `lon`, `location_updated_at`. Every write locks the
-row. Every account has one
-from the moment it's created (`register` and the admin seed make both in one transaction). A write
-for a user that no longer exists answers `404` and creates nothing: account deletion removes the
-profile row first, so a write either finishes before it or finds nothing.
-
-None of these return a `user` object — the access token itself carries `{ sub, role, email }`
-(`@app/auth-kernel`'s `JwtPayload`), so there's nothing left for a `GET /me` endpoint to return
-that the client can't already decode. `account` is body-driven (`currentPassword` is the proof of
-identity) rather than behind Gateway's token check, deliberately consistent with this service's existing
-stateless pattern rather than introducing bearer-token auth for just this one caller. `account`
-always reissues a token pair, even on a password-only change: a token issued before the change
-would otherwise keep showing a stale `email` claim until it naturally expired if only the email
-changed, and always reissuing gives the endpoint one response shape regardless of which field(s)
-were updated.
-
-Postgres via TypeORM (`users`, `refresh_tokens`, `profiles`). A change an existing database must
-get (a dropped table, column or schema) is a migration in `src/infrastructure/postgres/migrations/`,
-run on every boot and recorded in `users.migrations` — today they drop `outbox_events`,
-`profiles.version` and the `reminders` and `notifications` schemas, and add `users.is_test`; why they're shaped as they are:
-`backend/apps/users/README.md`. password_hash = SHA256(`PASSWORD_PEPPER` + salt +
-plaintext). Access tokens: 15-min TTL, `{ sub, role, email }` payload; refresh tokens: 30 days,
-rotated on every use. `UserRole` is
-`'user' | 'admin'` (`USER_ROLES` in `@app/auth-kernel`); `register` always creates `'user'`. The
-only `'admin'` is the one `AdminSeedService` creates once at boot from `ADMIN_EMAIL`/`ADMIN_PASSWORD`
-(see `docs/users/environment.md`). The admin signs in and uses every route behind login like any user;
-Gateway's `GET /admin/status` also requires `role: admin`: no token or a bad one → `401`, a non-admin → `403`
-(see [gateway](#gateway)).
-
-**Test accounts.** An email ending in `.test` (a reserved top-level domain, so never a real mailbox)
-is a test account: `register` and an email change set `users.is_test` from the email
-(`isTestEmail` in `models/user.ts`); every other account is `false`. Users itself accepts one, but
-Gateway and the app refuse a `.test` email on register and email change, so the only way to make one
-is `node scripts/test-accounts.js`, which calls Users straight from the stack's `test-accounts` compose
-service (`devops/test-accounts/`, a throwaway `docker compose run` container on the stack's network; Users
-keeps no published port). Testers are `tester-<n>@personal-copilot.test`;
-no password is stored anywhere: each is HMAC-SHA256(`TEST_ACCOUNTS_SECRET`, email), worked out again
-by the script (`password`, `token`, `delete`). Logging in with one works through Gateway like any
-account.
-
-An email is unique by the `users.email` constraint alone: `register` and `account` write and turn a
-duplicate-key error into `409`, with no lookup first, so two requests for one email at the same
-moment can't both pass a check.
-
-Refresh tokens are stored as a plain SHA-256 hash (no salt/pepper) — sufficient since a refresh
-token is already a high-entropy random value, not human-guessable like a password, so this only
-guards against a raw DB leak, not brute force. `refresh` always revokes the used token first, then
-issues a new pair, so a stolen-and-replayed refresh token only ever works once.
-
-## finance
-
-HTTP, internal-only (only Gateway calls it; never published to the host), schema `finance` in the shared
-database, `http://finance:8002` on the Docker network. The Finance feature's server (`docs/plans/finance/`):
-a skeleton so far, no tables: `GET /health` (compose healthcheck and Admin's status: `{ status: 'ok', ...buildInfo }`,
-like Users') and `GET /finance/ping` (behind Gateway's token check: `{ ok: true, userId }` from `@ForwardedUserId()`,
-401 without it). Its tables change only through migrations, run on boot (`FINANCE_MIGRATIONS`, recorded in
-`finance.migrations`), never TypeORM's `synchronize` — `backend/apps/finance/README.md`. The app's Finance
-screens still talk to the fake API in the app (`#frontend`).
-
 ## frontend
 
 Expo Router app, built only as an Android APK (`node devops/android/apk.js build`). Login is optional app-wide, not a gate on the whole app: `(tabs)` routes are
 reachable while signed out, and `(auth)/login`/`(auth)/register` each add a "Continue without
-logging in" link (routes to `/`) for whoever lands there without wanting to authenticate.
+logging in" link (routes to `/`) for whoever lands there without wanting to authenticate. Until there is a service
+behind Gateway (see the top of this page), Log In and Register answer "Something went wrong — try again in a moment."
 
 The root layout (`app/_layout.js`), inside the Redux `Provider` and `PersistGate`, renders
 `ThemedStatusBar`, the router's `Stack`, then the app-wide `AuthGate` (the session, below),
@@ -205,8 +110,8 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   (`en.js`, `he.js` — the same keys; `useTranslate()` → `translate(key, vars)` in the saved
   language, `translateIn(code, key, vars)` outside React), and every date is put together by
   `src/shared/i18n/format.js` in the chosen language (month and weekday names from the
-  dictionaries; times, numbers and ₪ the same in both). Error messages the Users Service sends,
-  and the service names on Admin (Gateway, Users), are shown as they are (English); text the user
+  dictionaries; times, numbers and ₪ the same in both). A server's error message is never shown
+  (see "Logging in" below); the service names on Admin (Gateway, Users, Finance) are in English in both; text the user
   types may be in either language or both. Bidi rules (marks, isolates) and what Android doesn't
   mirror: `.claude/agents/frontend.md`.
 
@@ -243,7 +148,7 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
 - `(auth)/register` — email and password, plus optional first name, last name and phone
   (`ProfileFields`, shared with `ProfileCard`). Names accept English and Hebrew letters only, with
   single spaces between words — `sanitizeName` in `src/shared/utils/validation.js` drops anything else
-  (digits, punctuation, niqqud, other alphabets) as it's typed; the Users Service enforces the same. Phone is a country dropdown (`PHONE_COUNTRIES` in
+  (digits, punctuation, niqqud, other alphabets) as it's typed; the server must enforce the same (`contract.md`). Phone is a country dropdown (`PHONE_COUNTRIES` in
   `src/features/account/utils/phone.js`, Israel only today) plus a digits-only local number, validated with
   `libphonenumber-js` and sent as E.164; its error shows once the field is left (or on submit).
   Blank optional fields are left out of the request.
@@ -350,7 +255,7 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   restore). Components, props and rules: `.claude/agents/frontend.md`.
 - `account` (`app/account.js`) — a screen over the tabs (`BackButton`), opened by `AccountButton`:
   who you are (your initial, name from the profile when loaded, email from the token), then four cards (`src/features/account/components/`): `AccountCard` (email; edit email/password via `POST /auth/account` — the
-  `updateAccount` thunk, see [users](#users)), `ProfileCard` (name and phone; fetches
+  `updateAccount` thunk), `ProfileCard` (name and phone; fetches
   `GET /users/me` on mount, saves via `PATCH /users/me`, an emptied field sent as `null`),
   `LogoutCard` (confirmed in place; `authSlice`'s `logOut`, which also revokes the refresh token
   with a best-effort `POST /auth/logout` — offline, the device still signs out), `DeleteAccountCard` (asks for the password, then
@@ -409,7 +314,9 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   (`authSlice.refreshSession` → `authService.refresh`, `POST /auth/refresh`; each use rotates the
   pair), so an app opened at least once in 30 days stays signed in. One renewal at a time:
   concurrent callers share the one in flight (a rotated refresh token can't be used twice), and at
-  most one starts per 30 s (`RENEW_RETRY_MS` — the route is rate-limited). `authorizedFetch`
+  most one starts per 30 s (`RENEW_RETRY_MS` — the route is rate-limited). With no service to answer it, a renewal
+  fails with a `500`, which keeps the session: a phone that is already logged in stays so, Finance tab included, while
+  its Account calls fail. `authorizedFetch`
   (every signed-in HTTP call) renews before sending when its token has already expired. 
   `AuthGate` (mounted by `app/_layout.js`) also renews a
   minute before expiry (`RENEW_BEFORE_EXPIRY_MS`) and on `AppState` `active` when due
@@ -516,10 +423,9 @@ are laid out `direction: 'ltr'`); each screen inside is mirrored.
   - `deleteOldUpdates` (start) deletes every `.part` and every APK at or below the installed
     `versionCode`. Update files never go to Downloads.
 
-Only login/register, Account and the hidden Admin screen make API calls so far (Finance's are the
+Only login/register, Account and the hidden Admin screen make API calls (Finance's are the
 fake API), and only to Gateway
-(`URLS.gateway`, `EXPO_PUBLIC_GATEWAY_ORIGIN`, baked in at build time) — never the Users Service or
-any other backend service directly. The variable is optional: without it `URLS.gateway` is `null`
+(`URLS.gateway`, `EXPO_PUBLIC_GATEWAY_ORIGIN`, baked in at build time) — never a service behind it. The variable is optional: without it `URLS.gateway` is `null`
 and those calls fail; nothing else in the app needs it. The one other origin it reads is the APK registry
 (`URLS.apkRegistry`, `EXPO_PUBLIC_APK_REGISTRY_URL`): static, read-only files (`latest.json` and
 the APK) served by `apk`'s Caddy at `/apk/` — not a backend service and no API, see
@@ -566,7 +472,8 @@ files go out as `application/vnd.android.package-archive`; the page and `latest.
 
 `version/versions.json` (repo root) holds one version per deployable component (`frontend`,
 `gateway`, `users`, `finance`), each its own; `gateway` versions `devops/krakend/`'s config, which reads it at
-start for Admin's status (there's no image to bake it into). Bumped only by
+start for Admin's status (there's no image to bake it into). `users` and `finance` have an entry but no service yet.
+Bumped only by
 `node scripts/version.js` (bump rules: `CLAUDE.md`'s "Versions" section; tests:
 `node --test scripts/version.test.js`):
 
@@ -578,44 +485,11 @@ start for Admin's status (there's no image to bake it into). Bumped only by
 Minor and patch must stay ≤ 99 and `N` ≤ 98 (room for an Android `versionCode`). Never runs git;
 prints the `git tag <component>-v<version>` to add after committing.
 
-Images get the folder as a separate build context named `version` (see `architecture.md`'s
-"Compose / build layout"). Each backend image copies only its own entry to
-`/app/version/versions.json`, plus its build time in `/app/version/built-at`. Users (and Finance) answers
-`GET /health` (compose healthcheck; internal-only) with:
-
-```json
-{ "status": "ok", "service": "users", "version": "0.1.0",
-  "builtAt": "2026-10-05T18:00:00Z", "startedAt": "2026-10-05T18:02:11.123Z" }
-```
-
-([`@app/build-info`](#libsbuild-info).) `apk.js build` bakes the frontend's version and build time
+`apk.js build` bakes the frontend's version and build time
 into the APK (`EXPO_PUBLIC_FRONTEND_VERSION`/`EXPO_PUBLIC_BUILT_AT`; the version also sets
 Android's `versionCode`), shown by the
-Settings screen's `VersionInfo` (and at the bottom of the hidden Admin tab, which lists the
-backend services' versions from `GET /admin/status`).
-
-## libs/auth-kernel
-
-`IJwtService`/`JsonWebTokenService` signs access tokens; it's the only class allowed to import `jsonwebtoken`. Users
-uses it to sign on login, register, refresh and account changes: HS256 with `JWT_SECRET`, which Gateway (KrakenD)
-checks. The library also holds `USER_ROLES`, `USER_ID_HEADER` and `@ForwardedUserId()`, the internal-service side of
-Gateway's `X-User-Id` (see [gateway](#gateway)), used by Users and Finance. Nothing here verifies tokens: Gateway
-does that.
-
-## libs/build-info
-
-`buildInfo(service)` → `{ service, version, builtAt, startedAt }`. Reads `versions.json` and
-`built-at` from the first of `./version`, `../version` that has a `versions.json` —
-so a local `nest start` from `backend/` reads the repo's own file, with `builtAt` `null` (nothing
-writes `built-at` outside Docker). Missing entry or file → `null`. `startedAt` is fixed at module
-load.
-
-## libs/otel
-
-`startOtel` (traces, metrics and logs over OTLP/gRPC to the collector), `OtelLogger`,
-`createRequestLoggingMiddleware` and `installGracefulShutdown` — generic, ported unmodified from
-`ask-my-crawl`. Each app's `main.ts` imports it before anything else (the file header of
-`libs/otel/src/start-otel.ts` says why). Its variables: `docs/backend/environment.md`.
+Settings screen's `VersionInfo` (and at the bottom of the hidden Admin tab, which lists Gateway's version and those of
+the services that answer, from `GET /admin/status`).
 
 ## Calendar maths
 

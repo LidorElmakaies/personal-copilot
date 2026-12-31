@@ -8,9 +8,11 @@ add your own reminders on the calendar (once, daily, monthly or yearly, by the G
 date), kept on the phone and fired as local notifications (exact alarms, no server). The app is in
 English or Hebrew (right to left), picked in Settings. A Finance tab (daily spending entries, a
 monthly check of the card statement and a reminder on each card's statement day) runs on a fake API in the app, with
-example data and no finance backend yet ([docs/plans/finance/](docs/plans/finance/)). A backend for
-optional login (Gateway, which is KrakenD, plus the NestJS Users and Finance services) runs with the stack: the app
-calls it to log in (needed by the Finance tab, whose data is still the fake API), from Account and from a hidden Admin tab.
+example data and no finance backend yet ([docs/plans/finance/](docs/plans/finance/)).
+
+**Login doesn't work yet, so the Finance tab, which needs it, can't be used.** Only Gateway (KrakenD) and Postgres run;
+the services behind Gateway are being built in Go ([docs/plans/go-backend/](docs/plans/go-backend/)), and login comes
+with stage G4 of that plan. Everything else in the app works without a backend.
 
 See [CLAUDE.md](CLAUDE.md) for architecture, setup, and how this repo is organized —
 [docs/specs/](docs/specs/) for the service contracts. To start the stack, follow CLAUDE.md's
@@ -37,8 +39,8 @@ Then:
 
 ```bash
 node devops/tailscale/serve.js     # prints https://<pc>.ts.net/apk/ and the Gateway URL (:8443)
-cd devops/observability && docker compose up -d   # first: the backend joins its network
-cd devops && docker compose up -d --build          # the APK registry + the backend
+cd devops/observability && docker compose up -d   # first: Gateway joins its network
+cd devops && docker compose up -d                  # the APK registry, Gateway and Postgres
 ```
 
 Set the printed registry URL as `APK_REGISTRY_URL` in `devops/.env` (or the Gateway URL as
@@ -58,7 +60,7 @@ node devops/android/apk.js publish "Release note" "Another note"   # → https:/
 node --test devops/android/apk.test.js          # the publisher's tests, on the host
 ```
 
-Apart from logging in, the app calls no backend yet. The build reads `devops/.env` for where it checks for updates
+The build reads `devops/.env` for where it checks for updates
 (`APK_REGISTRY_URL`, or else derived from `GATEWAY_PUBLIC_URL`; see Updates below) and refuses when
 neither is set; `GATEWAY_PUBLIC_URL` is optional, needed only for logging in (the Finance tab, Account, hidden Admin),
 and must be the HTTPS tailnet URL (see above) when set. The first build downloads the Android SDK and Gradle into
@@ -130,7 +132,7 @@ versions. `node scripts/secrets.js status` shows what differs between secrets.en
 
 Each PC keeps its own `GATEWAY_PUBLIC_URL`/`APK_REGISTRY_URL` (stored blank, filled from the PC's
 own `devops/.env`). `pull` refuses, unless you add `--force`, to replace this PC's signing key or to
-change `PASSWORD_PEPPER` (that breaks every password stored on this PC). A damaged secrets.enc, or
+change `PASSWORD_PEPPER` in `backend/.env` (no service reads it today). A damaged secrets.enc, or
 the wrong key, is refused instead of written out. `node scripts/secrets.js init` made the key once;
 run it again only to start over with a new key (then push and upload both files).
 
@@ -138,12 +140,12 @@ run it again only to start over with a new key (then push and upload both files)
 
 Every component's version is in `version/versions.json`; `node scripts/version.js` shows and bumps them
 (rules in CLAUDE.md's "Versions"). The Settings screen (the gear on each tab) shows the
-frontend's version; the backend services report theirs (Users on its internal `/health`), and the
-hidden Admin tab (admins only) lists them.
+frontend's version. Gateway reports its own in the status the hidden Admin tab shows (admins only, so not until login
+works).
 
 ## Docs drift check
 
-`node scripts/docs-check.js` checks the docs against the code (paths they name, env vars incl. `devops/.env`,
+`node scripts/docs-check.js` checks the docs against the code (paths they name, `devops/.env`'s variables,
 services, version components, no plan references) and exits
 1 on drift; `--changed` first lists the docs your uncommitted changes should update.
 

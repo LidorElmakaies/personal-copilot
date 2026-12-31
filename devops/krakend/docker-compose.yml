@@ -5,7 +5,7 @@ services:
       file: ../common.yml
       service: _defaults
     image: krakend:3.0.7
-    # Only JWT_SECRET: KrakenD doesn't need the rest of backend/.env.
+    # Only JWT_SECRET (from devops/.env): KrakenD needs nothing in backend/.env.
     env_file: !reset []
     environment:
       - JWT_SECRET=${JWT_SECRET}
@@ -30,11 +30,6 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
-    depends_on:
-      users:
-        condition: service_healthy
-      finance:
-        condition: service_healthy
     networks:
       - personal-copilot
       - observability

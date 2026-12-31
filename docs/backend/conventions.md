@@ -1,7 +1,8 @@
 # Backend conventions — every language
 
-The rules every backend service follows, whatever it's written in. Each language's own rules are in its agent guide:
-[`backend-go.md`](../../.claude/agents/backend/backend-go.md), [`backend-js.md`](../../.claude/agents/backend/backend-js.md).
+The rules every backend service follows, whatever it's written in. What's specific to Go is in its agent guide,
+[`backend-go.md`](../../.claude/agents/backend/backend-go.md). No service exists yet: Gateway and Postgres run, and
+[the Go backend plan](../plans/go-backend/plan.md) builds the rest.
 
 ## Boundaries
 
@@ -50,7 +51,7 @@ The rules every backend service follows, whatever it's written in. Each language
 ## Finding a bug
 
 1. Reproduce it with one request: `node scripts/test-accounts.js token <n>` gives a Bearer token for
-   `127.0.0.1:8000`.
+   `127.0.0.1:8000`, once there is a `users` service to log in to.
 2. Find that request's trace in Grafana (`127.0.0.1:3001`, Tempo). The first failed or slow span says which service and
    which call.
 3. Read that trace's logs in Loki by its trace id.

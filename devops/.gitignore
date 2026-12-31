@@ -1,5 +1,5 @@
 # Runtime data volumes — never checked in.
 data/
 
-# Personal overrides (GATEWAY_PUBLIC_URL, JWT_SECRET, PASSWORD_PEPPER) — see .env.example.
+# Personal overrides (GATEWAY_PUBLIC_URL, JWT_SECRET, …) — see .env.example.
 .env

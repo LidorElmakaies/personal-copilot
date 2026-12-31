@@ -1,1 +1,1 @@
-npx lint-staged
+# Nothing to check before a commit yet: gofmt runs here once there is Go code (docs/plans/go-backend/plan.md, G2.1).

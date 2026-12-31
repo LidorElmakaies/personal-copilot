@@ -55,7 +55,7 @@ export default function ProfileCard() {
 }
 
 // Its own component so the typed values are dropped on Cancel. An emptied field is sent as null,
-// which clears it — see docs/specs/services.md#users.
+// which clears it — see docs/plans/go-backend/contract.md.
 function EditForm({ profile, onDone }) {
   const dispatch = useDispatch();
   const translate = useTranslate();

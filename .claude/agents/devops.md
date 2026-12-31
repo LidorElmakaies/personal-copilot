@@ -12,19 +12,21 @@ covered below.
 ## What you're deploying
 
 Two independent Compose projects, joined by a shared `observability` Docker network:
-- `devops/` — the app stack; `docker compose up -d --build` starts all of it. `apk` (`devops/apk/`:
+- `devops/` — the app stack; `docker compose up -d` starts all of it. `apk` (`devops/apk/`:
   `caddy:2-alpine` serving `devops/data/apk` read-only at `/apk/`, `/` and `/apk` redirecting
   there; published on `127.0.0.1:8081` — a static file server, not a backend service; root
-  `CLAUDE.md`'s "Key constraints"), and the backend:
+  `CLAUDE.md`'s "Key constraints"), and what runs of the backend — no service is behind Gateway yet
+  (`docs/plans/go-backend/plan.md` adds them, and Keycloak):
   - `krakend`, the Gateway: `devops/krakend/`, `krakend:3.0.7` configured by `krakend.json`. It's the only *backend*
     service published to the host, port 8000 on `127.0.0.1` only, with health on `/__health`. It gets only
     `JWT_SECRET` (`env_file: !reset []`), at least 32 bytes; `entrypoint.sh` writes it as a JWK file at start,
-    removing the last one first so a restart doesn't fail. See its README.
-  - `users` and `finance`: internal-only, no published port, healthcheck on `/health`.
-  - `postgres`: one instance, one database, a schema per table-owning service (`users`, `finance`), created by the
-    one-shot `postgres-init`.
+    removing the last one first so a restart doesn't fail. Its routes name `users` and `finance`, which the stack
+    doesn't have: a `500`. See its README.
+  - `postgres`: one instance, one database, a schema per table-owning service, each created by the
+    one-shot `postgres-init` (none today).
   - `test-accounts` (`devops/test-accounts/`): not a service but a tool, profile `tools` so `up` skips it;
-    `node scripts/test-accounts.js` runs it (`docker compose run --rm -T`) to call Users on the stack's network.
+    `node scripts/test-accounts.js` runs it (`docker compose run --rm -T`) to call `users` on the stack's network, so
+    its calls fail until that service exists.
   - Every one of them extends `devops/common.yml`'s `_defaults` (restart, log rotation 10 MB × 3, `env_file`), a new
     one too; the network is declared once in `devops/docker-compose.yml` (`extends` can't carry it).
 - `devops/tailscale/serve.js` — not a compose project: puts `apk` (`https://<pc>.ts.net/apk/`) and
@@ -52,10 +54,10 @@ Two independent Compose projects, joined by a shared `observability` Docker netw
 ### Startup order
 ```bash
 cd devops/observability && docker compose up -d          # first, every time
-cd devops && docker compose up -d --build
+cd devops && docker compose up -d
 ```
-`devops/docker-compose.yml` references `observability` as `external: true`, and the backend
-services join it — `docker compose up` in `devops/` fails outright ("network observability not
+`devops/docker-compose.yml` references `observability` as `external: true`, and Gateway
+joins it — `docker compose up` in `devops/` fails outright ("network observability not
 found") if the telemetry stack has never been started. `apk` itself doesn't join it.
 
 ## Non-negotiables
@@ -64,24 +66,24 @@ found") if the telemetry stack has never been started. `apk` itself doesn't join
   existing `postgres` container, it never gets its own instance. A new service with tables gets
   one more `CREATE SCHEMA IF NOT EXISTS` line in `postgres-init` (`devops/postgres/docker-compose.yml`)
   in the shared `personal_copilot` database — never a database of its own — and `depends_on`
-  `users: service_healthy` if its tables reference `users.users`.
+  `postgres-init: service_completed_successfully`, plus `users: service_healthy` if its tables reference `users.users`.
+- **A backend service's compose file**: `extends` `_defaults`, `env_file: ../docker.env` (after `backend/.env`), its own
+  `OTEL_SERVICE_NAME`, a healthcheck on `/health`, networks `personal-copilot` and `observability`, no `ports:`.
 - **Pin every image version, never `:latest`.** An unpinned image silently drifting onto an
   incompatible config/schema (Tempo's 2.x -> 3.x break is the canonical example — a real historical
   incident, not a hypothetical) is a genuine failure mode here, not hygiene. Check the exact
   version deployed against the image's own release notes before bumping one.
 - **Gateway is the only *backend* service ever published to the host.** Don't add a `ports:` entry
-  to `users`, or any future internal service, without asking first — see
+  to an internal service without asking first — see
   `.claude/memory/feedback_gateway_only_service_access.md`. `apk`'s published port (8081, on
   `127.0.0.1`) is the one intentional exception — a static file server, not a backend service.
 - Every observability port is published on `127.0.0.1` only, never `0.0.0.0`, which
   puts them on the LAN: Grafana `127.0.0.1:3001` (plain admin/admin, opened on this PC),
-  the Collector's 4317/4318 for a local non-Docker run. The backend reaches them over the `observability`
+  the Collector's 4317/4318 for a local non-Docker run. Gateway reaches them over the `observability`
   network. No JWT gate like `ask-my-crawl`'s admin-only proxy — revisit (add real auth) before Grafana is
   ever reachable from beyond this PC.
-- **Every backend service's `build:` gets `additional_contexts: version: ../../version`**. Its
-  Dockerfile reads the repo's `version/versions.json` from that context (a backend image keeps only
-  its own entry, so another service's bump doesn't rebuild it). Standalone `docker build` needs
-  `--build-context version=../version`. See `docs/specs/architecture.md#compose--build-layout`.
+- **A backend image bakes in only its own entry of `version/versions.json`**, in a build stage of its own, so another
+  service's bump doesn't rebuild it. Give its `build:` `additional_contexts: version: ../../version`, not the whole repo.
 - **Tooling scripts are cross-platform Node** (`node <script>`, Linux and Windows alike), one
   script per tool with subcommands, Docker only where the tool needs it. No new `.sh` scripts.
 - **Compose-file comments stay terse** — one line, not a paragraph; save deeper rationale for
@@ -95,18 +97,18 @@ Hand off to the `docs` agent before considering an infra change finished: it syn
 
 ## Clean up after yourself
 
-CLAUDE.md's rule, here: leave the stack in its documented state — `apk`, `krakend`, `users`, `finance` and
-`postgres` running, and the observability stack, unless the task says otherwise; remove containers, images, networks and volumes you created for a check; after
-deleting a service, `docker compose up -d --remove-orphans` and remove its image. Another project's
+CLAUDE.md's rule, here: leave the stack in its documented state — `apk`, `krakend` and `postgres` running, and the
+observability stack, unless the task says otherwise; remove containers, images, networks and volumes you created for a
+check; after
+deleting a service, remove its container and image by name (another project on this PC also uses the compose project
+name `devops`, so `--remove-orphans` could take its containers). Another project's
 containers, images or volumes (other compose projects on this PC) are never yours to remove.
 
-## OpenTelemetry — shared library + wiring
+## OpenTelemetry
 
-`backend/libs/otel` (`startOtel`/`OtelLogger`/`createRequestLoggingMiddleware`/
-`installGracefulShutdown`) is generic, ported unmodified from `ask-my-crawl` — see that project's
-devops agent for the deep-dive on why each piece exists (graceful shutdown ordering, the
-webpack-must-be-disabled requirement, the collector-unreachable-means-silent-data-loss caveat).
-Nothing here should re-explain that; read it there if something's unclear.
+Only Gateway sends telemetry: traces and metrics as `gateway`, set in `krakend.json`'s OpenTelemetry block; its logs
+stay on stdout. What a service must send is in `docs/backend/conventions.md`. An unreachable Collector means its data is
+lost, without an error in the service.
 
 ## Grafana dashboards — add one per service, following this rule
 
@@ -123,8 +125,7 @@ these hard-won rules from that project instead of re-learning them:
   (`prometheus`/`loki`/`tempo`) in every panel's `datasource` field.
 - **One dashboard file per service** (`service-<name>.json`), not one
   templated dashboard with a service dropdown — each shows up as its own named tile, and every
-  query is scoped by a literal `job="<name>"`. Drop the panels that don't apply (only services with a database —
-  today `users` — get a DB row). `apk`
+  query is scoped by a literal `job="<name>"`. Drop the panels that don't apply (only services with a database get a DB row). `apk`
   and the app send no telemetry — no dashboard for them.
 - **A multi-select variable's "All" option defaults to `.*`, and Loki 3.x rejects that outright**
   (`parse error: queries require at least one regexp or equality matcher that does not have an

@@ -1,6 +1,6 @@
 import { isUnreachable } from '../../../shared/http/apiError';
 
-// The Users Service's messages the screens can meet, word for word (docs/plans/go-backend/contract.md).
+// The server's messages the screens can meet, word for word (docs/plans/go-backend/contract.md).
 const KEY_OF_MESSAGE = new Map([
   ['Invalid email or password', 'auth.wrongLogin'],
   ['Email is already registered', 'auth.emailTaken'],

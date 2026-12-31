@@ -44,7 +44,7 @@ export default function AccountCard() {
 }
 
 // Its own component so the typed values are dropped on Cancel. `email` is the lookup key — the
-// edited value only ever goes in newEmail. See docs/specs/services.md#users.
+// edited value only ever goes in newEmail. See docs/plans/go-backend/contract.md.
 function EditForm({ email: originalEmail, onDone }) {
   const dispatch = useDispatch();
   const translate = useTranslate();
